@@ -676,6 +676,20 @@
         return formCard;
     }
 
+    function renderRealTransactions(container){
+        const root=element('section');root.style.cssText='background:#f5f6f8;padding:12px;min-height:75dvh';container.append(root);
+        const card=()=>{const c=element('section');c.style.cssText='background:white;border-radius:16px;padding:18px;margin-bottom:12px';return c;};
+        const button=(label,fn)=>{const b=element('button',translateText(label),'fp-native-primary');b.type='button';b.style.cssText='width:100%;border-radius:30px;margin-top:12px';b.onclick=fn;return b;};
+        const money=n=>Number(n).toLocaleString('fr-FR')+' FCFA';
+        const status=t=>t.status==='successful'?'Successful':String(t.status);
+        const fields=t=>[['Recipient',t.recipient],['Transaction Type',t.service],['Amount',money(t.amount)],['Fee',money(t.fee)],['Transaction No.',t.id],['Transaction Date',t.created_at],['Provider Reference',t.provider_reference||'Not available']];
+        function detail(t,share=false){root.replaceChildren();const top=card();top.style.textAlign='center';top.append(element('h2',share?'FAMIPAY — Transaction Receipt':'Transaction Details'),element('h1',money(t.amount)),element('p',status(t)));top.lastChild.style.color=t.status==='successful'?'#008653':'#66736e';root.append(top);const body=card();fields(t).forEach(([k,v])=>{const row=element('div');row.style.cssText='display:flex;justify-content:space-between;gap:16px;padding:12px 0;overflow-wrap:anywhere';const label=element('span',translateText(k));label.style.color='#888';const value=element('span',String(v));value.style.textAlign='end';row.append(label,value);if(k==='Transaction No.'&&navigator.clipboard){const copy=element('button','Copy');copy.type='button';copy.onclick=()=>navigator.clipboard.writeText(String(v)).catch(()=>{});row.append(copy);}body.append(row);});root.append(body);
+        if(!share){root.append(button('Share Receipt',()=>detail(t,true)));}else{root.append(button('Share as image',()=>exportReceipt(t,'png')),button('Share as PDF',()=>exportReceipt(t,'pdf')));}root.append(button('Back',()=>share?detail(t):load()));}
+        async function exportReceipt(t,kind){try{const canvas=document.createElement('canvas');canvas.width=900;canvas.height=1100;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,900,1100);ctx.fillStyle='#008653';ctx.font='bold 42px sans-serif';ctx.fillText('FAMIPAY',48,80);ctx.font='bold 46px sans-serif';ctx.fillText(money(t.amount),48,165);ctx.font='30px sans-serif';ctx.fillStyle='#222';ctx.fillText(status(t),48,220);let y=300;for(const [k,v] of fields(t)){ctx.font='22px sans-serif';ctx.fillStyle='#777';ctx.fillText(k,48,y);ctx.fillStyle='#222';ctx.font='25px sans-serif';ctx.fillText(String(v),48,y+35,804);y+=95;}let blob;if(kind==='png'){blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));}else{const jpeg=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1]);let pdf='%PDF-1.4\n',offsets=[0];const add=(n,x)=>{offsets[n]=pdf.length;pdf+=n+' 0 obj\n'+x+'\nendobj\n';};add(1,'<< /Type /Catalog /Pages 2 0 R >>');add(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');add(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 450 550] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');add(4,'<< /Type /XObject /Subtype /Image /Width 900 /Height 1100 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n'+jpeg+'\nendstream');const stream='q 450 0 0 550 0 0 cm /Im0 Do Q';add(5,'<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');const xref=pdf.length;pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';blob=new Blob([Uint8Array.from(pdf,c=>c.charCodeAt(0))],{type:'application/pdf'});}const file=new File([blob],'FAMIPAY-receipt.'+kind,{type:blob.type});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});}else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}}catch(e){if(e.name!=='AbortError'){const sheet=openBottomSheet('Unable to share receipt',[]);sheet.append(element('p',translateText('Please try again.')));}}}
+        async function load(){root.replaceChildren(element('p',translateText('Loading transactions…')));try{const rows=await window.Famina.api('/transactions',{method:'GET'});if(!Array.isArray(rows))throw Error('Invalid response');root.replaceChildren();if(!rows.length)root.append(element('p',translateText('No transactions yet.')));rows.forEach(t=>{const c=card();c.append(element('h3',money(t.amount)),element('p',status(t)),element('p',String(t.recipient)),button('Transaction Details',()=>detail(t)));root.append(c);});}catch(e){root.replaceChildren(button('Retry',load));const sheet=openBottomSheet('Transactions unavailable',[]);sheet.append(element('p',translateText('Unable to load transaction history.')));}}
+        load();
+    }
+
     function renderWalletStatus(container) {
         const card = element('section', null, 'fp-native-card');
         card.append(
@@ -2278,6 +2292,9 @@
                     'Select an available product before checkout.', [[id === 'food-checkout' ? 'Browse restaurants' : 'Browse shop',id === 'food-checkout' ? 'restaurants' : 'online-shop']]);
             }
             return;
+        }
+        if (['transaction-history','transaction-receipt'].includes(id)) {
+            renderRealTransactions(container);return;
         }
         if (['transaction-history','transaction-receipt','review-payment','bill-details'].includes(id)) {
             info(screen.title, 'Verified payment details will appear here after a successful transaction. No payment has been recorded.');
