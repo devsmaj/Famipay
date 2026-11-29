@@ -1,6 +1,6 @@
 # FAMIPAY onboarding and card appearance
 
-The four existing welcome slides retain their copy, backgrounds, links, navigation and 6,500 ms automatic progression. New transparent WebP illustrations and a white-wordmark variant of the existing official SVG replace only the illustration and header branding. Floating motion pauses with the carousel and is disabled by `prefers-reduced-motion`.
+The four existing welcome slides retain their copy, backgrounds, links, navigation and 6,500 ms automatic progression. New transparent WebP illustrations and a white-wordmark variant of the existing official SVG replace only the illustration and header branding. The visible Pause control has been removed; floating motion and automatic cycling stop when `prefers-reduced-motion` is enabled.
 
 ## Assets
 

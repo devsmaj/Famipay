@@ -17,6 +17,19 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  window.Famina={user,authState:'authenticated',ready:Promise.resolve(),config:{},escape:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money:v=>String(v),safeImage:v=>v||'',notify:()=>{},refreshUser:async()=>{},api:async()=>[],client:{auth:{getSession:async()=>({data:{session:null},error:null}),getUser:()=>window.testProfileGet(id),updateUser:({data})=>window.testProfileUpdate(id,data),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({error:null})}}};`}));
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const screenshots=path.resolve(__dirname,'../dist/design-review');fs.mkdirSync(screenshots,{recursive:true});
+ const layoutContext=await browser.newContext({javaScriptEnabled:false});
+ await layoutContext.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+ const registration=await layoutContext.newPage();
+ for(const size of [{width:390,height:844},{width:576,height:1280},{width:1440,height:900},{width:320,height:480}]){
+  await registration.setViewportSize(size);await registration.goto(origin+'/register.html');
+  const box=await registration.locator('.auth-card').boundingBox();
+  assert(Math.abs(box.x+box.width/2-size.width/2)<1,'Registration horizontal center');
+  if(box.height+40<=size.height)assert(Math.abs(box.y+box.height/2-size.height/2)<1,'Registration vertical center');
+  else assert(box.y>=19,'Tall registration form starts within the scrollable page');
+  assert(await registration.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(size.width===390)await registration.screenshot({path:path.join(screenshots,'register-centered.png'),fullPage:true});
+ }
+ await layoutContext.close();
  const titles=['Built for your everyday life.','Your money. Your freedom.','One wallet. More possibilities.','Discover more with FAMIPAY.'];
  const colors=['rgb(0, 60, 48)','rgb(7, 91, 69)','rgb(16, 45, 59)','rgb(8, 110, 98)'];
  await page.clock.install({time:new Date('2026-11-29T00:00:00Z')});
@@ -30,8 +43,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
   await page.screenshot({path:path.join(screenshots,'onboarding-'+(n+1)+'.png'),fullPage:true});
  }
  await page.locator('#bars button').first().click();await page.clock.runFor(6501);assert.equal(await page.locator('#title').textContent(),titles[1]);
- await page.locator('#pause').click();await page.clock.runFor(6501);assert.equal(await page.locator('#title').textContent(),titles[1]);
- assert.equal(await page.locator('#art img').evaluate(el=>getComputedStyle(el).animationPlayState),'paused');
+ assert.equal(await page.locator('#pause').count(),0);
  assert.deepEqual(await page.locator('main>a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),['register.html','login.html','famipay-app.html']);
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#art img').evaluate(el=>getComputedStyle(el).animationName),'none');
  await page.clock.runFor(6501);assert.equal(await page.locator('#title').textContent(),titles[1]);

@@ -5,7 +5,8 @@
         ['One wallet. More possibilities.','Explore digital payments and upcoming virtual cards.','#102d3b','card','FAMIPAY virtual card floating above a wallet'],
         ['Discover more with FAMIPAY.','Create your account and get started.','#086e62','phone','Smartphone displaying FAMIPAY with a verification checkmark']
     ];
-    let i=0, paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let i=0;
+    const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
     const el=id=>document.getElementById(id);
     const image=document.createElement('img');image.width=720;image.height=720;image.decoding='async';image.fetchPriority='high';
     el('art').append(image);
@@ -14,11 +15,10 @@
         document.body.style.background=bg;
         el('title').textContent=title;el('desc').textContent=desc;
         image.src='assets/illustrations/onboarding/'+asset+'.webp';image.alt=alt;
-        el('art').dataset.paused=String(paused);
+        el('art').dataset.paused=String(reducedMotion.matches);
         [...el('bars').children].forEach((button,n)=>{
             button.classList.toggle('active',n===i);button.setAttribute('aria-current',n===i?'true':'false');
         });
-        el('pause').textContent=paused?'Play':'Pause';
         window.i18n?.updatePageTranslations();
     }
     slides.forEach((slide,n)=>{
@@ -27,10 +27,7 @@
         button.onclick=()=>{i=n;paint();};el('bars').append(button);
         const preload=new Image();preload.src='assets/illustrations/onboarding/'+slide[3]+'.webp';
     });
-    el('pause').onclick=()=>{paused=!paused;paint();};
-    setInterval(()=>{if(!paused&&!document.hidden){i=(i+1)%slides.length;paint();}},6500);
-    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',event=>{
-        if(event.matches){paused=true;paint();}
-    });
+    setInterval(()=>{if(!reducedMotion.matches&&!document.hidden){i=(i+1)%slides.length;paint();}},6500);
+    reducedMotion.addEventListener('change',paint);
     paint();
 })();
