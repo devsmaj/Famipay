@@ -199,8 +199,9 @@
                         body: {documentType: type.value},
                     });
                 if (!draft?.id) throw new Error('Verification draft could not be created.');
-                form.replaceChildren();
-                renderCapture(form, draft, type.value, normalized, cleanup, objectUrls);
+                const capture = element('div');
+                renderCapture(capture, draft, type.value, normalized, cleanup, objectUrls);
+                form.replaceChildren(capture);
             } catch (error) {
                 start.disabled = false;
                 fail(error.message, status);
