@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(root,'assets/js/famipay-app.js'),'utf8');
 const routes=[...source.matchAll(/group:\s*['"]([^'"]+)['"],\s*title:\s*['"]([^'"]+)['"],\s*id:\s*['"]([^'"]+)['"]/g)].map(m=>({group:m[1],title:m[2],id:m[3]}));
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png'};
 const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(q.url,'http://localhost').pathname);if(!file.startsWith(root+path.sep))return s.writeHead(403).end();fs.readFile(file,(e,b)=>e?s.writeHead(404).end():s.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'}).end(b));});
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});let checks=0;try{
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,...(process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{})});let checks=0;try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
  const page=await context.newPage(),origin='http://127.0.0.1:'+server.address().port;
  await page.addInitScript(()=>localStorage.setItem('language','en'));
