@@ -187,6 +187,7 @@ const server=http.createServer((request,response)=>{
   await page.getByRole('button',{name:'Capture photo'}).click();
   assert.equal(await page.locator('.fp-idv-previews .fp-idv-preview').count(),6,
    'all captures should be reviewed before submission');
+  await page.getByRole('button',{name:'Review photos',exact:true}).click();
   await page.getByRole('button',{name:'Submit securely'}).click();
   await page.getByRole('heading',{name:'Verification submitted'}).waitFor();
   assert.equal(await page.locator('.fp-idv-status.warning').innerText(),'Provider checks are pending.');
