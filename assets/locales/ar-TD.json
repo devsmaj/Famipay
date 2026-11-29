@@ -1509,7 +1509,21 @@
     "Role:": "الدور:",
     "male": "ذكر",
     "female": "أنثى",
-    "other": "آخر"
+    "other": "آخر",
+    "Transaction Details": "تفاصيل المعاملة",
+    "FAMIPAY — Transaction Receipt": "FAMIPAY — إيصال المعاملة",
+    "Transaction Type": "نوع المعاملة",
+    "Transaction No.": "رقم المعاملة",
+    "Transaction Date": "تاريخ المعاملة",
+    "Provider Reference": "مرجع مزود الخدمة",
+    "Share Receipt": "مشاركة الإيصال",
+    "Share as image": "مشاركة كصورة",
+    "Share as PDF": "مشاركة كملف PDF",
+    "Unable to share receipt": "تعذرت مشاركة الإيصال",
+    "Loading transactions…": "جارٍ تحميل المعاملات…",
+    "No transactions yet.": "لا توجد معاملات بعد.",
+    "Transactions unavailable": "المعاملات غير متاحة",
+    "Unable to load transaction history.": "تعذر تحميل سجل المعاملات."
   },
   "preserved": [
     "FA-MINNA Express",

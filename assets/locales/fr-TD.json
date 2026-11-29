@@ -1509,7 +1509,21 @@
     "Role:": "Rôle :",
     "male": "Homme",
     "female": "Femme",
-    "other": "Autre"
+    "other": "Autre",
+    "Transaction Details": "Détails de la transaction",
+    "FAMIPAY — Transaction Receipt": "FAMIPAY — Reçu de transaction",
+    "Transaction Type": "Type de transaction",
+    "Transaction No.": "N° de transaction",
+    "Transaction Date": "Date de transaction",
+    "Provider Reference": "Référence du fournisseur",
+    "Share Receipt": "Partager le reçu",
+    "Share as image": "Partager en image",
+    "Share as PDF": "Partager en PDF",
+    "Unable to share receipt": "Impossible de partager le reçu",
+    "Loading transactions…": "Chargement des transactions…",
+    "No transactions yet.": "Aucune transaction pour le moment.",
+    "Transactions unavailable": "Transactions indisponibles",
+    "Unable to load transaction history.": "Impossible de charger l’historique des transactions."
   },
   "preserved": [
     "FA-MINNA Express",

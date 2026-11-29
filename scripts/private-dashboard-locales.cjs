@@ -306,7 +306,21 @@ Checking device security…|Vérification de la sécurité de l’appareil…|ج
 Please wait…|Veuillez patienter…|يرجى الانتظار…
 Device authentication enabled.|Authentification de l’appareil activée.|تم تفعيل مصادقة الجهاز.
 Device authentication disabled.|Authentification de l’appareil désactivée.|تم إيقاف مصادقة الجهاز.`;
-const extraRows=`Preferences are saved to your account. SMS delivery is not active until a provider is connected.|Les préférences sont enregistrées dans votre compte. L’envoi de SMS reste inactif tant qu’aucun fournisseur n’est connecté.|تُحفظ التفضيلات في حسابك. لا يتفعّل إرسال الرسائل حتى اتصال مزود خدمة.
+const extraRows=`Transaction Details|Détails de la transaction|تفاصيل المعاملة
+FAMIPAY — Transaction Receipt|FAMIPAY — Reçu de transaction|FAMIPAY — إيصال المعاملة
+Transaction Type|Type de transaction|نوع المعاملة
+Transaction No.|N° de transaction|رقم المعاملة
+Transaction Date|Date de transaction|تاريخ المعاملة
+Provider Reference|Référence du fournisseur|مرجع مزود الخدمة
+Share Receipt|Partager le reçu|مشاركة الإيصال
+Share as image|Partager en image|مشاركة كصورة
+Share as PDF|Partager en PDF|مشاركة كملف PDF
+Unable to share receipt|Impossible de partager le reçu|تعذرت مشاركة الإيصال
+Loading transactions…|Chargement des transactions…|جارٍ تحميل المعاملات…
+No transactions yet.|Aucune transaction pour le moment.|لا توجد معاملات بعد.
+Transactions unavailable|Transactions indisponibles|المعاملات غير متاحة
+Unable to load transaction history.|Impossible de charger l’historique des transactions.|تعذر تحميل سجل المعاملات.
+Preferences are saved to your account. SMS delivery is not active until a provider is connected.|Les préférences sont enregistrées dans votre compte. L’envoi de SMS reste inactif tant qu’aucun fournisseur n’est connecté.|تُحفظ التفضيلات في حسابك. لا يتفعّل إرسال الرسائل حتى اتصال مزود خدمة.
 Name:|Nom :|الاسم:
 Email:|E-mail :|البريد الإلكتروني:
 Phone:|Téléphone :|الهاتف:

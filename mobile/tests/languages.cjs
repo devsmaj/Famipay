@@ -38,6 +38,10 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
     },{locale,title:route.title});
     assert.equal(result.language,locale);assert.equal(result.direction,locale==='ar-TD'?'rtl':'ltr');
     assert.equal(result.overflow,false,role+'/'+route.id+'/'+locale+' horizontal overflow');
+    if(role==='customer'&&route.id==='home'){
+     const heading=await page.locator('.fp-classic-quick-title').textContent();
+     assert.equal(heading,locale==='en'?'Quick Services':await page.evaluate(l=>FAMINA_TRANSLATIONS[l].text['Quick Services'],locale));
+    }
     result.missing.forEach(t=>missing.add(role+'/'+route.id+': '+t));checks++;
    }
   }
