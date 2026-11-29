@@ -50,6 +50,7 @@
         {group:'Account',title:"Access to Clipboard",id:'settings-access-to-clipboard'},
         {group:'Account',title:"Themes",id:'settings-themes'},
         {group:'Account',title:"Security Center",id:'settings-security-center'},
+        {group:'Account',title:'Identity Verification',id:'settings-identity-verification'},
         {group:'Account',title:"Feedback and Suggestions",id:'settings-feedback-and-suggestions'},
         {group:'Account',title:"Close Account",id:'settings-close-account'},
         {group:'Account',title:"About",id:'settings-about'},
@@ -973,7 +974,7 @@
         actions.append(no,yes);dialog.append(actions,feedback);dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
     }
     const settingsGroups = [
-        [['My Profile','profile-details','profile'],['Payment Settings','settings-payment-settings','shield'],['Login Settings','settings-login-settings','gear'],['Savings Settings','settings-savings-settings','wallet']],
+        [['My Profile','profile-details','profile'],['Identity Verification','settings-identity-verification','shield'],['Payment Settings','settings-payment-settings','shield'],['Login Settings','settings-login-settings','gear'],['Savings Settings','settings-savings-settings','wallet']],
         [['Language','settings-language','gear'],['Homepage Settings','settings-homepage-settings','home'],['Security Questions','settings-security-questions','shield'],['SMS Alert Settings','settings-sms-alert-settings','bell'],['Security Plus','settings-security-plus','shield'],['Access to Clipboard','settings-access-to-clipboard','receipt'],['Themes','settings-themes','gear']],
         [['Security Center','settings-security-center','shield'],['Feedback and Suggestions','settings-feedback-and-suggestions','receipt']],
         [['Close Account','settings-close-account','shield']],
@@ -1179,9 +1180,39 @@
         return true;
     }
 
+    function renderIdentitySettings(page){
+        profileBackHeader(page,'Identity Verification');
+        const card=element('section',null,'fp-settings-card');
+        const heading=element('h3',translateText('Verify your identity'),'fp-settings-heading');
+        const status=element('p',translateText('Checking account…'),'fp-security-status');
+        status.setAttribute('role','status');
+        const action=element('button',translateText('Refresh verification status'),'fp-settings-row');
+        action.type='button';
+        card.append(heading,status,action);page.append(card);
+        const instructions=element('section',null,'fp-settings-card');
+        ['National identity card or passport','Clear document photographs','Live face verification'].forEach(label=>instructions.append(element('p',translateText(label),'fp-settings-row')));
+        page.append(instructions);
+        async function refresh(){
+            action.disabled=true;
+            try{
+                const client=window.Famina?.client;
+                if(!client)throw Error('Sign in required');
+                const {data,error}=await client.auth.getUser();
+                if(error||!data?.user){location.replace('login.html');return;}
+                const result=await window.Famina.api('/identity/status',{method:'GET'});
+                const states={unverified:'Not verified',pending:'Verification under review',verified:'Identity verified',rejected:'Verification unsuccessful'};
+                if(!Object.prototype.hasOwnProperty.call(states,result?.status))throw Error('Verification service unavailable');
+                status.textContent=translateText(states[result.status]);
+            }catch(e){status.textContent=translateText('Identity verification service is unavailable. No documents have been collected.');}
+            finally{action.disabled=false;}
+        }
+        action.onclick=refresh;refresh();
+    }
+
     function renderSettingsDetail(page,title){
         page.classList.add('fp-me-details','fp-settings-page');
         if(title==='Log in with Fingerprint'||title==='Auto-logout Setting'){renderDeviceAppLock(page);return;}
+        if(title==='Identity Verification'){renderIdentitySettings(page);return;}
         if(renderPaymentSecurityForm(page,title)) return;
         profileBackHeader(page,title);
         const sections=settingsSections[title];
@@ -2267,7 +2298,8 @@
             info(screen.title, 'Records will appear when they are available from your authorized account service.');
             return;
         }
-        if (['language-selection','onboarding','create-account','verify-phone','identity-verification','login-and-pin'].includes(id)) {
+        if(id==='identity-verification'){info(screen.title,'Create your account and sign in first. Then open Settings → Identity Verification.');return;}
+        if (['language-selection','onboarding','create-account','verify-phone','login-and-pin'].includes(id)) {
             info(screen.title, 'Account registration and verification are managed by the secure sign-in and onboarding flow.');
             return;
         }
