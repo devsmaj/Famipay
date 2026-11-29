@@ -998,19 +998,24 @@
         row.append(element('span',translateText('Pay with Fingerprint')),toggle);container.append(row);
         const status=element('p',null,'fp-security-status');status.setAttribute('role','alert');status.dataset.kind='error';page.insertBefore(status,page.children[1]||null);
         const loading=element('p',null,'fp-security-loading');loading.setAttribute('role','status');container.append(loading);
-        let enabled=false;
-        const paint=()=>toggle.setAttribute('aria-checked',String(enabled));
+        let enabled=false, supported=false, loaded=false;
+        const unsupportedMessage=()=>translateText('Fingerprint payments are unavailable on this device or browser. Use your payment PIN.');
+        const paint=()=>{toggle.setAttribute('aria-checked',String(enabled));toggle.disabled=!loaded||(!enabled&&!supported);};
+        const checkSupport=async()=>{
+            if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.create)return false;
+            try{return typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable==='function'&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch{return false;}
+        };
         const api=(path,body)=>window.Famina.api('/security/biometrics/'+path,body===undefined?{method:'GET'}:{method:'POST',body});
         const fail=e=>{status.dataset.kind='error';status.textContent=translateText('Unable to update fingerprint security: ')+(e?.message||'Service unavailable');};
         const decode=v=>Uint8Array.from(atob(v.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(v.length/4)*4,'=')),c=>c.charCodeAt(0));
         const encode=v=>btoa(String.fromCharCode(...new Uint8Array(v))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
-        (async()=>{loading.textContent=translateText('Checking device security…');try{const state=await api('status');if(typeof state?.enabled!=='boolean')throw Error('Invalid security status');enabled=state.enabled;paint();}catch(e){fail(e);}finally{loading.textContent='';toggle.disabled=false;}})();
+        (async()=>{loading.textContent=translateText('Checking device security…');try{const state=await api('status');if(typeof state?.enabled!=='boolean')throw Error('Invalid security status');enabled=state.enabled;supported=await checkSupport();loaded=true;if(!supported&&!enabled){status.dataset.kind='info';status.textContent=unsupportedMessage();}}catch(e){fail(e);}finally{loading.textContent='';paint();}})();
         toggle.onclick=async()=>{
             toggle.disabled=true;status.textContent='';loading.textContent=translateText('Please wait…');
             try{
                 if(enabled){const result=await api('revoke',{});if(result?.enabled!==false)throw Error('Revocation not confirmed');enabled=false;}
                 else{
-                    if(!window.PublicKeyCredential||!navigator.credentials?.create)throw Error('Device authentication unavailable');
+                    if(!await checkSupport()){supported=false;status.dataset.kind='info';status.textContent=unsupportedMessage();return;}
                     const start=await api('enrollment',{});const options=start?.publicKey;if(!options?.challenge||!options?.user?.id)throw Error('Secure enrollment challenge unavailable');
                     const publicKey={...options,challenge:decode(options.challenge),user:{...options.user,id:decode(options.user.id)},excludeCredentials:(options.excludeCredentials||[]).map(c=>({...c,id:decode(c.id)})),authenticatorSelection:{...options.authenticatorSelection,authenticatorAttachment:'platform',userVerification:'required'}};
                     const credential=await navigator.credentials.create({publicKey});if(!credential)throw Error('Device authentication cancelled');
@@ -1018,7 +1023,7 @@
                     if(result?.enabled!==true)throw Error('Enrollment not confirmed');enabled=true;
                 }
                 paint();status.dataset.kind='success';status.textContent=translateText(enabled?'Device authentication enabled.':'Device authentication disabled.');
-            }catch(e){fail(e);}finally{loading.textContent='';toggle.disabled=false;}
+            }catch(e){fail(e);}finally{loading.textContent='';paint();}
         };
     }
     function settingsRow(container,label,target,icon){
