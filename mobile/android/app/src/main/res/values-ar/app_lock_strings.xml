@@ -7,4 +7,6 @@
     <string name="fp_lock_setup">اضبط رمز قفل الشاشة أو كلمة مرور في إعدادات Android، ثم عُد إلى FAMIPAY.</string>
     <string name="fp_lock_save_failed">تعذر حفظ إعدادات القفل. حاول مجددًا.</string>
     <string name="fp_lock_unavailable">مصادقة الجهاز غير متاحة. لم تتغير الإعدادات. حاول مجددًا.</string>
+    <string name="fp_lock_use_device_pin">استخدم رمز قفل الهاتف</string>
+    <string name="fp_lock_cancelled">تم إلغاء مصادقة الجهاز.</string>
 </resources>

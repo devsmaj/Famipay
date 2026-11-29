@@ -220,7 +220,15 @@
           F.config = await request("/config");
           if (!F.config.configured) throw Error("Authentication setup is incomplete.");
           F.client = window.supabase.createClient(F.config.supabaseUrl, F.config.supabaseAnonKey, {
-            auth: {flowType:"pkce", persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}
+            auth: {
+              flowType:"pkce",
+              persistSession:true,
+              autoRefreshToken:true,
+              detectSessionInUrl:true,
+              ...(window.Capacitor?.isNativePlatform() && window.FaminaNativeAuthStorage
+                ? {storage: window.FaminaNativeAuthStorage}
+                : {})
+            }
           });
           F.client.auth.onAuthStateChange((event, session) => {
             if (event === "INITIAL_SESSION" && initializing) return;

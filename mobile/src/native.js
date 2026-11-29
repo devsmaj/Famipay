@@ -3,11 +3,17 @@ import {Browser} from '@capacitor/browser';
 import {Camera} from '@capacitor/camera';
 import {Capacitor, registerPlugin} from '@capacitor/core';
 import {SplashScreen} from '@capacitor/splash-screen';
+import {createSecureAuthStorage} from './secure-auth-storage.mjs';
 
 if (Capacitor.isNativePlatform()) {
     window.FaminaNativeApp = App;
     window.FaminaDeviceLock = registerPlugin('FamipayDeviceLock');
+    window.FaminaNativeRuntime = registerPlugin('FamipayRuntime');
     window.FaminaNativeCamera = Camera;
+    window.FaminaNativeAuthStorage = createSecureAuthStorage(
+        window.FaminaNativeRuntime,
+        window.localStorage,
+    );
 }
 
 async function handleAuthCallback(value) {
@@ -71,6 +77,27 @@ async function boot() {
     });
     const launch = await App.getLaunchUrl();
     if (launch?.url) await handleAuthCallback(launch.url);
+
+    if (location.pathname.endsWith('/android-welcome.html')) {
+        const loadScript = src => new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('Authentication setup could not be loaded.'));
+            document.head.append(script);
+        });
+        try {
+            await loadScript('assets/vendor/supabase.js');
+            await loadScript('assets/js/platform.js');
+            await window.Famina.ready;
+            const user = window.Famina.user;
+            if (user?.email_verified || user?.phone_verified) {
+                location.replace(user.onboarding_complete ? 'famipay-app.html' : 'famipay-onboarding.html');
+            }
+        } catch (error) {
+            console.error('Could not restore the Android welcome session:', error);
+        }
+    }
 
     const ready = window.Famina?.ready || Promise.resolve();
     const splashTimeout = window.setTimeout(() => {

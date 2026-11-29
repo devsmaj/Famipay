@@ -7,4 +7,6 @@
     <string name="fp_lock_setup">Configurez un code ou mot de passe de verrouillage dans les paramètres Android, puis revenez à FAMIPAY.</string>
     <string name="fp_lock_save_failed">Impossible d’enregistrer le verrouillage. Réessayez.</string>
     <string name="fp_lock_unavailable">Authentification de l’appareil indisponible. Aucun paramètre modifié. Réessayez.</string>
+    <string name="fp_lock_use_device_pin">Utiliser le code du téléphone</string>
+    <string name="fp_lock_cancelled">Authentification annulée.</string>
 </resources>

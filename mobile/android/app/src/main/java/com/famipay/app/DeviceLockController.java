@@ -24,12 +24,16 @@ import com.getcapacitor.PluginCall;
 
 /** Native privacy lock for an already authenticated session. No PIN or biometrics enter JavaScript. */
 final class DeviceLockController {
+    private static final int DEVICE_CREDENTIAL_REQUEST = 204;
     private final MainActivity activity;
     private final SharedPreferences preferences;
     private final LinearLayout cover;
     private final TextView message;
     private final Button unlock;
     private boolean locked, authenticating;
+    private PluginCall credentialCall;
+    private boolean credentialEnable;
+    private int credentialDelay;
     private long backgroundAt = -1;
     private BiometricPrompt prompt;
 
@@ -120,20 +124,21 @@ final class DeviceLockController {
             return;
         }
         authenticating = true;
+        int biometric = Build.VERSION.SDK_INT >= 30 ? BiometricManager.Authenticators.BIOMETRIC_STRONG : BiometricManager.Authenticators.BIOMETRIC_WEAK;
+        if (Build.VERSION.SDK_INT < 30 &&
+            BiometricManager.from(activity).canAuthenticate(biometric) != BiometricManager.BIOMETRIC_SUCCESS) {
+            startDeviceCredential(call, enable, delay);
+            return;
+        }
         prompt = new BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), new BiometricPrompt.AuthenticationCallback() {
             @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                authenticating = false;
-                if (call != null) {
-                    if (!preferences.edit().putBoolean("enabled", enable).putInt("minutes", delay).commit()) {
-                        call.reject(text(R.string.fp_lock_save_failed));
-                        return;
-                    }
-                    updateWindow();
-                }
-                locked = false; backgroundAt = -1; hideCover();
-                if (call != null) call.resolve(status());
+                completeAuthentication(call, enable, delay);
             }
             @Override public void onAuthenticationError(int code, CharSequence error) {
+                if (Build.VERSION.SDK_INT < 30 && code == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                    startDeviceCredential(call, enable, delay);
+                    return;
+                }
                 authenticating = false;
                 if (enabled()) locked = AppLockPolicy.requiresUnlock(locked, backgroundAt, SystemClock.elapsedRealtime(), minutes());
                 if (locked) { showCover(); message.setText(error); }
@@ -141,19 +146,72 @@ final class DeviceLockController {
                 if (call != null) call.reject(error.toString());
             }
         });
-        // Strong biometrics + device PIN are supported together from Android 11.
-        int biometric = Build.VERSION.SDK_INT >= 30 ? BiometricManager.Authenticators.BIOMETRIC_STRONG : BiometricManager.Authenticators.BIOMETRIC_WEAK;
         try {
-            BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+            BiometricPrompt.PromptInfo.Builder builder = new BiometricPrompt.PromptInfo.Builder()
                 .setTitle(text(call == null ? R.string.fp_lock_title : R.string.fp_lock_confirm))
                 .setSubtitle(text(R.string.fp_lock_subtitle))
-                .setAllowedAuthenticators(biometric | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                .build();
-            prompt.authenticate(info);
+                .setAllowedAuthenticators(Build.VERSION.SDK_INT >= 30
+                    ? biometric | BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    : biometric);
+            if (Build.VERSION.SDK_INT < 30) builder.setNegativeButtonText(text(R.string.fp_lock_use_device_pin));
+            prompt.authenticate(builder.build());
         } catch (RuntimeException error) {
             authenticating = false;
             if (locked) { showCover(); message.setText(text(R.string.fp_lock_unavailable)); }
             if (call != null) call.reject(text(R.string.fp_lock_unavailable));
         }
+    }
+
+    private void startDeviceCredential(PluginCall call, boolean enable, int delay) {
+        KeyguardManager manager = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
+        android.content.Intent intent = manager == null ? null :
+            manager.createConfirmDeviceCredentialIntent(text(R.string.fp_lock_confirm), text(R.string.fp_lock_subtitle));
+        if (intent == null) {
+            authenticating = false;
+            if (call != null) call.reject(text(R.string.fp_lock_unavailable));
+            if (locked) { showCover(); message.setText(text(R.string.fp_lock_unavailable)); }
+            return;
+        }
+        credentialCall = call;
+        credentialEnable = enable;
+        credentialDelay = delay;
+        try {
+            activity.startActivityForResult(intent, DEVICE_CREDENTIAL_REQUEST);
+        } catch (RuntimeException error) {
+            authenticating = false;
+            credentialCall = null;
+            if (call != null) call.reject(text(R.string.fp_lock_unavailable));
+        }
+    }
+
+    void onActivityResult(int requestCode, int resultCode) {
+        if (requestCode != DEVICE_CREDENTIAL_REQUEST) return;
+        PluginCall call = credentialCall;
+        boolean enable = credentialEnable;
+        int delay = credentialDelay;
+        credentialCall = null;
+        if (resultCode == android.app.Activity.RESULT_OK) {
+            completeAuthentication(call, enable, delay);
+        } else {
+            authenticating = false;
+            if (enabled()) locked = true;
+            if (locked) showCover();
+            if (call != null) call.reject(text(R.string.fp_lock_cancelled));
+        }
+    }
+
+    private void completeAuthentication(PluginCall call, boolean enable, int delay) {
+        authenticating = false;
+        if (call != null) {
+            if (!preferences.edit().putBoolean("enabled", enable).putInt("minutes", delay).commit()) {
+                call.reject(text(R.string.fp_lock_save_failed));
+                return;
+            }
+            updateWindow();
+        }
+        locked = false;
+        backgroundAt = -1;
+        hideCover();
+        if (call != null) call.resolve(status());
     }
 }

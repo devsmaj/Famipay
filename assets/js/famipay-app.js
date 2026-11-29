@@ -1027,7 +1027,7 @@
             try{
                 const client=window.Famina?.client;if(!client?.auth?.signOut)throw Error('Authentication unavailable');
                 const {error}=await client.auth.signOut();if(error)throw error;
-                window.FaminaSession?.clear();location.replace('login.html');
+                window.FaminaSession?.clear();location.replace(window.Capacitor?.isNativePlatform()?'android-welcome.html':'login.html');
             }catch(error){feedback.textContent=translateText('Unable to sign out. Please try again.');no.disabled=yes.disabled=false;}
         };
         actions.append(no,yes);dialog.append(actions,feedback);dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
@@ -1106,7 +1106,7 @@
         settingsGroups.forEach(group=>settingsCard(page,group));
         const signout=element('button',translateText('Sign Out'),'fp-settings-signout');
         signout.type='button';
-        signout.onclick=()=>{ const overlay=element('div',null,'fp-settings-overlay');const dialog=element('div',null,'fp-settings-dialog');dialog.append(element('p',translateText('Are you sure you want to log out of FAMIPAY?')));const actions=element('div',null,'fp-settings-actions');const no=element('button',translateText('No'));const yes=element('button',translateText('Yes'));no.onclick=()=>overlay.remove();yes.onclick=async()=>{yes.disabled=true;try{const client=window.Famina?.client;if(!client?.auth?.signOut)throw Error('Sign out unavailable');const result=await client.auth.signOut();if(result?.error)throw result.error;location.replace('login.html');}catch(error){yes.disabled=false;dialog.append(element('p',error.message||'Unable to sign out'));}};actions.append(no,yes);dialog.append(actions);overlay.append(dialog);page.append(overlay);};
+        signout.onclick=()=>{ const overlay=element('div',null,'fp-settings-overlay');const dialog=element('div',null,'fp-settings-dialog');dialog.append(element('p',translateText('Are you sure you want to log out of FAMIPAY?')));const actions=element('div',null,'fp-settings-actions');const no=element('button',translateText('No'));const yes=element('button',translateText('Yes'));no.onclick=()=>overlay.remove();yes.onclick=async()=>{yes.disabled=true;try{const client=window.Famina?.client;if(!client?.auth?.signOut)throw Error('Sign out unavailable');const result=await client.auth.signOut();if(result?.error)throw result.error;location.replace(window.Capacitor?.isNativePlatform()?'android-welcome.html':'login.html');}catch(error){yes.disabled=false;dialog.append(element('p',error.message||'Unable to sign out'));}};actions.append(no,yes);dialog.append(actions);overlay.append(dialog);page.append(overlay);};
         page.append(signout);
     }
     function renderLanguageSettings(page){
@@ -1222,14 +1222,17 @@
                 status.textContent='Enter your current PIN and a different matching six-digit new PIN.';return;
             }
             if(isBio && !window.PublicKeyCredential){status.textContent='This device or browser does not support secure biometric credentials.';return;}
+            if(isBio){status.textContent='Fingerprint payment authorization is not available yet. No biometric credential or payment authorization was created.';return;}
+            if(isReset){status.textContent='Payment PIN reset is not available yet. Use the existing authenticated PIN change flow; no reset was requested.';return;}
             if(!window.Famina?.api){status.textContent='Secure account service is unavailable. No changes were made.';return;}
             button.disabled=true;loading.textContent=translateText('Submitting securely…');
             try{
                 // PINs must only be handled by the authenticated server; never save them in browser storage.
-                const endpoint=isBio?'/security/biometrics/enrollment':isReset?'/security/payment-pin/reset/start':'/security/payment-pin/change';
-                const options={method:'POST',body:isChange?{current_pin:fields.current.value,new_pin:fields.next.value}:{}};
-                const response=await window.Famina.api(endpoint,options);
-                status.dataset.kind='success';status.textContent=response?.message || (isChange?'PIN updated securely.':isReset?'Follow the verification instructions sent to your registered contact.':'Follow the secure device enrollment instructions.');
+                const response=await window.Famina.api('/security/payment-pin/change',{
+                    method:'POST',
+                    body:{current_pin:fields.current.value,new_pin:fields.next.value}
+                });
+                status.dataset.kind='success';status.textContent=response?.message || 'PIN updated securely.';
                 if(isChange)Object.values(fields).forEach(input=>input.value='');
             }catch(e){
                 status.dataset.kind='error';status.textContent='Unable to complete securely: '+(e?.message||'service not available')+'. No changes were confirmed.';
@@ -2227,6 +2230,25 @@
                     status.textContent='FAMIPAY recipient: '+payload.phone.slice(4)+(payload.amount?' • '+payload.amount+' FCFA':'')+'. Payment processing is not connected yet.';
                 }catch(_){status.textContent='This is not a supported FAMIPAY receive QR code.';}
             };
+            if(window.FaminaNativeRuntime?.scanQr){
+                frame.hidden=true;torchWrap.hidden=true;
+                input.remove();
+                const scanNative=async source=>{
+                    status.textContent=source==='photo'?'Choose an image containing a FAMIPAY QR code.':'Opening the secure camera scanner…';
+                    album.disabled=true;
+                    try{
+                        const result=await window.FaminaNativeRuntime.scanQr({source});
+                        process(result.value);
+                    }catch(error){
+                        status.textContent=/cancel/i.test(error?.message||'')
+                            ?'QR scan cancelled.'
+                            :error?.message||'QR scanning could not be completed.';
+                    }finally{album.disabled=false;}
+                };
+                album.onclick=()=>scanNative('photo');
+                scanNative('camera');
+                return;
+            }
             const detector=typeof BarcodeDetector!=='undefined'?new BarcodeDetector({formats:['qr_code']}):null;
             input.onchange=async()=>{
                 if(!input.files?.[0])return;

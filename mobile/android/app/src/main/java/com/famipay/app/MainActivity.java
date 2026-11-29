@@ -8,7 +8,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FamipayDeviceLockPlugin.class);
+        registerPlugin(FamipayRuntimePlugin.class);
         super.onCreate(savedInstanceState);
+        getBridge().getWebView().setWebChromeClient(new TrustedWebChromeClient(getBridge()));
         deviceLock = new DeviceLockController(this);
         deviceLock.start();
     }
@@ -21,5 +23,10 @@ public class MainActivity extends BridgeActivity {
     @Override public void onResume() {
         super.onResume();
         if (deviceLock != null) deviceLock.resume();
+    }
+
+    @Override public void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (deviceLock != null) deviceLock.onActivityResult(requestCode, resultCode);
     }
 }

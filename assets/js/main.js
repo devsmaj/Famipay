@@ -77,6 +77,7 @@ async function logout() {
         const { error } = await F.client.auth.signOut();
         if (error) throw error;
         await F.refreshUser(null);
+        if (window.Capacitor?.isNativePlatform()) location.replace('android-welcome.html');
     } catch (error) {
         window.FaminaNotifications.show('Could not sign out. Please try again.', 'error');
     } finally {

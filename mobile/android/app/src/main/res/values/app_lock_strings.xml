@@ -7,4 +7,6 @@
     <string name="fp_lock_setup">Set a screen-lock PIN or password in Android Settings, then return to FAMIPAY.</string>
     <string name="fp_lock_save_failed">Unable to save app lock settings. Please try again.</string>
     <string name="fp_lock_unavailable">Device authentication is unavailable. No settings changed. Please try again.</string>
+    <string name="fp_lock_use_device_pin">Use device PIN</string>
+    <string name="fp_lock_cancelled">Device authentication was cancelled.</string>
 </resources>

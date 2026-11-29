@@ -6,6 +6,10 @@
     const lastNameInput = document.getElementById('profile-last-name');
     const phoneInput = document.getElementById('profile-phone');
     const phoneFlag = document.getElementById('profile-phone-flag');
+    if (window.Capacitor?.isNativePlatform() && window.FaminaNativeRuntime?.requestLocation) {
+        window.FaminaNativeRuntime.requestLocation()
+            .catch(error => console.error('Could not request location permission:', error));
+    }
     const phoneLibrary = window.libphonenumber;
     const backButton = document.getElementById('onboarding-back');
     const verifyStep = document.getElementById('verify-step');
