@@ -306,7 +306,8 @@ Checking device security…|Vérification de la sécurité de l’appareil…|ج
 Please wait…|Veuillez patienter…|يرجى الانتظار…
 Device authentication enabled.|Authentification de l’appareil activée.|تم تفعيل مصادقة الجهاز.
 Device authentication disabled.|Authentification de l’appareil désactivée.|تم إيقاف مصادقة الجهاز.`;
-const extraRows=`Emerald Green — Signature|Vert émeraude — Signature|أخضر زمردي — سيغنتشر
+const extraRows=`My Cards|Mes cartes|بطاقاتي
+Emerald Green — Signature|Vert émeraude — Signature|أخضر زمردي — سيغنتشر
 Matte Black — Premium|Noir mat — Premium|أسود مطفي — بريميوم
 Mint Green — Lifestyle|Vert menthe — Lifestyle|أخضر نعناعي — لايف ستايل
 Midnight Blue|Bleu nuit|أزرق ليلي
