@@ -539,7 +539,27 @@
         return cardNode;
     }
 
+    function transferRecipientForm(screen) {
+        const root=element('section');root.style.cssText='display:flex;flex-direction:column;gap:12px;width:100%;min-height:70dvh;background:#f5f6f8;padding:12px;box-sizing:border-box';
+        const card=()=>{const c=element('section');c.style.cssText='background:white;border-radius:16px;padding:18px';return c;};
+        const btn=(label,fn)=>{const b=element('button',translateText(label),'fp-native-primary');b.type='button';b.style.cssText='width:100%;border-radius:30px;margin-top:16px;min-height:48px';b.onclick=fn;return b;};
+        const banner=card();banner.style.background='#dff5eb';banner.style.color='#006b4b';banner.append(svgIcon('shield'),element('h3',translateText('Send money with confidence')),element('p',translateText('Check your recipient before transferring.')));
+        const recipient=card();recipient.append(element('h2',translateText('Recipient Account')));
+        const input=document.createElement('input');input.inputMode='numeric';input.autocomplete='off';input.maxLength=34;input.placeholder=translateText(screen.id==='send-money'?'Recipient phone (+235)':'Enter account number');input.setAttribute('aria-label',input.placeholder);input.style.cssText='width:100%;padding:20px 0;border:0;border-bottom:1px solid #e9efec;background:white;font:inherit;box-sizing:border-box';
+        const bank=element('button',translateText(screen.id==='send-money'?'FAMIPAY':'Select Bank'));bank.type='button';bank.style.cssText='width:100%;padding:18px 0;background:white;border:0;border-bottom:1px solid #eee;text-align:start;color:#008653';
+        function unavailable(){const sheet=openBottomSheet('Account lookup unavailable',[]);sheet.append(element('p',translateText('An authorized account-resolution provider is required. No recipient has been verified and no money was sent.')),btn('OK',()=>sheet.parentElement.remove()));}
+        bank.onclick=unavailable;
+        const next=btn('Next',unavailable);next.disabled=true;
+        input.oninput=()=>{input.value=input.value.replace(/[^0-9+]/g,'');next.disabled=input.value.replace(/\D/g,'').length<8;};
+        recipient.append(input,bank,next);
+        const monitor=card();monitor.append(svgIcon('gauge'),element('h3',translateText('Transfer service status')),element('p',translateText('Live provider availability is not connected.')));
+        const recent=card();const tabs=element('div');tabs.style.cssText='display:flex;gap:24px;align-items:center;border-bottom:1px solid #eee';const content=element('p',translateText('No verified recent recipients.'));
+        ['Recents','Connections'].forEach((label,i)=>{const b=element('button',translateText(label));b.type='button';b.style.cssText='background:none;border:0;padding:12px 0;color:'+(i?'#66736e':'#008653');b.onclick=()=>{[...tabs.querySelectorAll('button')].forEach(x=>x.style.color='#66736e');b.style.color='#008653';content.textContent=translateText(i?'No saved connections.':'No verified recent recipients.');};tabs.append(b);});
+        recent.append(tabs,content);root.append(banner,recipient,monitor,recent);return root;
+    }
+
     function nativeServiceForm(screen) {
+        if(['send-money','bank-transfer'].includes(screen.id)) return transferRecipientForm(screen);
         const formCard = element('section', null, 'fp-native-card');
         const form = element('form');
         form.noValidate = true;
