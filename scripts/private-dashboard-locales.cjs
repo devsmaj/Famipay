@@ -306,7 +306,24 @@ Checking device security…|Vérification de la sécurité de l’appareil…|ج
 Please wait…|Veuillez patienter…|يرجى الانتظار…
 Device authentication enabled.|Authentification de l’appareil activée.|تم تفعيل مصادقة الجهاز.
 Device authentication disabled.|Authentification de l’appareil désactivée.|تم إيقاف مصادقة الجهاز.`;
-const extraRows=`Transaction Details|Détails de la transaction|تفاصيل المعاملة
+const extraRows=`Send money with confidence|Envoyez de l’argent en toute confiance|أرسل المال بثقة
+Check your recipient before transferring.|Vérifiez votre destinataire avant le transfert.|تحقق من المستلم قبل التحويل.
+Recipient Account|Compte du destinataire|حساب المستلم
+Next|Suivant|التالي
+Select Bank|Sélectionner une banque|اختر البنك
+Transfer service status|État du service de transfert|حالة خدمة التحويل
+Live provider availability is not connected.|La disponibilité du fournisseur en temps réel n’est pas connectée.|توافر مزود الخدمة المباشر غير متصل.
+Recents|Récents|الأخيرة
+Connections|Contacts|جهات الاتصال
+No verified recent recipients.|Aucun destinataire récent vérifié.|لا يوجد مستلمون حديثون موثقون.
+Fingerprint payments are unavailable on this device or browser. Use your payment PIN.|Les paiements par empreinte sont indisponibles sur cet appareil ou navigateur. Utilisez votre code PIN de paiement.|الدفع بالبصمة غير متاح على هذا الجهاز أو المتصفح. استخدم رمز الدفع.
+Verification unavailable|Vérification indisponible|التحقق غير متاح
+Try again|Réessayer|حاول مجددًا
+Create your account and sign in first. Then open Settings → Identity Verification.|Créez votre compte et connectez-vous d’abord. Ouvrez ensuite Paramètres → Vérification d’identité.|أنشئ حسابك وسجّل الدخول أولًا. ثم افتح الإعدادات ← التحقق من الهوية.
+Full legal name|Nom légal complet|الاسم القانوني الكامل
+Document type|Type de document|نوع المستند
+Document reference|Référence du document|مرجع المستند
+Transaction Details|Détails de la transaction|تفاصيل المعاملة
 FAMIPAY — Transaction Receipt|FAMIPAY — Reçu de transaction|FAMIPAY — إيصال المعاملة
 Transaction Type|Type de transaction|نوع المعاملة
 Transaction No.|N° de transaction|رقم المعاملة
