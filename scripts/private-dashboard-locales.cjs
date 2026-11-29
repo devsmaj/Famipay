@@ -306,7 +306,23 @@ Checking device security…|Vérification de la sécurité de l’appareil…|ج
 Please wait…|Veuillez patienter…|يرجى الانتظار…
 Device authentication enabled.|Authentification de l’appareil activée.|تم تفعيل مصادقة الجهاز.
 Device authentication disabled.|Authentification de l’appareil désactivée.|تم إيقاف مصادقة الجهاز.`;
-const extraRows=`Send money with confidence|Envoyez de l’argent en toute confiance|أرسل المال بثقة
+const extraRows=`Welcome to FAMIPAY|Bienvenue sur FAMIPAY|مرحبًا بك في FAMIPAY
+Built for your everyday life.|Conçu pour votre quotidien.|مصمم لحياتك اليومية.
+Discover everyday financial services.|Découvrez les services financiers du quotidien.|اكتشف الخدمات المالية اليومية.
+Your money. Your freedom.|Votre argent. Votre liberté.|أموالك. حريتك.
+Manage your FCFA wallet.|Gérez votre portefeuille FCFA.|أدر محفظتك بالفرنك الإفريقي.
+One wallet. More possibilities.|Un portefeuille. Plus de possibilités.|محفظة واحدة. إمكانيات أكثر.
+Explore digital payments and upcoming virtual cards.|Découvrez les paiements numériques et les prochaines cartes virtuelles.|اكتشف المدفوعات الرقمية والبطاقات الافتراضية القادمة.
+Discover more with FAMIPAY.|Découvrez davantage avec FAMIPAY.|اكتشف المزيد مع FAMIPAY.
+Create your account and get started.|Créez votre compte et commencez.|أنشئ حسابك وابدأ.
+Open FAMIPAY|Ouvrir FAMIPAY|افتح FAMIPAY
+Pause|Pause|إيقاف مؤقت
+Play|Reprendre|تشغيل
+Welcome screen 1|Écran d’accueil 1|شاشة الترحيب 1
+Welcome screen 2|Écran d’accueil 2|شاشة الترحيب 2
+Welcome screen 3|Écran d’accueil 3|شاشة الترحيب 3
+Welcome screen 4|Écran d’accueil 4|شاشة الترحيب 4
+Send money with confidence|Envoyez de l’argent en toute confiance|أرسل المال بثقة
 Check your recipient before transferring.|Vérifiez votre destinataire avant le transfert.|تحقق من المستلم قبل التحويل.
 Recipient Account|Compte du destinataire|حساب المستلم
 Next|Suivant|التالي
