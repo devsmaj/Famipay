@@ -166,7 +166,17 @@ const server=http.createServer((request,response)=>{
   await page.getByLabel('Last four characters of document number').fill('A123');
   await page.getByLabel(/I consent to secure processing/).check();
   await page.getByRole('button',{name:'Continue to camera capture'}).click();
-  await page.getByRole('button',{name:'Start rear camera'}).click();
+  const startRearCamera=page.getByRole('button',{name:'Start rear camera'});
+  try{
+   await startRearCamera.waitFor({state:'visible',timeout:5000});
+  }catch(error){
+   const state=await page.evaluate(()=>({
+    identity:document.querySelector('.fp-identity')?.innerText,
+    calls:window.__identityApiCalls.map(call=>call.route),
+   }));
+   throw new Error(`Rear camera control did not render: ${JSON.stringify(state)}; ${error.message}`);
+  }
+  await startRearCamera.click();
   await page.getByRole('button',{name:'Capture photo'}).click();
   await page.getByRole('button',{name:'Back side'}).click();
   await page.getByRole('button',{name:'Capture photo'}).click();
