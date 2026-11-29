@@ -1266,7 +1266,44 @@
                 try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera unavailable');const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});if(closed||token!==generation){s.getTracks().forEach(t=>t.stop());return;}stream=s;video.srcObject=s;await video.play();if(token!==generation)return;manual.disabled=false;auto.disabled=false;status.textContent='Align your document, then capture.';canvas.width=96;canvas.height=60;timer=setInterval(()=>{if(!video.videoWidth)return;line.style.top=(Date.now()%1800)/18+'%';ctx.drawImage(video,0,0,96,60);const p=ctx.getImageData(0,0,96,60).data;let light=0,motion=0,edge=0;const gray=new Uint8Array(5760);for(let i=0;i<gray.length;i++){const v=(p[i*4]+p[i*4+1]+p[i*4+2])/3;gray[i]=v;light+=v;if(last)motion+=Math.abs(v-last[i]);if(i%96)edge+=Math.abs(v-gray[i-1]);}last=gray;const good=light/5760>55&&light/5760<225&&edge/5760>7&&motion/5760<4;frame.style.borderColor=good?'#13bd75':'#e74c3c';status.textContent=good?'Hold steady — check all four corners.':'Improve lighting and hold steady.';stable=good?stable+1:0;if(autoEnabled&&stable>=8)take();},250);}catch(e){if(token!==generation)return;stop();frame.style.borderColor='#e74c3c';status.textContent='Camera unavailable. Allow camera permission and retry.';vibrate([100,70,100]);dialog.append(button('Retry camera',()=>capture(side)));}
             }
             function review(canvas,side){screen('Review document','Make sure the text is readable and all corners are visible.');canvas.style.cssText='width:100%;border-radius:14px';dialog.append(canvas,button('Retake',()=>capture(side)),button('Use this photo',()=>{captures[side]=canvas;vibrate(70);if(side===0&&selected==='CNI')capture(1);else face();}));}
-            function face(){screen('Face verification','Document capture is complete. Secure face matching and liveness verification require an approved identity provider.');dialog.append(hero('face'),element('p','No identity data has been submitted. Your captured photos will be discarded when you close this screen.'),button('Finish',()=>dialog.close()));}
+            async function face(){
+                screen('Live face verification','Position your face inside the oval. Follow the instructions.');
+                const token=generation, frame=element('div'),video=document.createElement('video'),status=element('p','Loading face detection…');
+                frame.style.cssText='width:min(80vw,320px);aspect-ratio:3/4;border:4px solid #13bd75;border-radius:50%;overflow:hidden;margin:24px auto;background:#152a20';
+                video.autoplay=true;video.muted=true;video.playsInline=true;video.style.cssText='width:100%;height:100%;object-fit:cover;transform:scaleX(-1)';frame.append(video);dialog.append(frame,status);
+                let detector=null,raf=0;
+                const cleanup=()=>{cancelAnimationFrame(raf);detector?.close();detector=null;};
+                dialog.addEventListener('close',cleanup,{once:true});
+                try{
+                    const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/+esm');
+                    const files=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm');
+                    detector=await vision.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'VIDEO',numFaces:2,outputFaceBlendshapes:true});
+                    if(token!==generation){cleanup();return;}
+                    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:720}}});
+                    if(token!==generation){s.getTracks().forEach(t=>t.stop());cleanup();return;}
+                    stream=s;video.srcObject=s;await video.play();
+                    const steps=['Look straight ahead','Blink both eyes','Turn your head left','Turn your head right','Look straight ahead'];let step=0,hold=0,blink=false,lastTime=-1,lastBad=0,baseline=0;
+                    status.textContent=steps[0];
+                    function tick(){
+                        if(token!==generation){cleanup();return;}
+                        try{
+                            if(video.readyState>=2&&video.currentTime!==lastTime){
+                                lastTime=video.currentTime;const now=performance.now(),result=detector.detectForVideo(video,now),faces=result.faceLandmarks||[];
+                                let good=false,valid=false;
+                                if(faces.length===1){const f=faces[0],nose=f[1],a=f[234],b=f[454],width=Math.abs(b.x-a.x),yaw=(nose.x-(a.x+b.x)/2)/Math.max(width,.01);valid=width>.22&&width<.78&&nose.x>.22&&nose.x<.78&&nose.y>.22&&nose.y<.78;
+                                    const scores=Object.fromEntries((result.faceBlendshapes?.[0]?.categories||[]).map(x=>[x.categoryName,x.score]));
+                                    if(valid){if(step===0){good=Math.abs(yaw)<.13;if(good)baseline=yaw;}else if(step===1){if(scores.eyeBlinkLeft>.55&&scores.eyeBlinkRight>.55)blink=true;good=blink&&scores.eyeBlinkLeft<.25&&scores.eyeBlinkRight<.25;}else if(step===2)good=yaw-baseline>.13;else if(step===3)good=yaw-baseline<-.13;else good=Math.abs(yaw-baseline)<.08;}
+                                }
+                                frame.style.borderColor=valid?'#13bd75':'#e74c3c';
+                                if(!valid){hold=0;status.textContent=faces.length>1?'Only one face is allowed.':'Center your face in the oval.';if(now-lastBad>2500){vibrate([100,70,100]);lastBad=now;}}
+                                else{status.textContent=steps[step];hold=good?hold+1:0;if(hold>=(step===1?2:8)){vibrate(80);step++;hold=0;if(step===steps.length){cleanup();stop();screen('Face movement check complete','Your camera challenges were detected. This is not identity approval.');dialog.append(hero('check'),element('p','Secure document matching and submission are not connected. No personal images have been uploaded.'),button('Finish',()=>dialog.close()));return;}status.textContent=steps[step];}}
+                            }
+                            raf=requestAnimationFrame(tick);
+                        }catch(e){cleanup();stop();status.textContent='Face detection failed. Please retry.';frame.style.borderColor='#e74c3c';vibrate([100,70,100]);dialog.append(button('Retry',face));}
+                    }
+                    raf=requestAnimationFrame(tick);
+                }catch(e){cleanup();if(token!==generation)return;stop();frame.style.borderColor='#e74c3c';status.textContent='Unable to start face detection. Check camera permission and connection.';vibrate([100,70,100]);dialog.append(button('Retry',face));}
+            }
             choose();dialog.showModal();
         }
         function show(status){root.replaceChildren();const approved=status==='verified',pending=status==='pending';root.append(hero(approved?'shield':pending?'clock':'id'),element('h2',translateText(approved?'Identity verified!':pending?'Verification under review':'Verify your identity')),element('p',translateText(approved?'Your identity has been approved.':pending?'Your documents are awaiting review.':'Confirm your identity with a Chadian identity document.')),row('id','Republic of Chad','National identity card (CNI) or passport'),row('camera','Document photographs','Front and back of the same card'),row('face','Live face verification','Confirm that the ID belongs to you'));if(!approved&&!pending)root.append(button('Start verification',startCapture));root.append(button('Refresh verification status',refresh));}
