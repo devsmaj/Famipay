@@ -626,6 +626,11 @@ function createApp({
       ),
     ),
   );
+  app.get("/api/transactions", run(async (req,res) => {
+    const rows = await db.rows("famipay_payment_intents", "select=id,service,recipient,amount,fee,currency,status,provider_reference,created_at&user_id=eq."+uuid(req.user.id)+"&order=created_at.desc&limit=50", null, true);
+    res.set("Cache-Control","no-store");
+    res.json(rows.map(row=>({...row,recipient:String(row.recipient).length>4?"••••"+String(row.recipient).slice(-4):"••••"})));
+  }));
   app.post(
     "/api/payments/:provider",
     run(async () => {
