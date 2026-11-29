@@ -139,6 +139,12 @@ function createApp({
     ),
   );
   app.use("/api", authenticate);
+  app.get("/api/identity/status", run(async (req,res) => {
+    if (!req.user.onboarding_complete) throw new ApiError(403,"Complete account setup first.");
+    const status = await db.rpc("famipay_identity_status", {p_user:req.user.id}, null, true);
+    if (!["unverified","pending","verified","rejected"].includes(status)) throw new ApiError(503,"Identity status unavailable.");
+    res.json({status});
+  }));
   app.get("/api/auth/me", (req, res) => res.json({ user: req.user }));
   app.post(
     "/api/auth/logout",

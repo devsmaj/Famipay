@@ -33,7 +33,7 @@ fs.writeFileSync(
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
     '<title>FAMIPAY</title></head><body><script>' +
-    'location.replace("famipay-app.html" + location.search + location.hash)' +
+    'location.replace("android-welcome.html" + location.search + location.hash)' +
     '</script></body></html>',
 );
 fs.writeFileSync(
@@ -53,6 +53,7 @@ fs.writeFileSync(
 );
 
 for (const file of [
+    'android-welcome.html',
     'famipay-app.html',
     'login.html',
     'register.html',
