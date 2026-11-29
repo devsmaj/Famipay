@@ -113,8 +113,10 @@ for (const file of [
     'assets/js/famipay-app.js',
     'assets/js/platform.js',
     'assets/js/famipay-navigation.js',
+    'assets/js/famipay-identity.js',
     'assets/vendor/supabase.js',
     'assets/css/famipay-app.css',
+    'assets/css/famipay-identity.css',
 ]) {
     if (!fs.existsSync(path.join(out, file)))
         throw new Error(`The shared web application is missing ${file}.`);

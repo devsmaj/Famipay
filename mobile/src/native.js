@@ -1,11 +1,13 @@
 import {App} from '@capacitor/app';
 import {Browser} from '@capacitor/browser';
+import {Camera} from '@capacitor/camera';
 import {Capacitor, registerPlugin} from '@capacitor/core';
 import {SplashScreen} from '@capacitor/splash-screen';
 
 if (Capacitor.isNativePlatform()) {
     window.FaminaNativeApp = App;
     window.FaminaDeviceLock = registerPlugin('FamipayDeviceLock');
+    window.FaminaNativeCamera = Camera;
 }
 
 async function handleAuthCallback(value) {

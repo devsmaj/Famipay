@@ -36,11 +36,13 @@ function createApp({
   env = process.env,
   db = createSupabase(env),
   route = (a, b) => roadRoute(a, b, env),
+  fetch: fetchImplementation = globalThis.fetch,
 } = {}) {
   const app = express();
   app.disable("x-powered-by");
   const origins = (
-    env.FRONTEND_ORIGINS || "http://localhost:3000,http://127.0.0.1:3000"
+    env.FRONTEND_ORIGINS ||
+    "http://localhost:3000,http://127.0.0.1:3000,https://devsmaj.github.io,https://localhost,capacitor://localhost"
   )
     .split(",")
     .map((s) => s.trim());
@@ -91,6 +93,106 @@ function createApp({
     req.user.role === wanted
       ? next()
       : next(new ApiError(403, "Access denied."));
+  const identityBucket = "famipay-identity-documents";
+  const identityProviderReady = (() => {
+    try {
+      return new URL(env.FAMIPAY_IDENTITY_PROVIDER_URL).protocol === "https:"
+        && typeof env.FAMIPAY_IDENTITY_PROVIDER_TOKEN === "string"
+        && env.FAMIPAY_IDENTITY_PROVIDER_TOKEN.length > 0
+        && typeof env.SUPABASE_SERVICE_ROLE_KEY === "string"
+        && env.SUPABASE_SERVICE_ROLE_KEY.length > 0;
+    } catch {
+      return false;
+    }
+  })();
+  async function identitySignedUrl(path, expiresIn = 300) {
+    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+    const result = await db.call(
+      `/storage/v1/object/sign/${identityBucket}/${encodedPath}`,
+      { method: "POST", body: { expiresIn }, service: true },
+    );
+    if (typeof result?.signedURL !== "string")
+      throw new ApiError(503, "Private document access is unavailable.");
+    return new URL(result.signedURL, db.url).toString();
+  }
+  async function runIdentityProvider(verification) {
+    if (!identityProviderReady)
+      throw new ApiError(503, "Identity verification provider is not configured.");
+    let providerUrl;
+    try {
+      providerUrl = new URL(env.FAMIPAY_IDENTITY_PROVIDER_URL);
+    } catch {
+      throw new ApiError(503, "Identity verification provider is misconfigured.");
+    }
+    if (providerUrl.protocol !== "https:")
+      throw new ApiError(503, "Identity verification provider must use HTTPS.");
+
+    const [front, back, face, blink, left, right] = await Promise.all([
+      verification.document_front_path,
+      verification.document_back_path,
+      ...verification.liveness_paths,
+    ].map(path => identitySignedUrl(path, 600)));
+    let response;
+    try {
+      response = await fetchImplementation(providerUrl, {
+        method: "POST",
+        redirect: "error",
+        headers: {
+          Authorization: `Bearer ${env.FAMIPAY_IDENTITY_PROVIDER_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          reference: verification.id,
+          country: "TD",
+          document_type: verification.document_type,
+          document_last_four: verification.document_last_four,
+          documents: { front, back },
+          liveness: {
+            challenges: ["blink", "turn_left", "turn_right"],
+            frames: { face, blink, turn_left: left, turn_right: right },
+          },
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
+    } catch {
+      throw new ApiError(503, "Identity verification provider is unavailable.");
+    }
+    if (!response.ok)
+      throw new ApiError(503, "Identity verification provider is unavailable.");
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new ApiError(503, "Identity verification provider returned an invalid response.");
+    }
+    if (
+      typeof result?.reference !== "string" ||
+      !result.reference.trim() ||
+      result.reference.length > 200 ||
+      typeof result.document_passed !== "boolean" ||
+      typeof result.liveness_passed !== "boolean" ||
+      typeof result.face_match_passed !== "boolean" ||
+      typeof result.face_match_score !== "number" ||
+      !Number.isFinite(result.face_match_score) ||
+      result.face_match_score < 0 ||
+      result.face_match_score > 1
+    )
+      throw new ApiError(503, "Identity verification provider returned an invalid response.");
+
+    return db.rpc(
+      "identity_record_provider_result",
+      {
+        p_verification_id: verification.id,
+        p_reference: result.reference.trim(),
+        p_document_passed: result.document_passed,
+        p_liveness_passed: result.liveness_passed,
+        p_face_match_passed: result.face_match_passed,
+        p_face_match_score: result.face_match_score,
+      },
+      null,
+      true,
+    );
+  }
   app.get("/", (req, res) =>
     res.json({ service: "FAMIPAY API", health: "/health" }),
   );
@@ -146,6 +248,119 @@ function createApp({
     res.json({status});
   }));
   app.get("/api/auth/me", (req, res) => res.json({ user: req.user }));
+  app.get("/api/identity-verifications/config", (req, res) =>
+    res.json({
+      providerConfigured: identityProviderReady,
+      supportedDocuments: ["td_national_id", "td_passport"],
+      maximumImageBytes: 10485760,
+    }),
+  );
+  app.get(
+    "/api/identity-verifications",
+    run(async (req, res) =>
+      res.json(
+        await db.rows(
+          "identity_verifications",
+          "select=id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note&order=created_at.desc&limit=10",
+          req.token,
+        ),
+      ),
+    ),
+  );
+  app.post(
+    "/api/identity-verifications/drafts",
+    run(async (req, res) => {
+      if (!identityProviderReady)
+        throw new ApiError(503, "Identity verification provider is not configured.");
+      const documentType = req.body.documentType;
+      if (!["td_national_id", "td_passport"].includes(documentType))
+        throw new ApiError(400, "Choose a supported Chad identity document.", "documentType");
+      const draft = await db.rpc(
+        "identity_create_draft",
+        { p_document_type: documentType },
+        req.token,
+      );
+      res.status(201).json(draft);
+    }),
+  );
+  app.post(
+    "/api/identity-verifications/:id/submit",
+    run(async (req, res) => {
+      if (!identityProviderReady)
+        throw new ApiError(503, "Identity verification provider is not configured.");
+      const id = uuid(req.params.id);
+      const documentType = req.body.documentType;
+      const lastFour = req.body.documentLastFour;
+      const expectedPrefix = `${req.user.id}/${id}/`;
+      const paths = req.body.livenessPaths;
+      if (
+        !["td_national_id", "td_passport"].includes(documentType) ||
+        typeof lastFour !== "string" ||
+        !/^[0-9A-Z]{4}$/.test(lastFour) ||
+        req.body.frontPath !== `${expectedPrefix}front.jpg` ||
+        req.body.backPath !== `${expectedPrefix}back.jpg` ||
+        !Array.isArray(paths) ||
+        paths.length !== 4 ||
+        paths.some((path, index) =>
+          path !== `${expectedPrefix}${["face.jpg", "blink.jpg", "turn-left.jpg", "turn-right.jpg"][index]}`,
+        )
+      )
+        throw new ApiError(400, "Document photos and all liveness captures are required.");
+
+      await db.rpc(
+        "identity_submit",
+        {
+          p_verification_id: id,
+          p_document_type: documentType,
+          p_document_last_four: lastFour,
+          p_front_path: req.body.frontPath,
+          p_back_path: req.body.backPath,
+          p_liveness_paths: paths,
+        },
+        req.token,
+      );
+      const submissions = await db.rows(
+        "identity_verifications",
+        `id=eq.${id}&select=id,user_id,document_type,document_last_four,document_front_path,document_back_path,liveness_paths,status`,
+        req.token,
+      );
+      const verification = submissions[0];
+      if (!verification || verification.user_id !== req.user.id)
+        throw new ApiError(404, "Verification submission not found.");
+      try {
+        const provider = await runIdentityProvider(verification);
+        res.status(202).json({ ...provider, id, status: "submitted" });
+      } catch (error) {
+        if (error.status !== 503) throw error;
+        res.status(202).json({
+          id,
+          status: "submitted",
+          provider_status: "not_checked",
+          message: "Your documents were saved, but automated verification is temporarily unavailable.",
+        });
+      }
+    }),
+  );
+  app.post(
+    "/api/identity-verifications/:id/retry",
+    run(async (req, res) => {
+      if (!identityProviderReady)
+        throw new ApiError(503, "Identity verification provider is not configured.");
+      const id = uuid(req.params.id);
+      const rows = await db.rows(
+        "identity_verifications",
+        `id=eq.${id}&select=id,user_id,document_type,document_last_four,document_front_path,document_back_path,liveness_paths,status,provider_status`,
+        req.token,
+      );
+      const verification = rows[0];
+      if (!verification || verification.user_id !== req.user.id)
+        throw new ApiError(404, "Verification submission not found.");
+      if (verification.status !== "submitted" || verification.provider_status === "passed")
+        throw new ApiError(409, "This verification cannot be retried.");
+      const result = await runIdentityProvider(verification);
+      res.json({ id, status: verification.status, ...result });
+    }),
+  );
   app.post(
     "/api/auth/logout",
     run(async (req, res) => {
@@ -165,7 +380,7 @@ function createApp({
         const lastName = profileText(req.body.lastName, "lastName", "Last name", 80);
         // Normalize harmless formatting before enforcing the canonical E.164 value.
         const enteredPhone = profileText(req.body.phone, "phone", "Phone number", 32);
-        const phone = enteredPhone.replace(/[\\s().-]/g, "");
+        const phone = enteredPhone.replace(/[\s().-]/g, "");
         if (!/^\+[1-9]\d{7,14}$/.test(phone))
           throw new ApiError(
             400,
@@ -637,6 +852,74 @@ function createApp({
       throw new ApiError(
         503,
         "Live payments are disabled pending provider approval and security tests.",
+      );
+    }),
+  );
+  app.get(
+    "/api/admin/identity-verifications",
+    role("admin"),
+    run(async (req, res) =>
+      res.json(
+        await db.rows(
+          "identity_verifications",
+          "status=eq.submitted&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,review_note&order=submitted_at.asc&limit=100",
+          req.token,
+        ),
+      ),
+    ),
+  );
+  app.get(
+    "/api/admin/identity-verifications/:id/documents",
+    role("admin"),
+    run(async (req, res) => {
+      const id = uuid(req.params.id);
+      const rows = await db.rows(
+        "identity_verifications",
+        `id=eq.${id}&select=id,user_id,document_front_path,document_back_path,liveness_paths,status`,
+        req.token,
+      );
+      const verification = rows[0];
+      if (!verification || verification.status !== "submitted" || verification.user_id === req.user.id)
+        throw new ApiError(404, "Verification documents not found.");
+      const prefix = `${verification.user_id}/${verification.id}/`;
+      const paths = [
+        verification.document_front_path,
+        verification.document_back_path,
+        ...(verification.liveness_paths || []),
+      ];
+      if (
+        paths.length !== 6 ||
+        paths.some(path => typeof path !== "string" || !path.startsWith(prefix))
+      )
+        throw new ApiError(503, "Verification documents are unavailable.");
+      const [front, back, face, blink, left, right] = await Promise.all(
+        paths.map(path => identitySignedUrl(path, 300)),
+      );
+      res.json({ front, back, liveness: { face, blink, turn_left: left, turn_right: right } });
+    }),
+  );
+  app.post(
+    "/api/admin/identity-verifications/:id/review",
+    role("admin"),
+    run(async (req, res) => {
+      const decision = req.body.decision;
+      const note = req.body.note;
+      if (
+        !["approved", "rejected"].includes(decision) ||
+        (decision === "rejected" && (typeof note !== "string" || !note.trim())) ||
+        (note !== undefined && (typeof note !== "string" || note.length > 1000))
+      )
+        throw new ApiError(400, "Choose a decision and provide a reason when rejecting.");
+      res.json(
+        await db.rpc(
+          "identity_review",
+          {
+            p_verification_id: uuid(req.params.id),
+            p_decision: decision,
+            p_note: note?.trim() || null,
+          },
+          req.token,
+        ),
       );
     }),
   );

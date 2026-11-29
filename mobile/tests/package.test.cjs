@@ -32,6 +32,20 @@ test('all packaged private and auth pages reference present assets',()=>{
   for(const [,asset] of html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|svg))(?:\?[^"]*)?"/g))assert(fs.existsSync(path.join(out,asset)),file+': '+asset);
  }
 });
+test('identity verification UI and Capacitor camera permission bridge are packaged',()=>{
+ const shell=fs.readFileSync(path.join(out,'famipay-app.html'),'utf8');
+ assert(shell.includes('assets/js/famipay-identity.js'));
+ assert(shell.includes('assets/css/famipay-identity.css'));
+ assert(fs.existsSync(path.join(out,'assets/js/famipay-identity.js')));
+ assert(fs.existsSync(path.join(out,'assets/css/famipay-identity.css')));
+ const controller=fs.readFileSync(path.join(out,'assets/js/famipay-app.js'),'utf8');
+ assert(controller.includes('window.FaminaIdentityUI.render(root)'));
+ assert(controller.includes('window.FaminaIdentityUI?.renderReview(container)'));
+ const native=fs.readFileSync(path.join(out,'native.js'),'utf8');
+ assert(native.includes('FaminaNativeCamera'));
+ const manifest=fs.readFileSync(path.join(root,'android/app/src/main/AndroidManifest.xml'),'utf8');
+ assert(manifest.includes('android.permission.CAMERA'));
+});
 test('Android email confirmation uses the existing FAMIPAY app-link callback',()=>{
  const auth=fs.readFileSync(path.join(out,'assets/js/supabase-auth.js'),'utf8');
  const verify=fs.readFileSync(path.join(out,'assets/js/verify-email.js'),'utf8');
