@@ -35,6 +35,9 @@
         stack.append(toast);
         let timer;
         const entry = {
+            message: String(message),
+            text,
+            dismiss,
             close() { clearTimeout(timer); toast.remove(); active.delete(key); },
             restart() { clearTimeout(timer); timer = setTimeout(entry.close, duration); }
         };
@@ -45,6 +48,12 @@
     window.FaminaNotifications = { show };
     window.showNotification = show;
     window.alert = message => show(message, 'info');
+    document.addEventListener('languagechange', () => {
+        for (const entry of active.values()) {
+            entry.text.textContent = translate(entry.message);
+            entry.dismiss.setAttribute('aria-label', translate('Dismiss notification'));
+        }
+    });
     window.addEventListener('famina-storage-error', () => show('Your browser could not save your preferences. Please check your browser settings.', 'error'));
     window.addEventListener('error', event => {
         if (event.error && !event.defaultPrevented) show('Something went wrong. Please try again.', 'error');

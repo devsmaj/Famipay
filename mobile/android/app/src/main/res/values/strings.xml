@@ -4,4 +4,15 @@
     <string name="title_activity_main">FAMIPAY</string>
     <string name="package_name">com.famipay.app</string>
     <string name="custom_url_scheme">com.famipay.app</string>
+    <string name="qr_flashlight">Flashlight</string>
+    <string name="qr_flashlight_off">Turn off flash</string>
+    <string name="qr_choose_photo">Choose photo</string>
+    <string name="qr_cancel">Cancel</string>
+    <string name="qr_guidance">Align the QR code in the camera</string>
+    <string name="qr_no_flash">This device has no flashlight.</string>
+    <string name="qr_camera_failed">Camera could not be started.</string>
+    <string name="qr_choose_title">Choose QR image</string>
+    <string name="qr_not_found">No QR code was found in that image.</string>
+    <string name="qr_image_failed">The selected image could not be scanned.</string>
+    <string name="qr_image_open_failed">The selected image could not be opened.</string>
 </resources>

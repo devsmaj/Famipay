@@ -14,11 +14,9 @@
         })[char],
     );
   F.t = (message) => window.i18n?.translateText(message) || message;
-  F.money = (amount) =>
-    new Intl.NumberFormat(window.i18n?.currentLanguage || "fr-TD", {
-      style: "currency",
-      currency: "XAF",
-      maximumFractionDigits: 0,
+  F.money = (amount) => window.i18n?.formatCurrency(amount, 'XAF') ||
+    new Intl.NumberFormat(window.i18n?.getCurrentLanguage() || 'en', {
+      style: 'currency', currency: 'XAF', maximumFractionDigits: 0,
     }).format(Number(amount));
   F.notify = (message, type = "info") =>
     window.FaminaNotifications.show(message, type);
@@ -51,14 +49,23 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const error = new Error(
-          data.message || "Service unavailable. Please try again.",
-        );
+        const message = data.code
+          ? window.i18n?.apiError(data.code, data.field, data.message)
+          : window.i18n?.translateText(data.message || '');
+        const error = new Error(message || data.message || window.i18n?.t('apiErrors.request_failed', 'Service unavailable. Please try again.'));
         error.status = response.status;
         error.field = data.field || null;
+        error.code = data.code || null;
         throw error;
       }
       return data;
+    } catch (error) {
+      if (error.status) throw error;
+      const code = error.name === 'TimeoutError' ? 'timeout' : 'network_error';
+      throw Object.assign(new Error(
+        window.i18n?.t(`apiErrors.${code}`, 'Service unavailable. Please try again.') ||
+          'Service unavailable. Please try again.',
+      ), {code, cause: error});
     } finally {
       finished();
     }

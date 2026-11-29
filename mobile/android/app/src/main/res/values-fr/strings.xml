@@ -1,0 +1,13 @@
+<resources>
+    <string name="qr_flashlight">Lampe torche</string>
+    <string name="qr_flashlight_off">Éteindre la lampe</string>
+    <string name="qr_choose_photo">Choisir une photo</string>
+    <string name="qr_cancel">Annuler</string>
+    <string name="qr_guidance">Placez le code QR devant la caméra</string>
+    <string name="qr_no_flash">La lampe torche n’est pas disponible sur cet appareil.</string>
+    <string name="qr_camera_failed">Impossible de démarrer la caméra.</string>
+    <string name="qr_choose_title">Choisir une image QR</string>
+    <string name="qr_not_found">Aucun code QR trouvé dans cette image.</string>
+    <string name="qr_image_failed">Impossible de lire l’image sélectionnée.</string>
+    <string name="qr_image_open_failed">Impossible d’ouvrir l’image sélectionnée.</string>
+</resources>

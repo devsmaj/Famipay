@@ -55,7 +55,7 @@ async function handleAuthCallback(value) {
 
 async function boot() {
     if (!Capacitor.isNativePlatform()) return;
-    const syncLanguage = () => window.FaminaDeviceLock.setLanguage({language: window.i18n?.getCurrentLanguage() || 'fr-TD'})
+    const syncLanguage = () => window.FaminaDeviceLock.setLanguage({language: window.i18n?.getCurrentLanguage() || 'en'})
         .catch(error => console.error('Could not update device language:', error));
     document.addEventListener('languagechange', syncLanguage);
     Promise.resolve(window.i18nReady).then(syncLanguage);

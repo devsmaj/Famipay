@@ -16,6 +16,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 import androidx.activity.result.ActivityResult;
 import java.nio.ByteBuffer;
 import java.security.KeyStore;
+import java.util.Locale;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -34,6 +35,16 @@ public class FamipayRuntimePlugin extends Plugin {
     private static final String STORE = "famipay_keystore_auth";
     private static final String KEY_ALIAS = "famipay.supabase.session.v1";
     private static final int CREDENTIAL_REQUEST = 201;
+
+    @PluginMethod
+    public void getSystemLanguage(PluginCall call) {
+        Locale locale = android.os.Build.VERSION.SDK_INT >= 24
+            ? getContext().getResources().getConfiguration().getLocales().get(0)
+            : Locale.getDefault();
+        String language = locale.getLanguage();
+        String supported = "fr".equals(language) ? "fr-TD" : "ar".equals(language) ? "ar-TD" : "en";
+        call.resolve(new JSObject().put("language", supported));
+    }
 
     @PluginMethod
     public void requestLocation(PluginCall call) {

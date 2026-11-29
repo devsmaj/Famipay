@@ -550,7 +550,7 @@
         card.append(
             element('h3', translate(item.document_type === 'td_passport' ? 'Chad passport' : 'Chad national identity card')),
             element('p', `${translate('User ID')}: ${item.user_id || translate('Unknown')}`),
-            element('p', `${translate('Submitted')}: ${item.submitted_at ? new Date(item.submitted_at).toLocaleString() : translate('Unknown')}`),
+            element('p', `${translate('Submitted')}: ${item.submitted_at ? window.i18n?.formatDateTime(item.submitted_at) || new Date(item.submitted_at).toLocaleString('en') : translate('Unknown')}`),
             element('p', `${translate('Provider checks')}: ${translate(item.provider_status || 'not checked')}`),
         );
         const checkList = element('ul', null, 'fp-idv-checks');

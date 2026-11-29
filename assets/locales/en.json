@@ -238,6 +238,24 @@
     "add_to_cart": "Add to Cart",
     "view_restaurant": "View Restaurant"
   },
+  "apiErrors": {
+    "request_failed": "The request couldn't be completed. Please try again.",
+    "network_error": "Check your internet connection and try again.",
+    "invalid_json": "The request contains invalid data.",
+    "invalid_field": "Check the highlighted information and try again.",
+    "invalid_request": "The request is invalid. Check your information.",
+    "auth_required": "Please sign in again.",
+    "access_denied": "You do not have permission to perform this action.",
+    "not_found": "The requested item could not be found.",
+    "conflict": "This action conflicts with the current account state.",
+    "expired": "This request has expired. Please try again.",
+    "payload_too_large": "The request is too large.",
+    "rate_limited": "Too many requests. Please wait and try again.",
+    "upstream_error": "The connected service could not complete the request.",
+    "service_unavailable": "This service is temporarily unavailable.",
+    "timeout": "The request timed out. Please try again.",
+    "server_error": "Something went wrong. Please try again."
+  },
   "common": {
     "loading": "Loading...",
     "error": "An error occurred",

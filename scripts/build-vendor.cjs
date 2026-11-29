@@ -16,6 +16,13 @@ for (const [from, to] of [
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.copyFileSync(path.join(root, "backend/node_modules", from), dest);
 }
+for (const [from, to] of [
+  ["i18next/dist/umd/i18next.min.js", "i18next.min.js"],
+  ["i18next/LICENSE", "I18NEXT-LICENSE"],
+]) {
+  const dest = path.join(root, "assets/vendor", to);
+  fs.copyFileSync(path.join(root, "mobile/node_modules", from), dest);
+}
 fs.cpSync(
   path.join(root, "backend/node_modules/leaflet/dist/images"),
   path.join(root, "assets/vendor/leaflet/images"),

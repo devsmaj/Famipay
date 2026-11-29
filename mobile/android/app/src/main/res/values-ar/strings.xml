@@ -1,0 +1,13 @@
+<resources>
+    <string name="qr_flashlight">المصباح</string>
+    <string name="qr_flashlight_off">إيقاف المصباح</string>
+    <string name="qr_choose_photo">اختيار صورة</string>
+    <string name="qr_cancel">إلغاء</string>
+    <string name="qr_guidance">ضع رمز QR أمام الكاميرا</string>
+    <string name="qr_no_flash">المصباح غير متاح على هذا الجهاز.</string>
+    <string name="qr_camera_failed">تعذر تشغيل الكاميرا.</string>
+    <string name="qr_choose_title">اختيار صورة رمز QR</string>
+    <string name="qr_not_found">لم يتم العثور على رمز QR في هذه الصورة.</string>
+    <string name="qr_image_failed">تعذرت قراءة الصورة المحددة.</string>
+    <string name="qr_image_open_failed">تعذر فتح الصورة المحددة.</string>
+</resources>

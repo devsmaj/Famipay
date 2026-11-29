@@ -1,28 +1,90 @@
 // Local, deterministic translations. Never send personal or checkout data to a translation API.
+const SUPPORTED_LANGUAGES = new Set(['en', 'fr-TD', 'ar-TD']);
+function normalizeLanguage(value) {
+    const language = String(value || '').toLowerCase().split(/[-_]/)[0];
+    if (language === 'fr') return 'fr-TD';
+    if (language === 'ar') return 'ar-TD';
+    if (language === 'en') return 'en';
+    return 'en';
+}
+function detectBrowserLanguage() {
+    const languages = window.navigator?.languages?.length
+        ? window.navigator.languages
+        : [window.navigator?.language];
+    return normalizeLanguage(languages.find(Boolean));
+}
+function loadI18next() {
+    if (window.i18next?.init) return Promise.resolve(window.i18next);
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'assets/vendor/i18next.min.js';
+        script.onload = () => window.i18next?.init
+            ? resolve(window.i18next)
+            : reject(new Error('The local i18next runtime did not initialize.'));
+        script.onerror = () => reject(new Error('The local i18next runtime could not be loaded.'));
+        document.head.append(script);
+    });
+}
+function createI18nextResources(catalogs) {
+    const english = catalogs.en || {};
+    return Object.fromEntries(Object.entries(catalogs).map(([language, catalog]) => {
+        const text = {};
+        const visit = (source, target, root = false) => {
+            for (const [key, value] of Object.entries(source || {})) {
+                if (root && ['text', 'patterns', 'preserved'].includes(key)) continue;
+                if (typeof value === 'string') text[value] = typeof target?.[key] === 'string' ? target[key] : value;
+                else if (value && typeof value === 'object' && !Array.isArray(value)) visit(value, target?.[key]);
+            }
+        };
+        visit(english, catalog, true);
+        Object.assign(text, catalog.text || {});
+        return [language, {
+            translation: catalog,
+            text,
+            patterns: catalog.patterns || {},
+        }];
+    }));
+}
 class I18n {
     constructor() {
         let saved = window.FAMIPAY_PRIVATE_LANGUAGE;
         try { saved ||= window.FaminaSession?.getPreference('language') || localStorage.getItem('language'); } catch (_) {}
-        this.currentLanguage = ['en', 'fr-TD', 'ar-TD'].includes(saved) ? saved : 'fr-TD';
+        this.preferredLanguage = SUPPORTED_LANGUAGES.has(saved) ? saved : null;
+        this.currentLanguage = this.preferredLanguage || detectBrowserLanguage();
         this.translations = {};
         this.observers = [];
         this.records = new WeakMap();
         this.chartRecords = new WeakMap();
         this.requestId = 0;
         this.queued = false;
+        this.i18next = null;
+        this.engineReady = loadI18next().then(engine => {
+            this.i18next = engine;
+            return engine.init({
+                resources: createI18nextResources(window.FAMINA_TRANSLATIONS || {}),
+                lng: this.currentLanguage,
+                fallbackLng: 'en',
+                supportedLngs: [...SUPPORTED_LANGUAGES],
+                ns: ['translation', 'text', 'patterns'],
+                defaultNS: 'translation',
+                keySeparator: '.',
+                nsSeparator: false,
+                returnNull: false,
+                returnEmptyString: false,
+                interpolation: { escapeValue: false },
+            });
+        });
         this.observer = new MutationObserver(() => this.scheduleUpdate());
     }
     normalize(value) { return String(value).replace(/\s+/g, ' ').trim(); }
     async loadLanguage(lang) {
-        if (!['en', 'fr-TD', 'ar-TD'].includes(lang)) return false;
+        if (!SUPPORTED_LANGUAGES.has(lang)) return false;
         const requestId = ++this.requestId;
         try {
-            let data = window.FAMINA_TRANSLATIONS?.[lang];
-            if (!data) {
-                const response = await fetch(`assets/locales/${lang}.json`);
-                if (!response.ok) throw new Error('Language unavailable');
-                data = await response.json();
-            }
+            await this.engineReady;
+            const data = window.FAMINA_TRANSLATIONS?.[lang];
+            if (!data) throw new Error(`The ${lang} translation catalog is unavailable.`);
+            await this.i18next.changeLanguage(lang);
             if (requestId !== this.requestId) return false;
             this.translations = data;
             this.currentLanguage = lang;
@@ -72,37 +134,82 @@ class I18n {
                 if (/^\{\d+\}$/.test(part)) { indices.push(Number(part.slice(1,-1))); return '(.+?)'; }
                 return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             }).join('');
-            return { regex: new RegExp('^' + escaped + '$'), target, indices };
+            return { source, regex: new RegExp('^' + escaped + '$'), target, indices };
         });
     }
     translateText(source, depth = 0) {
         const clean = this.normalize(source);
-        if (!clean || this.currentLanguage === 'en' || this.translations.preserved?.includes(clean)) return source;
-        let translated = this.textCatalog?.get(clean);
-        if (translated === undefined && depth < 3 && clean.includes(', ')) {
-            const parts = clean.split(', ');
+        if (!clean) return source;
+        const sourceText = this.textCatalog?.has(clean) ? clean : this.reverseCatalog?.get(clean) || clean;
+        const wrap = value => (String(source).match(/^\s*/)?.[0] || '') + value + (String(source).match(/\s*$/)?.[0] || '');
+        if (this.currentLanguage === 'en') return sourceText === clean ? source : wrap(sourceText);
+        if (this.translations.preserved?.includes(sourceText)) return source;
+        let translated = this.i18next?.t(sourceText, {
+            ns: 'text',
+            keySeparator: false,
+            nsSeparator: false,
+            defaultValue: sourceText,
+        });
+        if (translated === sourceText) translated = undefined;
+        if (translated === undefined && depth < 3 && sourceText.includes(', ')) {
+            const parts = sourceText.split(', ');
             if (parts.every(part => this.textCatalog?.has(part))) {
                 translated = parts.map(part => this.translateText(part, depth + 1)).join(this.currentLanguage === 'ar-TD' ? '، ' : ', ');
             }
         }
         if (translated === undefined && depth < 3) {
             for (const pattern of this.patterns || []) {
-                const match = clean.match(pattern.regex);
+                const match = sourceText.match(pattern.regex);
                 if (!match) continue;
                 const values = {};
                 pattern.indices.forEach((index, position) => values[index] = this.translateText(match[position+1], depth+1));
-                translated = pattern.target.replace(/\{(\d+)\}/g, (_, index) => values[index]);
+                const target = this.i18next?.t(pattern.source, {
+                    ns: 'patterns',
+                    keySeparator: false,
+                    nsSeparator: false,
+                    defaultValue: pattern.target,
+                }) || pattern.target;
+                translated = target.replace(/\{(\d+)\}/g, (_, index) => values[index]);
                 break;
             }
         }
         if (translated === undefined) return source;
-        return (String(source).match(/^\s*/)?.[0] || '') + translated + (String(source).match(/\s*$/)?.[0] || '');
+        return wrap(translated);
     }
     t(key, fallback = '') {
-        const value = key.split('.').reduce((value, part) => value?.[part], this.translations);
-        return typeof value === 'string' ? value : fallback || key;
+        return this.i18next?.t(key, {
+            ns: 'translation',
+            defaultValue: fallback || key,
+        }) || fallback || key;
+    }
+    apiError(code, field, fallback = '') {
+        const fieldKey = field ? `apiErrors.fields.${field}.${code}` : '';
+        const fieldMessage = fieldKey && this.i18next?.exists(fieldKey, { ns: 'translation' })
+            ? this.t(fieldKey)
+            : '';
+        if (fieldMessage) return fieldMessage;
+        return this.t(`apiErrors.${code}`, fallback || this.t('apiErrors.request_failed', 'The request could not be completed.'));
     }
     getCurrentLanguage() { return this.currentLanguage; }
+    formatNumber(value, options = {}) {
+        return new Intl.NumberFormat(this.currentLanguage, options).format(Number(value));
+    }
+    formatCurrency(value, currency = 'XAF', options = {}) {
+        return this.formatNumber(value, {
+            style: 'currency',
+            currency,
+            maximumFractionDigits: 0,
+            ...options,
+        });
+    }
+    formatDate(value, options = { dateStyle: 'medium' }) {
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        return new Intl.DateTimeFormat(this.currentLanguage, options).format(date);
+    }
+    formatDateTime(value, options = { dateStyle: 'medium', timeStyle: 'short', hour12: false }) {
+        return this.formatDate(value, options);
+    }
     async setLanguage(lang) { return this.loadLanguage(lang); }
     localizeValue(node, key, current, write) {
         let record = this.records.get(node);
@@ -133,7 +240,7 @@ class I18n {
                 if (element.tagName === 'INPUT' && element.hasAttribute('placeholder')) element.placeholder = translation;
                 else if (element.textContent !== translation) element.textContent = translation;
             });
-            for (const attribute of ['title', 'value', 'aria-label']) {
+            for (const attribute of ['placeholder', 'title', 'value', 'aria-label', 'aria-description', 'alt']) {
                 document.querySelectorAll(`[data-i18n-${attribute}]`).forEach(element => element.setAttribute(attribute, this.t(element.getAttribute(`data-i18n-${attribute}`))));
             }
             const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
@@ -144,11 +251,15 @@ class I18n {
                 if (node.parentElement.tagName === 'TITLE' && document.body.dataset.authPage) continue;
                 this.localizeValue(node, 'text', node.nodeValue, value => node.nodeValue = value);
             }
-            document.querySelectorAll('[placeholder],[title],[aria-label],[alt]').forEach(element => {
+            document.querySelectorAll('[placeholder],[title],[aria-label],[aria-description],[alt],input[type="button"],input[type="submit"]').forEach(element => {
                 if (element.closest('[data-no-translate],[translate="no"]')) return;
-                for (const attribute of ['placeholder','title','aria-label','alt']) {
+                for (const attribute of ['placeholder','title','aria-label','aria-description','alt','value']) {
                     if (!element.hasAttribute(attribute) || element.hasAttribute(`data-i18n-${attribute}`) || (attribute === 'placeholder' && element.hasAttribute('data-i18n'))) continue;
-                    this.localizeValue(element, attribute, element.getAttribute(attribute), value => element.setAttribute(attribute, value));
+                    const current = attribute === 'value' ? element.value : element.getAttribute(attribute);
+                    if (current) this.localizeValue(element, attribute, current, value => {
+                        if (attribute === 'value') element.value = value;
+                        else element.setAttribute(attribute, value);
+                    });
                 }
             });
             const locale = this.currentLanguage;
@@ -165,7 +276,7 @@ class I18n {
             const titleKey = document.body.dataset.authPage;
             if (titleKey) document.title = `${this.t(`auth.${titleKey}_title`)} - FAMIPAY`;
         } finally {
-            this.observer.observe(document.documentElement, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['placeholder','title','aria-label','alt'] });
+            this.observer.observe(document.documentElement, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['placeholder','title','value','aria-label','aria-description','alt'] });
         }
     }
     localizeChart(chart) {
@@ -179,6 +290,16 @@ class I18n {
         chart.options.locale = this.currentLanguage;
     }
     async init() {
+        await this.engineReady;
+        if (!this.preferredLanguage && window.FaminaNativeRuntime?.getSystemLanguage) {
+            try {
+                const result = await window.FaminaNativeRuntime.getSystemLanguage();
+                if (result?.language) this.currentLanguage = normalizeLanguage(result.language);
+            } catch (error) {
+                console.error('Could not detect the Android system language:', error);
+            }
+        }
+        if (!this.preferredLanguage) this.currentLanguage ||= detectBrowserLanguage();
         if (window.Chart?.register) window.Chart.register({ id: 'faminna-i18n', beforeUpdate: chart => this.localizeChart(chart) });
         if (!await this.loadLanguage(this.currentLanguage)) await this.loadLanguage('en');
     }

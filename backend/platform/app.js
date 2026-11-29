@@ -2,7 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
-const { createSupabase, ApiError } = require("./supabase");
+const { createSupabase, ApiError, apiErrorCode } = require("./supabase");
 const { roadRoute, validPoint } = require("./routing");
 const scrypt = promisify(crypto.scrypt);
 const uuid = (value) => {
@@ -962,11 +962,19 @@ function createApp({
     ),
   );
   app.use((req, res) =>
-    res.status(404).json({ message: "Endpoint not found." }),
+    res.status(404).json({ code: "not_found", message: "Endpoint not found." }),
   );
   app.use((error, req, res, next) => {
     const status = error.status || 500;
+    const code = error.type === "entity.parse.failed"
+      ? "invalid_json"
+      : error.type === "entity.too.large"
+        ? "payload_too_large"
+        : error.code && /^[a-z][a-z0-9_]{1,39}$/.test(error.code)
+          ? error.code
+          : apiErrorCode(status, error.field);
     res.status(status).json({
+      code,
       message:
         status === 500
           ? "Request could not be completed."

@@ -59,9 +59,16 @@ final class DeviceLockController {
     }
 
     private boolean enabled() { return preferences.getBoolean("enabled", false); }
+    private String systemLanguage() {
+        Locale locale = Build.VERSION.SDK_INT >= 24
+            ? activity.getResources().getConfiguration().getLocales().get(0)
+            : Locale.getDefault();
+        String language = locale.getLanguage();
+        return "fr".equals(language) ? "fr-TD" : "ar".equals(language) ? "ar-TD" : "en";
+    }
     String text(int id) {
         Configuration configuration = new Configuration(activity.getResources().getConfiguration());
-        configuration.setLocale(Locale.forLanguageTag(preferences.getString("language", "fr-TD")));
+        configuration.setLocale(Locale.forLanguageTag(preferences.getString("language", systemLanguage())));
         return activity.createConfigurationContext(configuration).getString(id);
     }
     void setLanguage(String language) {
@@ -81,7 +88,7 @@ final class DeviceLockController {
     void start() {
         activity.addContentView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         cover.setVisibility(View.GONE);
-        setLanguage(preferences.getString("language", "fr-TD"));
+        setLanguage(preferences.getString("language", systemLanguage()));
         updateWindow();
         if (enabled()) { locked = true; showCover(); }
     }

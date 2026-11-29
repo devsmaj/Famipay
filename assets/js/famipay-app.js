@@ -689,9 +689,9 @@
         const root=element('section');root.style.cssText='background:#f5f6f8;padding:12px;min-height:75dvh';container.append(root);
         const card=()=>{const c=element('section');c.style.cssText='background:white;border-radius:16px;padding:18px;margin-bottom:12px';return c;};
         const button=(label,fn)=>{const b=element('button',translateText(label),'fp-native-primary');b.type='button';b.style.cssText='width:100%;border-radius:30px;margin-top:12px';b.onclick=fn;return b;};
-        const money=n=>Number(n).toLocaleString('fr-FR')+' FCFA';
+        const money=n=>window.i18n?.formatCurrency(n,'XAF')||Number(n).toLocaleString('en')+' FCFA';
         const status=t=>t.status==='successful'?'Successful':String(t.status);
-        const fields=t=>[['Recipient',t.recipient],['Transaction Type',t.service],['Amount',money(t.amount)],['Fee',money(t.fee)],['Transaction No.',t.id],['Transaction Date',t.created_at],['Provider Reference',t.provider_reference||'Not available']];
+        const fields=t=>[['Recipient',t.recipient],['Transaction Type',t.service],['Amount',money(t.amount)],['Fee',money(t.fee)],['Transaction No.',t.id],['Transaction Date',t.created_at?(window.i18n?.formatDateTime(t.created_at)||t.created_at):translateText('Not available')],['Provider Reference',t.provider_reference||translateText('Not available')]];
         function detail(t,share=false){root.replaceChildren();const top=card();top.style.textAlign='center';top.append(element('h2',share?'FAMIPAY — Transaction Receipt':'Transaction Details'),element('h1',money(t.amount)),element('p',status(t)));top.lastChild.style.color=t.status==='successful'?'#008653':'#66736e';root.append(top);const body=card();fields(t).forEach(([k,v])=>{const row=element('div');row.style.cssText='display:flex;justify-content:space-between;gap:16px;padding:12px 0;overflow-wrap:anywhere';const label=element('span',translateText(k));label.style.color='#888';const value=element('span',String(v));value.style.textAlign='end';row.append(label,value);if(k==='Transaction No.'&&navigator.clipboard){const copy=element('button','Copy');copy.type='button';copy.onclick=()=>navigator.clipboard.writeText(String(v)).catch(()=>{});row.append(copy);}body.append(row);});root.append(body);
         if(!share){root.append(button('Share Receipt',()=>detail(t,true)));}else{root.append(button('Share as image',()=>exportReceipt(t,'png')),button('Share as PDF',()=>exportReceipt(t,'pdf')));}root.append(button('Back',()=>share?detail(t):load()));}
         async function exportReceipt(t,kind){try{const canvas=document.createElement('canvas');canvas.width=900;canvas.height=1100;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,900,1100);ctx.fillStyle='#008653';ctx.font='bold 42px sans-serif';ctx.fillText('FAMIPAY',48,80);ctx.font='bold 46px sans-serif';ctx.fillText(money(t.amount),48,165);ctx.font='30px sans-serif';ctx.fillStyle='#222';ctx.fillText(status(t),48,220);let y=300;for(const [k,v] of fields(t)){ctx.font='22px sans-serif';ctx.fillStyle='#777';ctx.fillText(k,48,y);ctx.fillStyle='#222';ctx.font='25px sans-serif';ctx.fillText(String(v),48,y+35,804);y+=95;}let blob;if(kind==='png'){blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));}else{const jpeg=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1]);let pdf='%PDF-1.4\n',offsets=[0];const add=(n,x)=>{offsets[n]=pdf.length;pdf+=n+' 0 obj\n'+x+'\nendobj\n';};add(1,'<< /Type /Catalog /Pages 2 0 R >>');add(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');add(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 450 550] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');add(4,'<< /Type /XObject /Subtype /Image /Width 900 /Height 1100 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n'+jpeg+'\nendstream');const stream='q 450 0 0 550 0 0 cm /Im0 Do Q';add(5,'<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');const xref=pdf.length;pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';blob=new Blob([Uint8Array.from(pdf,c=>c.charCodeAt(0))],{type:'application/pdf'});}const file=new File([blob],'FAMIPAY-receipt.'+kind,{type:blob.type});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});}else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}}catch(e){if(e.name!=='AbortError'){const sheet=openBottomSheet('Unable to share receipt',[]);sheet.append(element('p',translateText('Please try again.')));}}}
@@ -2026,7 +2026,7 @@
                         const head = element('div', null, 'fp-premium-order-head');
                         head.append(element('strong', translateText('Order') + (order.id ? ' #' + String(order.id).slice(0,8) : '')), element('span', translateText(order.status || 'Pending'), 'fp-premium-order-status'));
                         card.append(head);
-                        if (order.created_at) card.append(element('small', new Date(order.created_at).toLocaleDateString(), 'fp-premium-order-date'));
+                        if (order.created_at) card.append(element('small', window.i18n?.formatDate(order.created_at)||new Date(order.created_at).toLocaleDateString('en'), 'fp-premium-order-date'));
                         content.append(card);
                     });
                 }
@@ -2157,7 +2157,7 @@
                 ctx.drawImage(qrCanvas,193,330,514,514);
                 ctx.fillStyle='#172722';ctx.font='32px system-ui';ctx.fillText(accountName,450,925);
                 ctx.font='bold 42px system-ui';ctx.fillText(verifiedPhone,450,991);
-                if(amount>0){ctx.font='bold 28px system-ui';ctx.fillText(amount.toLocaleString()+' FCFA',450,1040);}
+                if(amount>0){ctx.font='bold 28px system-ui';ctx.fillText(window.i18n?.formatCurrency(amount,'XAF')||amount.toLocaleString('en')+' FCFA',450,1040);}
                 ctx.fillStyle='#fff';ctx.font='bold 64px system-ui';ctx.fillText('FAMIPAY',450,1265);
                 return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Unable to export QR.')),'image/png'));
             };
@@ -2168,7 +2168,7 @@
                 const close=element('button','×','fp-qr-sheet-close');close.onclick=()=>shade.remove();heading.append(close);
                 const input=document.createElement('input');input.type='number';input.min='0';input.step='1';input.inputMode='numeric';input.placeholder='₣ 0';input.value=amount||'';
                 const presets=element('div',null,'fp-qr-presets');
-                [500,1000,2000,5000,10000,20000].forEach(n=>{const b=element('button',n.toLocaleString()+' FCFA');b.onclick=()=>{input.value=String(n);};presets.append(b);});
+                [500,1000,2000,5000,10000,20000].forEach(n=>{const b=element('button',window.i18n?.formatCurrency(n,'XAF')||n.toLocaleString('en')+' FCFA');b.onclick=()=>{input.value=String(n);};presets.append(b);});
                 const confirm=element('button','Confirm','fp-qr-confirm');
                 confirm.onclick=()=>{const n=Number(input.value||0);if(!Number.isSafeInteger(n)||n<0||n>100000000){input.setCustomValidity('Enter a valid amount.');input.reportValidity();return;}amount=n;shade.remove();draw();};
                 sheet.append(heading,input,presets,confirm);shade.append(sheet);shade.onclick=e=>{if(e.target===shade)shade.remove();};document.body.append(shade);input.focus();

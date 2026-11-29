@@ -1,9 +1,27 @@
 class ApiError extends Error {
-  constructor(status, message, field = null) {
+  constructor(status, message, field = null, code = null) {
     super(message);
     this.status = status;
     this.field = field;
+    this.code = code || apiErrorCode(status, field);
   }
+}
+function apiErrorCode(status, field = null) {
+  if (field) return "invalid_field";
+  return ({
+    400: "invalid_request",
+    401: "auth_required",
+    403: "access_denied",
+    404: "not_found",
+    409: "conflict",
+    410: "expired",
+    413: "payload_too_large",
+    422: "invalid_request",
+    429: "rate_limited",
+    502: "upstream_error",
+    503: "service_unavailable",
+    504: "timeout",
+  })[status] || (status >= 500 ? "server_error" : "request_failed");
 }
 function createSupabase(env = process.env, request = fetch) {
   const url = env.SUPABASE_URL?.replace(/\/$/, "");
@@ -111,4 +129,4 @@ function createSupabase(env = process.env, request = fetch) {
     },
   };
 }
-module.exports = { createSupabase, ApiError };
+module.exports = { createSupabase, ApiError, apiErrorCode };

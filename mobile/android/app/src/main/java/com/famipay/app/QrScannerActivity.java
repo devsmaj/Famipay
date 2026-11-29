@@ -3,7 +3,10 @@ package com.famipay.app;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -30,6 +33,7 @@ import com.google.mlkit.vision.barcode.common.Barcode;
 import com.google.mlkit.vision.common.InputImage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.Locale;
 
 public class QrScannerActivity extends ComponentActivity {
     private static final int PICK_PHOTO = 302;
@@ -41,6 +45,19 @@ public class QrScannerActivity extends ComponentActivity {
     private Camera camera;
     private boolean completed = false;
     private boolean torchEnabled = false;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        SharedPreferences preferences = base.getSharedPreferences("famipay_device_lock", Context.MODE_PRIVATE);
+        String language = preferences.getString("language", null);
+        if (language == null) {
+            String systemLanguage = base.getResources().getConfiguration().getLocales().get(0).getLanguage();
+            language = "fr".equals(systemLanguage) ? "fr-TD" : "ar".equals(systemLanguage) ? "ar-TD" : "en";
+        }
+        Configuration configuration = new Configuration(base.getResources().getConfiguration());
+        configuration.setLocale(Locale.forLanguageTag(language));
+        super.attachBaseContext(base.createConfigurationContext(configuration));
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -64,9 +81,9 @@ public class QrScannerActivity extends ComponentActivity {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setPadding(dp(16), dp(12), dp(16), dp(20));
         controls.setBackgroundColor(0xCC0B1C28);
-        Button torch = button("Flashlight");
-        Button photo = button("Choose photo");
-        Button cancel = button("Cancel");
+        Button torch = button(getString(R.string.qr_flashlight));
+        Button photo = button(getString(R.string.qr_choose_photo));
+        Button cancel = button(getString(R.string.qr_cancel));
         controls.addView(torch);
         controls.addView(photo);
         controls.addView(cancel);
@@ -75,7 +92,7 @@ public class QrScannerActivity extends ComponentActivity {
         );
         root.addView(controls, controlParams);
         TextView guidance = new TextView(this);
-        guidance.setText("Align the QR code in the camera");
+        guidance.setText(R.string.qr_guidance);
         guidance.setTextColor(Color.WHITE);
         guidance.setTextSize(17);
         guidance.setGravity(Gravity.CENTER);
@@ -89,12 +106,12 @@ public class QrScannerActivity extends ComponentActivity {
 
         torch.setOnClickListener(v -> {
             if (camera == null || !camera.getCameraInfo().hasFlashUnit()) {
-                toast("This device has no flashlight.");
+                toast(getString(R.string.qr_no_flash));
                 return;
             }
             torchEnabled = !torchEnabled;
             camera.getCameraControl().enableTorch(torchEnabled);
-            torch.setText(torchEnabled ? "Turn off flash" : "Flashlight");
+            torch.setText(torchEnabled ? R.string.qr_flashlight_off : R.string.qr_flashlight);
         });
         photo.setOnClickListener(v -> pickPhoto());
         cancel.setOnClickListener(v -> finish());
@@ -131,7 +148,7 @@ public class QrScannerActivity extends ComponentActivity {
                 provider.unbindAll();
                 camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis);
             } catch (Exception error) {
-                toast("Camera could not be started.");
+                toast(getString(R.string.qr_camera_failed));
                 finish();
             }
         }, ContextCompat.getMainExecutor(this));
@@ -160,7 +177,7 @@ public class QrScannerActivity extends ComponentActivity {
     private void pickPhoto() {
         Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
         pick.setType("image/*");
-        startActivityForResult(Intent.createChooser(pick, "Choose QR image"), PICK_PHOTO);
+        startActivityForResult(Intent.createChooser(pick, getString(R.string.qr_choose_title)), PICK_PHOTO);
     }
 
     @Override
@@ -181,15 +198,15 @@ public class QrScannerActivity extends ComponentActivity {
                             return;
                         }
                     }
-                    toast("No QR code was found in that image.");
+                    toast(getString(R.string.qr_not_found));
                     finish();
                 })
                 .addOnFailureListener(error -> {
-                    toast("The selected image could not be scanned.");
+                    toast(getString(R.string.qr_image_failed));
                     finish();
                 });
         } catch (Exception error) {
-            toast("The selected image could not be opened.");
+            toast(getString(R.string.qr_image_open_failed));
             finish();
         }
     }

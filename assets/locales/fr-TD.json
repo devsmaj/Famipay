@@ -238,6 +238,24 @@
     "add_to_cart": "Ajouter au panier",
     "view_restaurant": "Voir le restaurant"
   },
+  "apiErrors": {
+    "request_failed": "La demande n’a pas abouti. Veuillez réessayer.",
+    "network_error": "Vérifiez votre connexion Internet et réessayez.",
+    "invalid_json": "La demande contient des données invalides.",
+    "invalid_field": "Vérifiez les informations signalées et réessayez.",
+    "invalid_request": "La demande est invalide. Vérifiez vos informations.",
+    "auth_required": "Veuillez vous reconnecter.",
+    "access_denied": "Vous n’êtes pas autorisé à effectuer cette action.",
+    "not_found": "L’élément demandé est introuvable.",
+    "conflict": "Cette action est incompatible avec l’état actuel du compte.",
+    "expired": "Cette demande a expiré. Veuillez réessayer.",
+    "payload_too_large": "La demande est trop volumineuse.",
+    "rate_limited": "Trop de demandes. Veuillez patienter et réessayer.",
+    "upstream_error": "Le service connecté n’a pas pu traiter la demande.",
+    "service_unavailable": "Ce service est temporairement indisponible.",
+    "timeout": "La demande a expiré. Veuillez réessayer.",
+    "server_error": "Une erreur est survenue. Veuillez réessayer."
+  },
   "common": {
     "loading": "Chargement…",
     "error": "Une erreur est survenue",
