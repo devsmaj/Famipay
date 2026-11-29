@@ -152,7 +152,7 @@
     const role = window.FAMIPAY_AUTH_ROLE || 'customer';
     const groups = role === 'customer'
         ? ['Getting started', 'Money', 'Cards', 'Payments', 'FA-MINNA Express', 'Account']
-        : [role[0].toUpperCase() + role.slice(1), 'Account'];
+        : [role[0].toUpperCase() + role.slice(1), 'Cards', 'Account'];
     const visible = screens.filter(screen => groups.includes(screen.group));
     const byId = Object.fromEntries(visible.map(screen => [screen.id, screen]));
     if (byId['express-home']) byId['service-search'] = {group:'FA-MINNA Express',title:'Search',id:'service-search'};
@@ -805,6 +805,8 @@
         const switcher=element('div',null,'fp-card-tabs');
         const content=element('div',null,'fp-card-body');
         let type='physical';
+        let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
+        const holder=()=>profileDisplayName();
         const services=[
             ['Details','credit-card','details'],['Card Settings','shield','settings'],
             ['Manage Dispute','alert-circle','dispute'],['Customize Card','palette','customize'],
@@ -812,12 +814,25 @@
             ['Card Support','headphones','support']
         ];
         function showDetail(id) {
+            if(id==='customize'){
+                type='virtual';content.replaceChildren();switcher.hidden=true;header.hidden=true;
+                const restore=()=>{header.hidden=false;switcher.hidden=false;draw();};
+                content.append(window.FamipayCard.editor({appearance,holder:holder(),onCancel:restore,onSave:async draft=>{
+                    const accountId=window.Famina?.user?.id;
+                    const result=await window.FamipayCard.savePreference(window.Famina?.client,accountId,draft);
+                    if(window.Famina?.user?.id!==accountId)throw new Error('Your session changed. Sign in again.');
+                    profileAuthMetadata={...profileAuthMetadata,...result.user.user_metadata};
+                    window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...result.user.user_metadata};
+                    appearance=result.preference;restore();
+                    const feedback=element('p','Card appearance saved.','fp-card-save-status');feedback.setAttribute('role','status');content.prepend(feedback);
+                }}));
+                window.i18n?.updatePageTranslations();return;
+            }
             const definitions={
                 help:['Cards Help','FAMIPAY cards require an issuing partner. No card has been issued.'],
                 details:['Card Details','Card information becomes available after issuance.'],
                 settings:['Card Settings','Card security settings become available after issuance.'],
                 dispute:['Manage Dispute','Describe the transaction issue to prepare a support request.'],
-                customize:['Customize Card','Card appearance options become available after issuance.'],
                 merchants:['Online Merchants','Connected merchant controls become available after issuance.'],
                 transactions:['Card Transactions','Card transactions become available after issuance.'],
                 support:['Card Support','Tell us what you need help with.'],
@@ -861,17 +876,7 @@
                 button.onclick=()=>{type=value;draw();};switcher.append(button);
             });
             content.replaceChildren();
-            const card=element('section',null,'fp-card-preview');
-            const top=element('div',null,'fp-card-preview-top');
-            const brand=element('div',null,'fp-card-brand');
-            const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='';
-            brand.append(logo,element('strong','FAMIPAY'));
-            top.append(brand,element('span','DEBIT'));card.append(top);
-            card.append(element('div','▣  )))','fp-card-chip'));
-            card.append(element('div','••••  ••••  ••••  ••••','fp-card-number'));
-            const bottom=element('div',null,'fp-card-preview-bottom');
-            bottom.append(element('span',translateText(type==='physical'?'PHYSICAL CARD':'VIRTUAL CARD')),element('span',translateText('NOT ISSUED')));
-            card.append(bottom);content.append(card);
+            content.append(window.FamipayCard.render({appearance:type==='virtual'?appearance:null,holder:holder(),type}));
             const status=element('div',null,'fp-card-status');
             status.append(element('span',translateText('No active '+type+' card')),element('span',translateText('Not issued')));
             content.append(status);
@@ -2439,7 +2444,9 @@
         bottom.hidden = !isPrimary;
         main.replaceChildren();
 
-        if (screenId === 'qr-payment') {
+        if (screenId === 'my-cards') {
+            main.append(premiumCustomerPage(screenId));
+        } else if (screenId === 'qr-payment') {
             renderQrPayment(main);
         } else if (screenId === 'home' && role === 'customer') {
             const dashboard = element('section', null, 'fp-classic-dashboard');

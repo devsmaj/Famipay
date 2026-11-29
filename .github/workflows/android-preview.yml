@@ -57,6 +57,8 @@ jobs:
           npm ci --prefix backend
           backend/node_modules/.bin/playwright install --with-deps chromium
           BROWSER_CHANNEL=chromium npm run test:browser --prefix mobile
+          BROWSER_CHANNEL=chromium node mobile/tests/premium-browser.cjs
+          BROWSER_CHANNEL=chromium FAMIPAY_BROWSER_ROOT="$GITHUB_WORKSPACE" node mobile/tests/premium-browser.cjs
           BROWSER_CHANNEL=chromium npm run test:languages --prefix mobile
           BROWSER_CHANNEL=chromium FAMIPAY_BROWSER_ROOT="$GITHUB_WORKSPACE" npm run test:languages --prefix mobile
       - name: Install Android build platform and emulator

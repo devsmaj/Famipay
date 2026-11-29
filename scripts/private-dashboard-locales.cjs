@@ -306,7 +306,32 @@ Checking device security…|Vérification de la sécurité de l’appareil…|ج
 Please wait…|Veuillez patienter…|يرجى الانتظار…
 Device authentication enabled.|Authentification de l’appareil activée.|تم تفعيل مصادقة الجهاز.
 Device authentication disabled.|Authentification de l’appareil désactivée.|تم إيقاف مصادقة الجهاز.`;
-const extraRows=`Welcome to FAMIPAY|Bienvenue sur FAMIPAY|مرحبًا بك في FAMIPAY
+const extraRows=`Emerald Green — Signature|Vert émeraude — Signature|أخضر زمردي — سيغنتشر
+Matte Black — Premium|Noir mat — Premium|أسود مطفي — بريميوم
+Mint Green — Lifestyle|Vert menthe — Lifestyle|أخضر نعناعي — لايف ستايل
+Midnight Blue|Bleu nuit|أزرق ليلي
+Champagne Gold|Or champagne|ذهبي شامبانيا
+Silver Platinum|Argent platine|فضي بلاتيني
+Royal Purple|Violet royal|بنفسجي ملكي
+Rose Gold|Or rose|ذهبي وردي
+Valid thru|Valable jusqu’au|صالحة حتى
+Cardholder name|Nom du titulaire|اسم حامل البطاقة
+Choose an appearance. This does not issue or activate a card.|Choisissez un style. Cela n’émet ni n’active de carte.|اختر المظهر. هذا لا يصدر بطاقة ولا يفعّلها.
+Card appearance|Apparence de la carte|مظهر البطاقة
+Custom card color|Couleur personnalisée de la carte|لون البطاقة المخصص
+Custom color|Couleur personnalisée|لون مخصص
+Confirm appearance|Confirmer le style|تأكيد المظهر
+Saving appearance…|Enregistrement du style…|جارٍ حفظ المظهر…
+Card appearance saved.|Style de carte enregistré.|تم حفظ مظهر البطاقة.
+Unable to save card appearance. Please try again.|Impossible d’enregistrer le style. Réessayez.|تعذر حفظ مظهر البطاقة. حاول مجددًا.
+Sign in to save your card appearance.|Connectez-vous pour enregistrer le style de votre carte.|سجّل الدخول لحفظ مظهر بطاقتك.
+Your session changed. Sign in again.|Votre session a changé. Reconnectez-vous.|تغيرت جلستك. سجّل الدخول مجددًا.
+Card appearance could not be confirmed. Please retry.|Le style de carte n’a pas pu être confirmé. Réessayez.|تعذر تأكيد مظهر البطاقة. حاول مجددًا.
+Emerald leather FAMIPAY wallet|Portefeuille FAMIPAY en cuir émeraude|محفظة FAMIPAY من الجلد الزمردي
+Central African CFA franc banknotes and coins|Billets et pièces de francs CFA d’Afrique centrale|أوراق وعملات الفرنك الإفريقي لوسط إفريقيا
+FAMIPAY virtual card floating above a wallet|Carte virtuelle FAMIPAY flottant au-dessus d’un portefeuille|بطاقة FAMIPAY افتراضية تطفو فوق محفظة
+Smartphone displaying FAMIPAY with a verification checkmark|Smartphone affichant FAMIPAY avec une coche de vérification|هاتف يعرض FAMIPAY مع علامة التحقق
+Welcome to FAMIPAY|Bienvenue sur FAMIPAY|مرحبًا بك في FAMIPAY
 Built for your everyday life.|Conçu pour votre quotidien.|مصمم لحياتك اليومية.
 Discover everyday financial services.|Découvrez les services financiers du quotidien.|اكتشف الخدمات المالية اليومية.
 Your money. Your freedom.|Votre argent. Votre liberté.|أموالك. حريتك.

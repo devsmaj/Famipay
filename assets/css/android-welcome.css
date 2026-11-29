@@ -1,0 +1,6 @@
+.welcome-logo{width:175px;height:43px;object-fit:contain;object-position:left center}
+[dir=rtl] .welcome-logo{object-position:right center}
+.art img{width:85%;height:auto;max-height:320px;object-fit:contain;display:block;filter:drop-shadow(0 12px 22px #001d2126)}
+@keyframes famipay-welcome-float{0%,100%{transform:translateY(0) rotate(-.5deg)}50%{transform:translateY(-8px) rotate(.5deg)}}
+@media(prefers-reduced-motion:no-preference){.art img{animation:famipay-welcome-float 5.6s ease-in-out infinite;will-change:transform}.art[data-paused=true] img{animation-play-state:paused}}
+@media(prefers-reduced-motion:reduce){.art img{animation:none;transform:none;filter:none}}
