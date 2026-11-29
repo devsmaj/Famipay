@@ -1182,31 +1182,16 @@
 
     function renderIdentitySettings(page){
         profileBackHeader(page,'Identity Verification');
-        const card=element('section',null,'fp-settings-card');
-        const heading=element('h3',translateText('Verify your identity'),'fp-settings-heading');
-        const status=element('p',translateText('Checking account…'),'fp-security-status');
-        status.setAttribute('role','status');
-        const action=element('button',translateText('Refresh verification status'),'fp-settings-row');
-        action.type='button';
-        card.append(heading,status,action);page.append(card);
-        const instructions=element('section',null,'fp-settings-card');
-        ['National identity card or passport','Clear document photographs','Live face verification'].forEach(label=>instructions.append(element('p',translateText(label),'fp-settings-row')));
-        page.append(instructions);
-        async function refresh(){
-            action.disabled=true;
-            try{
-                const client=window.Famina?.client;
-                if(!client)throw Error('Sign in required');
-                const {data,error}=await client.auth.getUser();
-                if(error||!data?.user){location.replace('login.html');return;}
-                const result=await window.Famina.api('/identity/status',{method:'GET'});
-                const states={unverified:'Not verified',pending:'Verification under review',verified:'Identity verified',rejected:'Verification unsuccessful'};
-                if(!Object.prototype.hasOwnProperty.call(states,result?.status))throw Error('Verification service unavailable');
-                status.textContent=translateText(states[result.status]);
-            }catch(e){status.textContent=translateText('Identity verification service is unavailable. No documents have been collected.');}
-            finally{action.disabled=false;}
-        }
-        action.onclick=refresh;refresh();
+        const root=element('section',null,'fp-settings-card');page.append(root);
+        const paths={id:'M3 5h18v14H3z M7 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 16q3-5 6 0 M14 9h4 M14 13h4',face:'M8 3H3v5 M16 3h5v5 M21 16v5h-5 M3 16v5h5 M9 10h.01 M15 10h.01 M9 15q3 3 6 0',camera:'M3 7h4l2-3h6l2 3h4v13H3z M12 10a4 4 0 1 0 0 8a4 4 0 1 0 0-8',check:'M5 12l4 4L19 6',clock:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2',alert:'M12 3L2 21h20z M12 9v5 M12 17h.01',shield:'M12 3l8 3v6q0 6-8 9q-8-3-8-9V6z M8 12l3 3 5-6'};
+        function icon(name,size=28){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width',size);svg.setAttribute('height',size);svg.setAttribute('aria-hidden','true');path.setAttribute('d',paths[name]);path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.7');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);return svg;}
+        function popup(title,message){const d=document.createElement('dialog');d.style.cssText='border:0;border-radius:22px;padding:24px;width:min(85vw,360px);text-align:center;color:#173c30;background:white';d.append(icon('alert',42),element('h3',translateText(title)),element('p',translateText(message)));const b=button('OK',()=>d.close());d.append(b);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();}
+        function button(label,fn){const b=element('button',translateText(label));b.type='button';b.style.cssText='width:100%;padding:16px;border:0;border-radius:12px;background:#008653;color:white;font-weight:700;margin:10px 0';b.onclick=fn;return b;}
+        function hero(name){const h=element('div');h.style.cssText='display:grid;place-items:center;background:#e0f2e8;color:#008653;border-radius:20px;min-height:180px;margin:12px 0 22px';h.append(icon(name,110));return h;}
+        function row(name,title,desc){const r=element('div',null,'fp-settings-row');r.style.cssText='display:flex;align-items:center;gap:14px;padding:16px 0';const i=element('span');i.style.cssText='color:#008653;background:#e1f4e8;border-radius:12px;padding:10px;display:flex';i.append(icon(name));const t=element('div');t.append(element('strong',translateText(title)),element('p',translateText(desc)));r.append(i,t);return r;}
+        function show(status){root.replaceChildren();const approved=status==='verified',pending=status==='pending';root.append(hero(approved?'shield':pending?'clock':'id'),element('h2',translateText(approved?'Identity verified!':pending?'Verification under review':'Verify your identity')),element('p',translateText(approved?'Your identity has been approved.':pending?'Your documents are awaiting review.':'Confirm your identity with your Chadian national identity card.')),row('id','Republic of Chad','One national identity card (CNI)'),row('camera','Document photographs','Front and back of the same card'),row('face','Live face verification','Confirm that the ID belongs to you'));if(!approved&&!pending)root.append(button('Start verification',()=>popup('Verification unavailable','Secure document submission and live face verification are not available yet. No documents have been collected.')));root.append(button('Refresh verification status',refresh));}
+        async function refresh(){root.replaceChildren(element('p',translateText('Checking account…')));try{const client=window.Famina?.client;if(!client)throw Error('Unavailable');const {data,error}=await client.auth.getUser();if(error||!data?.user){location.replace('login.html');return;}const result=await window.Famina.api('/identity/status',{method:'GET'});if(!['unverified','pending','verified','rejected'].includes(result?.status))throw Error('Unavailable');show(result.status);}catch(e){root.replaceChildren(hero('alert'),element('h2',translateText('Verification unavailable')),button('Try again',refresh));popup('Connection unavailable','Unable to check your verification status. Please try again.');}}
+        refresh();
     }
 
     function renderSettingsDetail(page,title){
