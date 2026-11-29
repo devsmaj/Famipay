@@ -102,7 +102,7 @@
                     statusBox(panel, 'Secure document and liveness verification is not configured yet. Your documents have not been uploaded.', 'warning');
                     return;
                 }
-                renderStart(panel, latest?.status === 'draft' ? latest : null, cleanup);
+                renderStart(panel, latest?.status === 'draft' ? latest : null, cleanup, objectUrls);
             } catch (error) {
                 if (disposed) return;
                 info.className = 'fp-idv-status error';
@@ -139,7 +139,7 @@
             statusBox(parent, record.review_note, record.status === 'rejected' ? 'error' : 'info');
     }
 
-    function renderStart(parent, priorDraft, cleanup) {
+    function renderStart(parent, priorDraft, cleanup, objectUrls) {
         const form = element('div', null, 'fp-idv-start');
         const typeLabel = element('label', translate('Identity document'), 'fp-idv-field');
         const type = document.createElement('select');
