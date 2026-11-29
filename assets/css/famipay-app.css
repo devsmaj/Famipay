@@ -17,6 +17,14 @@
     background: #087052; color: #fff; font: inherit; font-weight: 700;
 }
 .fp-app-lock .fp-settings-primary:disabled { opacity: .55; }
+[dir="rtl"] .fp-me-back, [dir="rtl"] .fp-service-back,
+[dir="rtl"] .fp-settings-chevron, [dir="rtl"] .fp-me-arrow { transform: scaleX(-1); }
+[dir="rtl"] .fp-service-history { margin-left: 0; margin-inline-start: auto; }
+@media (min-width: 721px) {
+    [dir="rtl"] .fp-dashboard-home .bottom { left: 0; right: 250px; }
+}
+[dir="rtl"] input[type="email"], [dir="rtl"] input[type="tel"],
+[dir="rtl"] input[autocomplete="one-time-code"] { direction: ltr; text-align: end; }
 
 * { box-sizing: border-box; }
 

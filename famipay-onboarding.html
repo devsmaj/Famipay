@@ -120,14 +120,14 @@
     <script src="assets/vendor/libphonenumber-max.js"></script>
     <script src="assets/js/platform.js"></script>
     <script src="assets/js/famipay-navigation.js"></script>
-    <script src="assets/locales/catalog.js"></script>
+    <script src="assets/locales/catalog.js?v=20261129-languages"></script>
     <script>
         try {
             const language = window.FaminaSession?.getPreference('language') || localStorage.getItem('language');
             window.FAMIPAY_PRIVATE_LANGUAGE = ['en', 'fr-TD', 'ar-TD'].includes(language) ? language : null;
         } catch (_) {}
     </script>
-    <script src="assets/js/i18n.js"></script>
+    <script src="assets/js/i18n.js?v=20261129-languages"></script>
     <script src="assets/js/famipay-onboarding.js"></script>
 </body>
 </html>

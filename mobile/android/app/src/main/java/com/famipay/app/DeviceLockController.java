@@ -3,6 +3,9 @@ package com.famipay.app;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.text.TextUtils;
+import java.util.Locale;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.SystemClock;
@@ -25,6 +28,7 @@ final class DeviceLockController {
     private final SharedPreferences preferences;
     private final LinearLayout cover;
     private final TextView message;
+    private final Button unlock;
     private boolean locked, authenticating;
     private long backgroundAt = -1;
     private BiometricPrompt prompt;
@@ -42,15 +46,26 @@ final class DeviceLockController {
         TextView brand = new TextView(activity);
         brand.setText("FAMIPAY"); brand.setTextSize(30); brand.setTextColor(Color.rgb(0, 90, 70));
         message = new TextView(activity);
-        message.setText("Unlock with fingerprint or your phone's screen-lock PIN, pattern or password.");
+        message.setText(text(R.string.fp_lock_hint));
         message.setGravity(Gravity.CENTER); message.setTextSize(16); message.setPadding(0, 28, 0, 28);
-        Button unlock = new Button(activity);
-        unlock.setText("Unlock FAMIPAY");
+        unlock = new Button(activity);
+        unlock.setText(text(R.string.fp_lock_title));
         unlock.setOnClickListener(view -> authenticate(null, false, 0));
         cover.addView(brand); cover.addView(message); cover.addView(unlock);
     }
 
     private boolean enabled() { return preferences.getBoolean("enabled", false); }
+    String text(int id) {
+        Configuration configuration = new Configuration(activity.getResources().getConfiguration());
+        configuration.setLocale(Locale.forLanguageTag(preferences.getString("language", "fr-TD")));
+        return activity.createConfigurationContext(configuration).getString(id);
+    }
+    void setLanguage(String language) {
+        preferences.edit().putString("language", language).apply();
+        message.setText(text(R.string.fp_lock_hint));
+        unlock.setText(text(R.string.fp_lock_title));
+        cover.setLayoutDirection(TextUtils.getLayoutDirectionFromLocale(Locale.forLanguageTag(language)));
+    }
     private int minutes() { return preferences.getInt("minutes", 0); }
     private boolean available() {
         KeyguardManager manager = (KeyguardManager)activity.getSystemService(Context.KEYGUARD_SERVICE);
@@ -62,6 +77,7 @@ final class DeviceLockController {
     void start() {
         activity.addContentView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         cover.setVisibility(View.GONE);
+        setLanguage(preferences.getString("language", "fr-TD"));
         updateWindow();
         if (enabled()) { locked = true; showCover(); }
     }
@@ -93,14 +109,14 @@ final class DeviceLockController {
         else hideCover();
     }
     void configure(boolean enable, int delay, PluginCall call) {
-        if (locked || authenticating) { call.reject("Unlock FAMIPAY first."); return; }
-        if (!available()) { call.reject("Set a screen-lock PIN or password in Android Settings first."); return; }
+        if (locked || authenticating) { call.reject(text(R.string.fp_lock_first)); return; }
+        if (!available()) { call.reject(text(R.string.fp_lock_setup)); return; }
         authenticate(call, enable, delay);
     }
     private void authenticate(PluginCall call, boolean enable, int delay) {
         if (authenticating) return;
         if (!available()) {
-            message.setText("Your phone's screen lock is unavailable. Set it up in Android Settings, then return to unlock FAMIPAY.");
+            message.setText(text(R.string.fp_lock_setup));
             return;
         }
         authenticating = true;
@@ -109,7 +125,7 @@ final class DeviceLockController {
                 authenticating = false;
                 if (call != null) {
                     if (!preferences.edit().putBoolean("enabled", enable).putInt("minutes", delay).commit()) {
-                        call.reject("Unable to save app lock settings. Please try again.");
+                        call.reject(text(R.string.fp_lock_save_failed));
                         return;
                     }
                     updateWindow();
@@ -129,15 +145,15 @@ final class DeviceLockController {
         int biometric = Build.VERSION.SDK_INT >= 30 ? BiometricManager.Authenticators.BIOMETRIC_STRONG : BiometricManager.Authenticators.BIOMETRIC_WEAK;
         try {
             BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
-                .setTitle(call == null ? "Unlock FAMIPAY" : "Confirm FAMIPAY app lock")
-                .setSubtitle("Use fingerprint or your phone's screen-lock PIN")
+                .setTitle(text(call == null ? R.string.fp_lock_title : R.string.fp_lock_confirm))
+                .setSubtitle(text(R.string.fp_lock_subtitle))
                 .setAllowedAuthenticators(biometric | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
                 .build();
             prompt.authenticate(info);
         } catch (RuntimeException error) {
             authenticating = false;
-            if (locked) { showCover(); message.setText("Device authentication is unavailable. Please try unlocking again."); }
-            if (call != null) call.reject("Device authentication is unavailable. No settings changed.");
+            if (locked) { showCover(); message.setText(text(R.string.fp_lock_unavailable)); }
+            if (call != null) call.reject(text(R.string.fp_lock_unavailable));
         }
     }
 }

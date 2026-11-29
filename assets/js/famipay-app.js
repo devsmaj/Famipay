@@ -177,6 +177,11 @@
         if (className) node.className = className;
         return node;
     }
+    function personalValue(tag, value, className) {
+        const node = element(tag, value, className);
+        node.setAttribute('translate', 'no');
+        return node;
+    }
 
     // Profile edits live in Supabase Auth metadata; the API's user object can omit it.
     let profileAuthMetadata = {};
@@ -270,7 +275,8 @@
     function buildHeader() {
         const header = element('header', null, 'fp-app-header');
         const greetingText = element('p', greeting(), 'fp-greeting-period');
-        const title = element('h1', `Hi, ${firstName()}`, 'fp-greeting-name');
+        const title = element('h1', null, 'fp-greeting-name');
+        title.append(element('span', 'Hi, '), personalValue('bdi', firstName()));
         const greetingBlock = element('div', null, 'fp-greeting');
         greetingBlock.append(greetingText, title);
         const actions = element('div', null, 'fp-header-actions');
@@ -441,7 +447,9 @@
     }
 
     function translateText(value) {
-        return window.i18n?.translateText ? window.i18n.translateText(value) : value;
+        // Keep a canonical source on every new node. The shared DOM localizer
+        // translates text and attributes together and can restore them exactly.
+        return value;
     }
 
     function backIcon() {
@@ -586,7 +594,7 @@
             const amounts = element('div', null, 'fp-amount-grid');
             let chosenAmount = '';
             [1000, 2500, 5000, 10000].forEach(amount => {
-                const button = element('button', amount.toLocaleString() + ' FCFA', 'fp-amount-option');
+                const button = element('button', amount.toLocaleString(window.i18n?.getCurrentLanguage() || 'fr-TD') + ' FCFA', 'fp-amount-option');
                 button.type = 'button';
                 button.setAttribute('aria-pressed', 'false');
                 button.onclick = () => {
@@ -932,7 +940,7 @@
         hero.type = 'button';
         hero.append(profileAvatar());
         const person = element('span',null,'fp-me-identity-copy');
-        person.append(element('strong',user.nickname || user.name?.trim().split(/\\s+/)[0] || firstName()));
+        person.append(personalValue('strong',user.nickname || user.name?.trim().split(/\\s+/)[0] || firstName()));
         const tier = element('small','Account','fp-me-tier');
         person.append(tier);
         hero.append(person,element('span','›','fp-me-arrow'));
@@ -1120,7 +1128,7 @@
                 button.disabled=true;
                 const success=await window.i18n.setLanguage(code);
                 button.disabled=false;
-                if(success){render();}else{
+                if(!success){
                     status.textContent='Unable to change language. Please try again.';
                 }
             };
@@ -1417,7 +1425,7 @@
         portrait.append(profileAvatar('fp-me-avatar-large'));
         const camera=element('span',null,'fp-me-camera');camera.append(svgIcon('profile'));
         portrait.append(camera);portrait.onclick=()=>navigate('profile-photo');
-        card.append(portrait,element('strong',profileMetadata().nickname || firstName()));
+        card.append(portrait,personalValue('strong',profileMetadata().nickname || firstName()));
         const account=element('div',null,'fp-me-account-info');
         const phone=user.phone || '';
         // The local Chad number is a wallet alias only after Supabase confirms ownership.
@@ -1522,7 +1530,7 @@
         values.forEach(([label,value,key])=>{
             const row=element(key?'button':'div',null,'fp-me-field'+(key?' fp-me-field-editable':''));
             if(key)row.type='button';
-            row.append(element('span',translateText(label)),element('span',value || translateText('Not set')));
+            row.append(element('span',translateText(label)),value ? (key==='gender'?element('span',value):personalValue('bdi',value)) : element('span',translateText('Not set')));
             if(key){row.append(element('span','›','fp-me-arrow'));row.onclick=()=>{profileEditField=key;navigate(key==='address'?'profile-address':'profile-edit');};}
             fields.append(row);
         });
@@ -1656,7 +1664,7 @@
         const info=element('section',null,'fp-me-limit-info');
         info.append(element('span',translateText('Account Info')));
         info.append(element('strong',user.phone||translateText('Account number unavailable')));
-        info.append(element('span',user.name||metadata.full_name||firstName()));
+        info.append(personalValue('span',user.name||metadata.full_name||firstName()));
         if(verified)info.append(element('span',translateText('Tier')+' '+String(tier),'fp-me-limit-tier'));
         page.append(info);
         const id=element('section',null,'fp-me-limit-section');
@@ -2312,7 +2320,11 @@
             const user = window.Famina?.user || {};
             const card = section('Account information', 'Your verified account details.');
             [['Name',user.name],['Email',user.email],['Phone',user.phone],['Role',user.role]].forEach(([label,value]) => {
-                if (value) card.append(element('p', translateText(label) + ': ' + String(value)));
+                if (value) {
+                    const row=element('p');
+                    row.append(element('span',translateText(label)+': '),personalValue('bdi',String(value)));
+                    card.append(row);
+                }
             });
             action(card, 'Settings', 'settings');
             return;
@@ -2374,7 +2386,9 @@
                 const meta=data?.user?.user_metadata||{};
                 showAvatar(meta.avatar_url||meta.picture);
             }).catch(()=>{});
-            heading.append(profileButton,element('strong','Hi, '+firstName(),'fp-classic-header-hi'));
+            const welcome = element('strong', null, 'fp-classic-header-hi');
+            welcome.append(element('span', 'Hi, '), personalValue('bdi', firstName()));
+            heading.append(profileButton,welcome);
             const notifications = linkButton(notificationsPath, 'Notifications', 'bell');
             notifications.classList.add('fp-notification-action');
             const badge = element('span', '', 'fp-notification-badge');
@@ -2490,6 +2504,7 @@
         });
         updateNotificationBadge();
         document.title = (byId[screenId]?.title || 'Home') + ' · FAMIPAY';
+        window.i18n?.updatePageTranslations();
         window.scrollTo({top: 0, behavior: 'instant'});
     }
 
@@ -2501,6 +2516,7 @@
         window.FaminaLoading?.transition?.();
         render();
     });
+    document.addEventListener('languagechange', render);
     render();
     loadProfilePhoto();
     hydrateProfile();

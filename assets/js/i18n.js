@@ -1,8 +1,8 @@
 // Local, deterministic translations. Never send personal or checkout data to a translation API.
 class I18n {
     constructor() {
-        const saved = window.FAMIPAY_PRIVATE_LANGUAGE ||
-            window.FaminaSession?.getPreference('language') || localStorage.getItem('language');
+        let saved = window.FAMIPAY_PRIVATE_LANGUAGE;
+        try { saved ||= window.FaminaSession?.getPreference('language') || localStorage.getItem('language'); } catch (_) {}
         this.currentLanguage = ['en', 'fr-TD', 'ar-TD'].includes(saved) ? saved : 'fr-TD';
         this.translations = {};
         this.observers = [];
@@ -27,8 +27,10 @@ class I18n {
             this.translations = data;
             this.currentLanguage = lang;
             this.buildTextCatalog();
-            if (window.FaminaSession) window.FaminaSession.setPreference('language', lang);
-            else localStorage.setItem('language', lang);
+            try {
+                if (window.FaminaSession) window.FaminaSession.setPreference('language', lang);
+                else localStorage.setItem('language', lang);
+            } catch (_) { /* Keep the selected language usable when browser storage is unavailable. */ }
             document.documentElement.lang = lang;
             document.documentElement.dir = lang === 'ar-TD' ? 'rtl' : 'ltr';
             this.updatePageTranslations();
@@ -49,6 +51,21 @@ class I18n {
         };
         visit(window.FAMINA_TRANSLATIONS?.en, this.translations);
         for (const [source, target] of Object.entries(this.translations.text || {})) this.textCatalog.set(this.normalize(source), target);
+        // Index both keyed and free-text translations once, rather than scanning every
+        // catalog for every DOM mutation. New translated nodes must remain reversible.
+        this.reverseCatalog = new Map();
+        const english = window.FAMINA_TRANSLATIONS?.en || {};
+        const index = (en, local, freeText = false) => {
+            for (const [key, value] of Object.entries(en)) {
+                if (['patterns','preserved'].includes(key)) continue;
+                if (typeof value === 'string' && typeof local?.[key] === 'string') {
+                    const source = this.normalize(freeText ? key : value);
+                    const target = this.normalize(local[key]);
+                    if (!this.reverseCatalog.has(target)) this.reverseCatalog.set(target, source);
+                } else if (value && typeof value === 'object' && !Array.isArray(value)) index(value, local?.[key], key === 'text');
+            }
+        };
+        for (const catalog of Object.values(window.FAMINA_TRANSLATIONS || {})) index(english, catalog);
         this.patterns = Object.entries(this.translations.patterns || {}).sort((a, b) => b[0].replace(/\{\d+\}/g, '').length - a[0].replace(/\{\d+\}/g, '').length).map(([source, target]) => {
             const indices = [];
             const escaped = source.split(/(\{\d+\})/).map(part => {
@@ -92,14 +109,12 @@ class I18n {
         if (!record) { record = {}; this.records.set(node, record); }
         const previous = record[key];
         let source = previous && previous.last === current ? previous.source : current;
+        if (this.translations.preserved?.includes(this.normalize(source))) return;
         // Dynamically rendered controls may already use a translated label.
         // Recover its English source so subsequent language switches remain reversible.
         if (!previous || previous.last !== current) {
             const normalized = this.normalize(source);
-            for (const catalog of Object.values(window.FAMINA_TRANSLATIONS || {})) {
-                const entry = Object.entries(catalog.text || {}).find(([, value]) => this.normalize(value) === normalized);
-                if (entry) { source = entry[0]; break; }
-            }
+            if (!this.textCatalog?.has(normalized)) source = this.reverseCatalog?.get(normalized) || source;
         }
         const last = this.translateText(source);
         record[key] = { source, last };

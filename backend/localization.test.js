@@ -16,10 +16,10 @@ test('new translated business labels remain reversible after rendering',()=>{
  assert.equal(value,'Delivery Addresses');
 });
 
-function createI18n(locale) {
+function createI18n(locale, storageThrows = false) {
     const sandbox = {
         window: { FAMINA_TRANSLATIONS: catalogs },
-        localStorage: { getItem: () => locale, setItem() {} },
+        localStorage: { getItem: () => {if(storageThrows)throw Error('Storage blocked');return locale;}, setItem() {if(storageThrows)throw Error('Storage blocked');} },
         MutationObserver: class { disconnect() {} observe() {} },
         document: { documentElement: {}, body: { dataset: {} }, querySelectorAll: () => [],
             createTreeWalker: () => ({ nextNode: () => false }), dispatchEvent() {} },
@@ -77,4 +77,18 @@ test('embedded catalog exactly matches the JSON source of truth', () => {
     const sandbox = { window: {} };
     vm.runInNewContext(fs.readFileSync(path.join(root, 'assets/locales/catalog.js'), 'utf8'), sandbox);
     assert.equal(JSON.stringify(sandbox.window.FAMINA_TRANSLATIONS), JSON.stringify(catalogs));
+});
+
+test('new keyed labels can switch from French to Arabic to English',()=>{
+ const instance=createI18n('ar-TD'),node={};let value=catalogs['fr-TD'].auth.login_title;
+ instance.localizeValue(node,'text',value,next=>value=next);
+ assert.equal(value,catalogs['ar-TD'].auth.login_title);
+ instance.currentLanguage='en';instance.translations=catalogs.en;instance.buildTextCatalog();
+ instance.localizeValue(node,'text',value,next=>value=next);
+ assert.equal(value,catalogs.en.auth.login_title);
+});
+test('language self-names remain unchanged and storage failures do not disable language switching',async()=>{
+ const instance=createI18n('ar-TD',true),node={};let value='Français';
+ instance.localizeValue(node,'text',value,next=>value=next);assert.equal(value,'Français');
+ assert.equal(await instance.setLanguage('ar-TD'),true);assert.equal(instance.getCurrentLanguage(),'ar-TD');
 });

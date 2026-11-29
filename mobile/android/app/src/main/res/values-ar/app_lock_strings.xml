@@ -1,0 +1,10 @@
+<resources>
+    <string name="fp_lock_title">فتح FAMIPAY</string>
+    <string name="fp_lock_hint">استخدم بصمة الإصبع أو رمز قفل الهاتف أو نمطه أو كلمة مروره.</string>
+    <string name="fp_lock_confirm">تأكيد قفل FAMIPAY</string>
+    <string name="fp_lock_subtitle">استخدم بصمة الإصبع أو رمز قفل الهاتف</string>
+    <string name="fp_lock_first">افتح FAMIPAY أولًا.</string>
+    <string name="fp_lock_setup">اضبط رمز قفل الشاشة أو كلمة مرور في إعدادات Android، ثم عُد إلى FAMIPAY.</string>
+    <string name="fp_lock_save_failed">تعذر حفظ إعدادات القفل. حاول مجددًا.</string>
+    <string name="fp_lock_unavailable">مصادقة الجهاز غير متاحة. لم تتغير الإعدادات. حاول مجددًا.</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="fp_lock_title">Unlock FAMIPAY</string>
+    <string name="fp_lock_hint">Unlock with fingerprint or your phone’s screen-lock PIN, pattern or password.</string>
+    <string name="fp_lock_confirm">Confirm FAMIPAY app lock</string>
+    <string name="fp_lock_subtitle">Use fingerprint or your phone’s screen-lock PIN</string>
+    <string name="fp_lock_first">Unlock FAMIPAY first.</string>
+    <string name="fp_lock_setup">Set a screen-lock PIN or password in Android Settings, then return to FAMIPAY.</string>
+    <string name="fp_lock_save_failed">Unable to save app lock settings. Please try again.</string>
+    <string name="fp_lock_unavailable">Device authentication is unavailable. No settings changed. Please try again.</string>
+</resources>

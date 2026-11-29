@@ -1,0 +1,10 @@
+<resources>
+    <string name="fp_lock_title">Déverrouiller FAMIPAY</string>
+    <string name="fp_lock_hint">Utilisez votre empreinte ou le code, schéma ou mot de passe de verrouillage du téléphone.</string>
+    <string name="fp_lock_confirm">Confirmer le verrouillage FAMIPAY</string>
+    <string name="fp_lock_subtitle">Utilisez votre empreinte ou le code du téléphone</string>
+    <string name="fp_lock_first">Déverrouillez FAMIPAY d’abord.</string>
+    <string name="fp_lock_setup">Configurez un code ou mot de passe de verrouillage dans les paramètres Android, puis revenez à FAMIPAY.</string>
+    <string name="fp_lock_save_failed">Impossible d’enregistrer le verrouillage. Réessayez.</string>
+    <string name="fp_lock_unavailable">Authentification de l’appareil indisponible. Aucun paramètre modifié. Réessayez.</string>
+</resources>

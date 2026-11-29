@@ -7,6 +7,16 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "FamipayDeviceLock")
 public class FamipayDeviceLockPlugin extends Plugin {
+    @PluginMethod public void setLanguage(PluginCall call) {
+        String language = call.getString("language");
+        if (!"en".equals(language) && !"fr-TD".equals(language) && !"ar-TD".equals(language)) {
+            call.reject("Unsupported language"); return;
+        }
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity)getActivity()).deviceLock.setLanguage(language);
+            call.resolve();
+        });
+    }
     @PluginMethod public void status(PluginCall call) {
         getActivity().runOnUiThread(() -> call.resolve(((MainActivity)getActivity()).deviceLock.status()));
     }
