@@ -548,7 +548,18 @@
         const input=document.createElement('input');input.inputMode='numeric';input.autocomplete='off';input.maxLength=34;input.placeholder=translateText(screen.id==='send-money'?'Recipient phone (+235)':'Enter account number');input.setAttribute('aria-label',input.placeholder);input.style.cssText='width:100%;padding:20px 0;border:0;border-bottom:1px solid #e9efec;background:white;font:inherit;box-sizing:border-box';
         const bank=element('button',translateText(screen.id==='send-money'?'FAMIPAY':'Select Bank'));bank.type='button';bank.style.cssText='width:100%;padding:18px 0;background:white;border:0;border-bottom:1px solid #eee;text-align:start;color:#008653';
         function unavailable(){const sheet=openBottomSheet('Account lookup unavailable',[]);sheet.append(element('p',translateText('An authorized account-resolution provider is required. No recipient has been verified and no money was sent.')),btn('OK',()=>sheet.parentElement.remove()));}
-        bank.onclick=unavailable;
+        bank.onclick=()=>{
+ const banks=['Banque Commerciale du Chari (BCC)','Banque de l’Habitat du Tchad (BHT)','BSIC Tchad','Commercial Bank Tchad (CBT)','Coris Bank International Tchad','Ecobank Tchad','Orabank Tchad','UBA Tchad','Vista Bank Tchad'];
+ const overlay=element('section');overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:white;overflow:auto;padding:24px 18px;box-sizing:border-box;color:#25322e';
+ overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
+ const header=element('div');header.style.cssText='display:flex;align-items:center;gap:18px;margin-bottom:24px';
+ const close=element('button','×');close.type='button';close.setAttribute('aria-label',translateText('Close'));close.style.cssText='background:none;border:0;font-size:30px';close.onclick=()=>{overlay.remove();bank.focus();};header.append(close,element('h2',translateText('Select Bank')));
+ const search=document.createElement('input');search.type='search';search.placeholder=translateText('Search Bank Name');search.setAttribute('aria-label',search.placeholder);search.style.cssText='width:100%;background:#f5f6f8;border:0;border-radius:12px;padding:18px;font:inherit;box-sizing:border-box';
+ const list=element('div');const note=element('p',translateText('Chad bank directory — account matching and transfer availability are not verified.'));note.style.color='#66736e';
+ function choose(name){bank.textContent=name;overlay.remove();bank.focus();}
+ function paint(){list.replaceChildren();const q=search.value.trim().toLowerCase();let last='';banks.filter(n=>n.toLowerCase().includes(q)).forEach(name=>{if(name[0]!==last){last=name[0];const h=element('div',last);h.style.cssText='background:#f5f6f8;padding:10px;margin-top:12px';list.append(h);}const b=element('button');b.type='button';b.style.cssText='display:flex;align-items:center;gap:14px;width:100%;padding:18px 4px;border:0;border-bottom:1px solid #eee;background:white;text-align:start;font:inherit';const badge=element('span');badge.style.cssText='display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#def5e9;color:#008653;flex-shrink:0';badge.append(svgIcon('bank'));b.append(badge,element('span',name));b.onclick=()=>choose(name);list.append(b);});if(!list.children.length)list.append(element('p',translateText('No matching banks.')));}
+ search.oninput=paint;overlay.append(header,search,note,list);document.body.append(overlay);paint();search.focus();
+};
         const next=btn('Next',unavailable);next.disabled=true;
         input.oninput=()=>{input.value=input.value.replace(/[^0-9+]/g,'');next.disabled=input.value.replace(/\D/g,'').length<8;};
         recipient.append(input,bank,next);
