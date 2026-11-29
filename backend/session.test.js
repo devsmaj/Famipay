@@ -47,7 +47,7 @@ test('sign-in return paths preserve query/hash and reject external or unrelated 
 test('expired sessions clear sign-in state while retaining preferences and the current URL', () => {
     const state = boot(); state.api.setPreference('language','fr-TD');
     const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now()/1000) - 60 })).toString('base64url');
-    state.api.save('header.' + payload + '.signature', { id: 1 }, 'firebase');
+    state.api.save('header.' + payload + '.signature', { id: 1 }, 'supabase');
     assert.equal(state.api.user(), null);
     assert.equal(state.values.get('token'), undefined);
     assert.equal(state.values.get('faminaAuthProvider'), undefined);

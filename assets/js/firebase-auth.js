@@ -1,0 +1,115 @@
+(function () {
+  const F = window.Famina, panel = document.getElementById('firebase-auth');
+  if (!F || !panel || panel.dataset.authInitialized) return;
+  panel.dataset.authInitialized = 'true';
+  const $ = id => document.getElementById(id);
+  const phoneForm = $('phone-form'), codeForm = $('phone-code-form'), resetForm = $('password-reset-form');
+  const email = $('auth-email'), phone = $('auth-phone'), password = $('auth-password'), confirm = $('auth-confirm-password');
+  const code = $('auth-code'), methodEmail = $('auth-use-email'), methodPhone = $('auth-use-phone');
+  const emailGroup = $('auth-email-group'), phoneGroup = $('auth-phone-group'), terms = $('auth-terms');
+  const isRegistration = document.body.dataset.authPage === 'register';
+  let method = 'email', confirmationResult = null, busy = false, resendAt = 0, recovery = false;
+  const t = (key, fallback) => window.i18n?.t(`auth.errors.${key}`, fallback) || fallback;
+  const label = (key, fallback) => window.i18n?.t(`auth.${key}`, fallback) || fallback;
+  const notify = (message, type = 'error') => F.notify(message, type);
+  const normalisePhone = value => {
+    const compact = String(value || '').trim().replace(/[\s().-]/g, '');
+    if (/^\d{8}$/.test(compact)) return `+235${compact}`;
+    if (/^\+235\d{8}$/.test(compact)) return compact;
+    throw Error(t('phone', 'Enter a valid Chad phone number.'));
+  };
+  const normaliseEmail = value => {
+    const result = String(value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result)) throw Error(t('email', 'Enter a valid email address.'));
+    return result;
+  };
+  const setMethod = value => {
+    method = value === 'phone' ? 'phone' : 'email';
+    const isEmail = method === 'email';
+    emailGroup.hidden = !isEmail; phoneGroup.hidden = isEmail;
+    email.required = isEmail; phone.required = !isEmail;
+    methodEmail.setAttribute('aria-pressed', String(isEmail)); methodPhone.setAttribute('aria-pressed', String(!isEmail));
+  };
+  methodEmail.addEventListener('click', () => setMethod('email'));
+  methodPhone.addEventListener('click', () => setMethod('phone'));
+  phone.addEventListener('input', () => { phone.value = phone.value.replace(/^\s*\+235\s*/, ''); });
+  const redirect = (path) => { location.replace(path); };
+  const session = async user => {
+    const token = await user.getIdToken(true);
+    await F.refreshUser({ access_token: token, user: { id: user.uid, email: user.email, email_verified: user.emailVerified, phone_number: user.phoneNumber } });
+    if (!F.user) throw Error(t('server', 'Could not verify your account. Please try again.'));
+    if (isRegistration && !F.user.onboarding_complete) return redirect('famipay-onboarding.html');
+    redirect('famipay-app.html?login=success');
+  };
+  const run = async (button, action) => {
+    if (busy) return;
+    busy = true; button && (button.disabled = true);
+    try { await action(); } catch (error) {
+      const code = error?.code || '';
+      const mapped = code.includes('too-many') ? t('rate_limit', 'Too many attempts. Please wait before trying again.') :
+        code.includes('email-already') || code.includes('account-exists') ? label('account_exists', 'This account is already registered. Please sign in instead.') :
+        code.includes('invalid-verification-code') ? t('code', 'The verification code is invalid or expired.') :
+        code.includes('requires-recent-login') ? t('recent_login', 'Please sign in again before changing your password.') :
+        code ? t('failed', 'Authentication failed. Please try again.') : error.message || t('failed', 'Authentication failed. Please try again.');
+      notify(mapped, code.includes('email-already') ? 'info' : 'error');
+    } finally { busy = false; if (button) button.disabled = false; }
+  };
+  const app = firebase.app();
+  const auth = app.auth();
+  let verifier;
+  function getVerifier() {
+    if (!verifier) verifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'invisible' });
+    return verifier;
+  }
+  async function sendPhoneCode(number) {
+    confirmationResult = await auth.signInWithPhoneNumber(number, getVerifier());
+    resendAt = Date.now() + 60000;
+    $('sent-phone').textContent = number; phoneForm.hidden = true; codeForm.hidden = false; code.focus();
+    notify(t('sent', 'Verification code sent.'), 'success');
+  }
+  phoneForm.addEventListener('submit', e => {
+    e.preventDefault();
+    run(e.submitter, async () => {
+      if (method === 'email') {
+        const value = normaliseEmail(email.value);
+        if (password.value.length < 8) throw Error(t('password_length', 'Use at least 8 characters for your password.'));
+        if (isRegistration) {
+          if (!terms?.checked) throw Error(t('terms_required', 'Please agree to the terms and privacy policy.'));
+          if (password.value !== confirm.value) throw Error(t('password_mismatch', 'Passwords do not match.'));
+          const result = await auth.createUserWithEmailAndPassword(value, password.value);
+          await result.user.sendEmailVerification({ url: new URL('verify-email.html', location.href).href });
+          notify(label('verification_sent', 'Verification email sent. Please check your inbox.'), 'success');
+          return redirect('verify-email.html');
+        }
+        const result = await auth.signInWithEmailAndPassword(value, password.value);
+        if (!result.user.emailVerified) return redirect('verify-email.html');
+        return session(result.user);
+      }
+      await sendPhoneCode(normalisePhone(phone.value));
+    });
+  });
+  $('resend-code')?.addEventListener('click', e => run(e.currentTarget, async () => {
+    if (!confirmationResult || Date.now() < resendAt) throw Error(t('wait', 'Please wait before requesting another code.'));
+    await sendPhoneCode(normalisePhone(phone.value));
+  }));
+  $('change-phone')?.addEventListener('click', () => { confirmationResult = null; phoneForm.hidden = false; codeForm.hidden = true; });
+  codeForm.addEventListener('submit', e => {
+    e.preventDefault();
+    run(e.submitter, async () => {
+      if (!confirmationResult || !/^\d{6}$/.test(code.value.trim())) throw Error(t('code', 'Enter the six-digit SMS code.'));
+      const result = await confirmationResult.confirm(code.value.trim());
+      if (isRegistration && password.value) {
+        if (password.value !== confirm.value) throw Error(t('password_mismatch', 'Passwords do not match.'));
+        await result.user.updatePassword(password.value);
+      }
+      await session(result.user);
+    });
+  });
+  $('reset-password')?.addEventListener('click', e => run(e.currentTarget, async () => {
+    const value = normaliseEmail(email.value);
+    await auth.sendPasswordResetEmail(value, { url: new URL('login.html?recovery=1', location.href).href });
+    notify(label('password_reset_email_sent', 'Password reset email sent.'), 'success');
+  }));
+  resetForm?.addEventListener('submit', e => e.preventDefault());
+  F.ready.then(() => { if (auth.currentUser && !isRegistration) session(auth.currentUser).catch(() => {}); });
+})();

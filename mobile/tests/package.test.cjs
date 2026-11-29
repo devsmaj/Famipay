@@ -24,12 +24,15 @@ test('all packaged private-page assets exist and the original role-aware control
  assert(shell.includes('assets/js/famipay-app.js'));
  assert(shell.includes('assets/js/platform.js'));
  assert(shell.includes('assets/js/famipay-navigation.js'));
- assert(shell.includes('assets/vendor/supabase.js'));
+ assert(shell.includes('assets/js/firebase-config.js'));
 });
 test('all packaged private and auth pages reference present assets',()=>{
  for(const file of fs.readdirSync(out).filter(f=>f.endsWith('.html'))){
   const html=fs.readFileSync(path.join(out,file),'utf8');
-  for(const [,asset] of html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|svg))(?:\?[^"]*)?"/g))assert(fs.existsSync(path.join(out,asset)),file+': '+asset);
+  for(const [,asset] of html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|svg))(?:\?[^\"]*)?"/g)){
+   if(/^[a-z]+:\/\//i.test(asset)) continue;
+   assert(fs.existsSync(path.join(out,asset)),file+': '+asset);
+  }
  }
 });
 test('identity verification UI and Capacitor camera permission bridge are packaged',()=>{
@@ -47,12 +50,12 @@ test('identity verification UI and Capacitor camera permission bridge are packag
  assert(manifest.includes('android.permission.CAMERA'));
 });
 test('Android email confirmation uses the existing FAMIPAY app-link callback',()=>{
- const auth=fs.readFileSync(path.join(out,'assets/js/supabase-auth.js'),'utf8');
+ const auth=fs.readFileSync(path.join(out,'assets/js/firebase-auth.js'),'utf8');
  const verify=fs.readFileSync(path.join(out,'assets/js/verify-email.js'),'utf8');
- assert(auth.includes('famipay://auth/login'));
- assert(verify.includes('famipay://auth/login'));
+ assert(auth.includes('signInWithPhoneNumber'));
+ assert(verify.includes('verify-email.html'));
  const native=fs.readFileSync(path.join(out,'native.js'),'utf8');
- assert(native.includes('exchangeCodeForSession'));
+ assert(native.includes('firebase-auth-compat.js'));
  assert(native.includes('verify-email.html'));
  const navigation=fs.readFileSync(path.join(out,'assets/js/famipay-navigation.js'),'utf8');
  assert(navigation.includes('window.FaminaNativeApp'));

@@ -2,9 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {readFile} = require('node:fs/promises');
 
-async function fixture(initial = null) {
+async function fixture() {
     const {createSecureAuthStorage} = await import('../src/secure-auth-storage.mjs');
-    const values = new Map(initial === null ? [] : [['sb-project-auth-token', initial]]);
+    const values = new Map();
     const calls = [];
     const legacy = {
         getItem(key) { calls.push(['legacy-get', key]); return values.get(key) ?? null; },
@@ -19,42 +19,41 @@ async function fixture(initial = null) {
         },
         async removeItem({key}) { calls.push(['secure-remove', key]); secureValues.delete(key); },
     };
-    return {storage: createSecureAuthStorage(runtime, legacy), calls, values, secureValues, runtime};
+    return {storage: createSecureAuthStorage(runtime), calls, values, secureValues, runtime};
 }
 
-test('legacy Supabase sessions migrate only after secure storage succeeds', async () => {
-    const {storage, calls, values, secureValues} = await fixture('legacy-session');
-    assert.equal(await storage.getItem('sb-project-auth-token'), 'legacy-session');
-    assert.equal(secureValues.get('sb-project-auth-token'), 'legacy-session');
-    assert.equal(values.has('sb-project-auth-token'), false);
-    assert.deepEqual(calls.map(call => call[0]), ['secure-get', 'legacy-get', 'secure-set', 'legacy-remove']);
+test('native auth storage never falls back to local storage', async () => {
+    const {storage, calls, values, secureValues} = await fixture();
+    values.set('firebase:authUser:test:[DEFAULT]', 'legacy-session');
+    assert.equal(await storage.getItem('firebase:authUser:test:[DEFAULT]'), null);
+    assert.equal(secureValues.has('firebase:authUser:test:[DEFAULT]'), false);
+    assert.deepEqual(calls.map(call => call[0]), ['secure-get']);
 });
 
-test('native auth storage prefers encrypted session values and clears legacy copies', async () => {
+test('native auth storage reads encrypted session values only', async () => {
     const {storage, calls, secureValues} = await fixture();
-    secureValues.set('sb-project-auth-token', 'encrypted-session');
-    assert.equal(await storage.getItem('sb-project-auth-token'), 'encrypted-session');
-    assert.deepEqual(calls.map(call => call[0]), ['secure-get', 'legacy-remove']);
+    secureValues.set('firebase:authUser:test:[DEFAULT]', 'encrypted-session');
+    assert.equal(await storage.getItem('firebase:authUser:test:[DEFAULT]'), 'encrypted-session');
+    assert.deepEqual(calls.map(call => call[0]), ['secure-get']);
 });
 
-test('failed secure migration retains the old session and propagates the error', async () => {
-    const {storage, values, runtime} = await fixture('legacy-session');
-    runtime.setItem = async () => { throw new Error('keystore unavailable'); };
-    await assert.rejects(storage.getItem('sb-project-auth-token'), /keystore unavailable/);
-    assert.equal(values.get('sb-project-auth-token'), 'legacy-session');
+test('failed secure reads propagate the keystore error', async () => {
+    const {storage, runtime} = await fixture();
+    runtime.getItem = async () => { throw new Error('keystore unavailable'); };
+    await assert.rejects(storage.getItem('firebase:authUser:test:[DEFAULT]'), /keystore unavailable/);
 });
 
-test('set and remove operations update secure storage before clearing legacy copies', async () => {
-    const {storage, calls, values, secureValues} = await fixture('old-session');
-    await storage.setItem('sb-project-auth-token', 'new-session');
-    assert.equal(secureValues.get('sb-project-auth-token'), 'new-session');
-    assert.equal(values.has('sb-project-auth-token'), false);
-    await storage.removeItem('sb-project-auth-token');
-    assert.equal(secureValues.has('sb-project-auth-token'), false);
-    assert.deepEqual(calls.map(call => call[0]), ['secure-set', 'legacy-remove', 'secure-remove', 'legacy-remove']);
+test('set and remove operations use secure storage only', async () => {
+    const {storage, calls, values, secureValues} = await fixture();
+    await storage.setItem('firebase:authUser:test:[DEFAULT]', 'new-session');
+    assert.equal(secureValues.get('firebase:authUser:test:[DEFAULT]'), 'new-session');
+    assert.equal(values.size, 0);
+    await storage.removeItem('firebase:authUser:test:[DEFAULT]');
+    assert.equal(secureValues.has('firebase:authUser:test:[DEFAULT]'), false);
+    assert.deepEqual(calls.map(call => call[0]), ['secure-set', 'secure-remove']);
 });
 
-test('auth storage rejects keys outside Supabase session tokens', async () => {
+test('auth storage rejects keys outside Firebase and Supabase session tokens', async () => {
     const {storage, calls} = await fixture();
     await assert.rejects(storage.getItem('unrelated-secret'), /Unsupported secure storage key/);
     assert.deepEqual(calls, []);

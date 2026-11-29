@@ -57,6 +57,7 @@
                         <button type="submit" class="submit-btn" data-i18n="auth.verify">Verify and continue</button>
                         <div class="phone-actions"><button type="button" id="change-phone" data-i18n="auth.change_phone">Change number</button><button type="button" id="resend-code" data-i18n="auth.resend">Resend code</button></div>
                     </form>
+                    <div id="recaptcha-container" aria-hidden="true"></div>
                 </section>
                 <p class="auth-trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7z"/><path d="m8 12 3 3 5-6"/></svg><span data-i18n="auth.trust">Sign in securely with your email or phone number.</span></p>
                 <p class="auth-switch"><span data-i18n="auth.have_account">Already have an account?</span> <a href="login.html" data-i18n="auth.login_here">Login here</a></p>
@@ -74,15 +75,17 @@
     <script src="assets/js/i18n.js?v=20261129-languages"></script>
     <script src="assets/js/auth-scene.js" defer></script>
     <script src="assets/js/config.js"></script>
+    <script src="assets/js/firebase-config.js"></script>
 
     <script src="assets/js/data.js"></script>
     <script src="assets/js/frontend-api.js"></script>
-    <script src="assets/vendor/supabase.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
     <script src="assets/js/platform.js"></script>
     <script src="assets/js/cart-state.js"></script>
     <script src="assets/js/utils.js"></script>
     <script src="assets/js/main.js?v=header-1"></script>
     <script src="assets/js/navigation.js"></script>
-    <script src="assets/js/supabase-auth.js?v=20261127-email-auth"></script>
+    <script src="assets/js/firebase-auth.js?v=20261129-firebase"></script>
 </body>
 </html>

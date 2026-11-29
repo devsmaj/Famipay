@@ -101,34 +101,30 @@
             'confirmation_check_failed',
             'We could not check verification right now. Please try again.',
         ));
-        const {data, error} = await F.client.auth.getSession();
-        if (error) throw error;
-        const session = data?.session;
-        if (!session || normaliseEmail(session.user?.email) !== value) return null;
-        const {data: authData, error: authError} = await F.client.auth.getUser(
-            session.access_token,
-        );
-        if (authError) throw authError;
-        const authUser = authData?.user;
+        const authUser = F.client.auth.currentUser;
+        if (!authUser || normaliseEmail(authUser.email) !== value) return null;
+        await authUser.reload();
         if (
-            !authUser?.id ||
-            authUser.id !== session.user?.id ||
+            !authUser?.uid ||
             normaliseEmail(authUser.email) !== value ||
-            !authUser.email_confirmed_at
+            !authUser.emailVerified
         ) return null;
         try {
-            await F.refreshUser(session);
+            await F.refreshUser({
+                access_token: await authUser.getIdToken(true),
+                user: authUser,
+            });
         } catch (error) {
             if ([401, 403].includes(error?.status)) throw error;
         }
-        const profile = F.user?.id === authUser.id ? F.user : null;
+        const profile = F.user?.id === authUser.uid ? F.user : null;
         const user = {
             ...(profile || {}),
-            id: authUser.id,
+            id: authUser.uid,
             email: authUser.email,
             email_verified: true,
-            phone_verified: Boolean(authUser.phone_confirmed_at),
-            name: profile?.name || authUser.user_metadata?.name || '',
+            phone_verified: Boolean(authUser.phoneNumber),
+            name: profile?.name || authUser.displayName || '',
             onboarding_complete: profile?.onboarding_complete === true,
         };
         F.user = user;
@@ -174,7 +170,7 @@
             if (error?.status === 429 || /rate limit|too many requests/.test(message))
                 setStatus('confirmation_rate_limited', 'Too many requests. Please wait before trying again.', 'error');
             else
-                setStatus('confirmation_check_failed', error?.message || 'We could not resend the confirmation email.', 'error');
+                setStatus('confirmation_check_failed', error?.code ? 'We could not resend the confirmation email.' : (error?.message || 'We could not resend the confirmation email.'), 'error');
         } finally {
             done();
             busy = false;
@@ -193,12 +189,10 @@
         }
         try { sessionStorage.setItem(pendingKey, email); } catch (_) {}
         run(async () => {
-            const {error} = await F.client.auth.resend({
-                type: 'signup',
-                email,
-                options: {emailRedirectTo: callbackUrl},
-            });
-            if (error) throw error;
+            const authUser = F.client.auth.currentUser;
+            if (!authUser || normaliseEmail(authUser.email) !== email)
+                throw Error('Sign in again to resend the verification email.');
+            await authUser.sendEmailVerification({url: callbackUrl});
             setStatus(
                 'confirmation_sent',
                 'Confirmation email sent. Please check your inbox.',

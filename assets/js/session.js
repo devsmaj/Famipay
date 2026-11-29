@@ -37,11 +37,13 @@
         try {
             const token = read('token');
             const data = JSON.parse(read('currentUser') || 'null');
+            if (read('faminaAuthProvider') === 'firebase' && data && !token) return data;
             if (!token || !data) return null;
             if (token.split('.').length === 3) {
                 const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
                 if (payload.exp && payload.exp * 1000 <= Date.now()) { clear(); return null; }
             }
+            if (read('faminaAuthProvider') === 'firebase') return data;
             return data;
         } catch (_) { clear(); return null; }
     }
@@ -60,14 +62,17 @@
         return fallback;
     }
     function save(token, data, provider) {
-        if (typeof token !== 'string' || !data || typeof data !== 'object') throw new Error('Invalid session');
-        if (!write('token', token) || !write('currentUser', JSON.stringify(data))) {
+        if (!data || typeof data !== 'object') throw new Error('Invalid session');
+        const tokenSaved = provider === 'firebase' ? (tryRemove('token'), true) :
+            typeof token === 'string' && write('token', token);
+        if (!tokenSaved || !write('currentUser', JSON.stringify(data))) {
             clear(); throw new Error('Your browser could not save your preferences. Please check your browser settings.');
         }
         if (provider) write('faminaAuthProvider', provider);
         else { try { localStorage.removeItem('faminaAuthProvider'); } catch (_) {} }
         window.dispatchEvent(new Event('famina-session-change'));
     }
+    function tryRemove(key) { try { localStorage.removeItem(key); } catch (_) {} }
     function gate(container, message) {
         if (!container || container.querySelector('.page-auth-notice')) return;
         const notice = document.createElement('p');

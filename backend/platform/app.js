@@ -3,6 +3,7 @@ const cors = require("cors");
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const { createSupabase, ApiError, apiErrorCode } = require("./supabase");
+const { authenticateFirebase, verifyFirebaseToken } = require("./firebase-auth");
 const { roadRoute, validPoint } = require("./routing");
 const scrypt = promisify(crypto.scrypt);
 const uuid = (value) => {
@@ -83,7 +84,21 @@ function createApp({
     try {
       const match = /^Bearer (\S+)$/.exec(req.headers.authorization || "");
       req.token = match?.[1];
-      req.user = await db.authenticate(req.token);
+      const firebaseConfigured = Boolean(
+        env.FIREBASE_SERVICE_ACCOUNT_JSON ||
+        env.FIREBASE_USE_APPLICATION_DEFAULT === "true" ||
+        env.GOOGLE_APPLICATION_CREDENTIALS,
+      );
+      if (firebaseConfigured && req.token?.split(".").length === 3) {
+        const firebase = await authenticateFirebase(req.token, { env, db });
+        req.user = firebase.profile;
+        // Existing Postgres RLS remains authoritative through a short-lived
+        // Supabase JWT whose subject is the explicitly linked customer UUID.
+        req.token = firebase.supabaseToken;
+        req.firebaseUid = firebase.firebaseUid;
+      } else {
+        req.user = await db.authenticate(req.token);
+      }
       next();
     } catch (e) {
       next(e);
@@ -240,6 +255,27 @@ function createApp({
       ),
     ),
   );
+  app.post("/api/auth/link-firebase", run(async (req, res) => {
+    const firebaseToken = /^Bearer (\S+)$/.exec(req.headers.authorization || "")?.[1];
+    const legacyToken = req.headers["x-legacy-supabase-token"];
+    if (!firebaseToken || typeof legacyToken !== "string" || legacyToken.length > 10000)
+      throw new ApiError(401, "Both account sessions are required to link accounts.");
+    const decoded = await verifyFirebaseToken(firebaseToken, env);
+    const legacyUser = await db.authenticate(legacyToken);
+    if (!legacyUser?.id || (!decoded.email_verified && !decoded.phone_number))
+      throw new ApiError(403, "Verify both accounts before linking them.");
+    const current = await db.rows("firebase_identities", `firebase_uid=eq.${encodeURIComponent(decoded.uid)}&select=customer_id`, null, true);
+    if (current?.[0] && current[0].customer_id !== legacyUser.id)
+      throw new ApiError(409, "This Firebase account is already linked to another customer.");
+    const customer = await db.rows("firebase_identities", `customer_id=eq.${encodeURIComponent(legacyUser.id)}&select=firebase_uid`, null, true);
+    if (customer?.[0] && customer[0].firebase_uid !== decoded.uid)
+      throw new ApiError(409, "This customer already has a different Firebase account linked.");
+    if (!current?.[0] && !customer?.[0]) await db.call("/rest/v1/firebase_identities", {
+      method: "POST", service: true, body: { firebase_uid: decoded.uid, customer_id: legacyUser.id },
+      extraHeaders: { Prefer: "return=minimal" },
+    });
+    res.json({ ok: true, customer_id: legacyUser.id });
+  }));
   app.use("/api", authenticate);
   app.get("/api/identity/status", run(async (req,res) => {
     if (!req.user.onboarding_complete) throw new ApiError(403,"Complete account setup first.");

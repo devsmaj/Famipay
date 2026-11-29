@@ -10,10 +10,7 @@ if (Capacitor.isNativePlatform()) {
     window.FaminaDeviceLock = registerPlugin('FamipayDeviceLock');
     window.FaminaNativeRuntime = registerPlugin('FamipayRuntime');
     window.FaminaNativeCamera = Camera;
-    window.FaminaNativeAuthStorage = createSecureAuthStorage(
-        window.FaminaNativeRuntime,
-        window.localStorage,
-    );
+    window.FaminaNativeAuthStorage = createSecureAuthStorage(window.FaminaNativeRuntime);
 }
 
 async function handleAuthCallback(value) {
@@ -87,7 +84,9 @@ async function boot() {
             document.head.append(script);
         });
         try {
-            await loadScript('assets/vendor/supabase.js');
+            await loadScript('assets/js/firebase-config.js');
+            await loadScript('https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js');
+            await loadScript('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js');
             await loadScript('assets/js/platform.js');
             await window.Famina.ready;
             const user = window.Famina.user;

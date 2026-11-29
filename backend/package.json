@@ -9,6 +9,7 @@
     "test": "node --test *.test.js"
   },
   "dependencies": {
+    "firebase-admin": "13.6.0",
     "@supabase/supabase-js": "2.119.0",
     "chart.js": "4.6.1",
     "cors": "^2.8.5",

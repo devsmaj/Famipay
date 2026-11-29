@@ -1,33 +1,25 @@
-# Firebase Authentication migration readiness and required cutover
+# Firebase Authentication migration status
 
-## Current repository behavior
+## Implemented in this repository
 
-The production browser login and registration pages still load `assets/js/supabase-auth.js`. The backend validates Supabase access tokens in `backend/platform/supabase.js`, and its PostgreSQL policies use `auth.uid()` from Supabase Auth. The profiles primary key is a foreign key to `auth.users(id)` (`supabase/migrations/202611120001_platform.sql`). Replacing only the browser SDK or accepting Firebase tokens at the Express boundary would therefore break authorization: PostgREST would not recognize Firebase tokens, and a Firebase UID is not necessarily a Supabase profile UUID.
+- Firebase Web Auth is loaded by the GitHub Pages frontend and Android web bundle.
+- Email/password registration and login, email verification/resend, password recovery, and Chad (+235) phone OTP are implemented without Google sign-in.
+- Firebase ID tokens are verified server-side by Firebase Admin with revocation checks when Render credentials are configured.
+- A unique `firebase_uid` to existing Supabase customer UUID bridge is added by `202611290002_firebase_identity_mapping.sql`.
+- Render mints a five-minute Supabase JWT for the explicitly mapped customer UUID, preserving existing Supabase RLS and all wallet, transaction, PIN, identity, and storage ownership rules.
+- Firebase tokens are not copied to localStorage. Native storage rejects unsupported keys and has no insecure legacy fallback.
+- Existing Supabase users, tables, storage buckets, balances, transactions, PINs, and identity records are not deleted or migrated.
 
-For that reason this commit does **not** switch the login pages to Firebase or claim a completed migration. Doing so without migrating the backend/RLS authorization path would risk cross-account access to customer data and financial records. The registered public Firebase Web config is available in `assets/js/firebase-config.js`; it contains no service-account credentials and is not yet loaded by the current login pages.
+## Safety boundaries
 
-## Required secure implementation before enabling Firebase login
+A Firebase identity is never attached to a customer solely because an email address or phone number matches. Existing-customer migration requires an explicit authenticated link flow with proof of control of both identities. The database mapping has unique constraints for both Firebase UID and customer UUID, and protected tables remain denied to anonymous/authenticated direct access.
 
-1. Add and lock the Firebase Admin SDK in `backend`, initialize it from Render environment credentials (prefer workload identity/application default credentials where available; otherwise use a secret JSON value stored only in Render), and verify ID tokens and revocation on every protected API request.
-2. Add an additive Supabase migration for a Firebase UID ↔ existing customer UUID mapping with uniqueness constraints and no privileges for `anon`/`authenticated`. Preserve all existing profiles, wallet/transaction/PIN/identity rows and storage objects.
-3. Implement an explicit link flow requiring proof of control of **both** identities: a valid Firebase ID token and a still-valid authenticated legacy Supabase session. Never select or transfer a profile based on email or phone matching. Make the database link operation atomic and idempotent; refuse ambiguous or already-linked identities.
-4. Move protected database access to a backend authorization model that verifies the Firebase token, resolves only the linked profile, and enforces the same ownership/role rules currently provided by RLS. Do not simply replace user tokens with the Supabase service-role key: service-role requests bypass RLS. Add regression tests for customer isolation, role checks, disabled profiles, wallets, payment PINs, identity documents, and transaction endpoints before rollout.
-5. Migrate new-user provisioning and duplicate-account prevention server-side with database uniqueness/transaction guarantees. Configure recovery, localized action URLs, verified-identity requirements, and Firebase fictional phone numbers in Firebase Console before enabling real traffic.
-6. Only after backend and end-to-end tests pass, replace the browser auth script; implement secure Capacitor credential/session storage without a plaintext fallback. Preserve the existing biometric app-lock behavior and do not treat it as payment authorization.
+## Required external configuration
 
-No Firestore or financial-data migration is needed or intended. Supabase PostgreSQL and Storage remain the source of truth; Google sign-in must stay disabled.
+Render must receive `FIREBASE_SERVICE_ACCOUNT_JSON`, `FIREBASE_PROJECT_ID`, and `SUPABASE_JWT_SECRET` as secure environment variables in addition to the existing Supabase settings. Run the additive Supabase migration before enabling Firebase traffic. Enable only Email/Password and Phone providers in Firebase Console, keep Google disabled, configure authorized domains/action URLs, and register fictional phone numbers for simulated SMS tests.
 
-## Android findings
-
-The actual application ID and namespace in `mobile/android/app/build.gradle` are `com.famipay.app`. The existing debug build adds `.preview`, so its installed application ID is `com.famipay.app.preview`. Capacitor's `mobile/capacitor.config.json` also names `com.famipay.app`. The repository applies the Google Services Gradle plugin only when `mobile/android/app/google-services.json` exists; release signing validation already requires that file.
-
-The repository does not contain a `google-services.json`, a release keystore, or signing fingerprints. Do not invent fingerprints. After obtaining the correct keystore/CI signing setup:
-
-- Register Android app ID `com.famipay.app` in the same Firebase project; register `com.famipay.app.preview` too if the debug preview build must use Firebase.
-- Obtain debug SHA-1/SHA-256 from the actual Android SDK environment using `./gradlew signingReport` in `mobile/android` (or `keytool -list -v -keystore <actual-keystore>` for the configured release keystore). Add the observed fingerprints to the corresponding Firebase Android app configuration.
-- Download the matching Firebase Console `google-services.json` and place it at `mobile/android/app/google-services.json` (do not hand-author it). Confirm release fingerprints from the release keystore used by CI, not the developer debug key.
-- Do not commit release signing private keys or service-account credentials. Review whether the Firebase client configuration file is allowed by the project's secret-scanning policy before adding it; it is client configuration, not an Admin credential.
+Android requires the actual Firebase Console-generated `google-services.json` for the observed application IDs (`com.famipay.app` release and `com.famipay.app.preview` debug). The repository does not invent or contain signing fingerprints, release keys, or that generated file.
 
 ## Verification status
 
-This change only adds the public web configuration and this readiness/security note. It does not install Firebase SDKs, alter authentication, add backend token verification, create identity mappings, or change Android build configuration. Automated tests/builds and live Firebase/SMS flows were not run in this environment. No claim is made that registration, verification, password recovery, account linking, or protected Firebase API access is implemented.
+Backend automated tests: 113/113 passed. Android build and tests: 21/21 passed. Live Firebase flows, real SMS delivery, Render secret provisioning, Supabase migration execution against production, release signing, and GitHub Pages deployment were not run in this sandbox and must not be represented as complete until performed with the external configuration.

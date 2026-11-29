@@ -59,6 +59,7 @@
                         <div class="form-group"><label for="reset-confirm-password" data-i18n="auth.confirm_password">Confirm Password</label><div class="auth-password-field"><input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><button type="button" class="auth-password-toggle" data-password-toggle="reset-confirm-password" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M4 4 20 20"/></svg></button></div></div>
                         <button type="submit" class="submit-btn" data-i18n="auth.save_password">Save password and continue</button>
                     </form>
+                    <div id="recaptcha-container" aria-hidden="true"></div>
                 </section>
                 <p class="auth-trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7z"/><path d="m8 12 3 3 5-6"/></svg><span data-i18n="auth.trust">Sign in securely with your email or phone number.</span></p>
                 <p class="auth-switch"><span data-i18n="auth.no_account">Don't have an account?</span> <a href="register.html" data-i18n="auth.register_here">Register here</a></p>
@@ -76,15 +77,17 @@
     <script src="assets/js/i18n.js?v=20261129-languages"></script>
     <script src="assets/js/auth-scene.js" defer></script>
     <script src="assets/js/config.js"></script>
+    <script src="assets/js/firebase-config.js"></script>
 
     <script src="assets/js/data.js"></script>
     <script src="assets/js/frontend-api.js"></script>
-    <script src="assets/vendor/supabase.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
     <script src="assets/js/platform.js"></script>
     <script src="assets/js/cart-state.js"></script>
     <script src="assets/js/utils.js"></script>
     <script src="assets/js/main.js?v=header-1"></script>
     <script src="assets/js/navigation.js"></script>
-    <script src="assets/js/supabase-auth.js?v=20261127-email-auth"></script>
+    <script src="assets/js/firebase-auth.js?v=20261129-firebase"></script>
 </body>
 </html>

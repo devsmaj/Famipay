@@ -152,21 +152,26 @@
             'session_required',
             'Your session has expired. Sign in again, then return to account setup.',
         ));
-        const {data: authData, error: authError} = await withTimeout(
-            F.client.auth.getUser(session.access_token),
-            translate('timeout', 'This is taking longer than expected. Please retry.'),
-            verificationTimeoutMs,
-        );
-        if (authError) throw authError;
-        const supabaseUser = authData?.user;
-        if (!supabaseUser?.id || supabaseUser.id !== session.user?.id) {
+        let supabaseUser = F.client.auth.currentUser || session.user;
+        if (!F.client.auth.currentUser && typeof F.client.auth.getUser === 'function') {
+            const {data: authData, error: authError} = await withTimeout(
+                F.client.auth.getUser(session.access_token),
+                translate('timeout', 'This is taking longer than expected. Please retry.'),
+                verificationTimeoutMs,
+            );
+            if (authError) throw authError;
+            supabaseUser = authData?.user;
+        }
+        const userId = supabaseUser?.uid || supabaseUser?.id;
+        const sessionUserId = session.user?.uid || session.user?.id;
+        if (!userId || userId !== sessionUserId) {
             throw new Error(translate(
                 'session_required',
                 'Your session has expired. Sign in again, then return to account setup.',
             ));
         }
-        const emailConfirmed = Boolean(supabaseUser.email_confirmed_at);
-        const phoneConfirmed = Boolean(supabaseUser.phone_confirmed_at);
+        const emailConfirmed = Boolean(supabaseUser.emailVerified || supabaseUser.email_confirmed_at);
+        const phoneConfirmed = Boolean(supabaseUser.phoneNumber || supabaseUser.phone_confirmed_at);
         if (!emailConfirmed && !phoneConfirmed) {
             throw new Error(translate(
                 'verify_required',
@@ -182,14 +187,14 @@
         } catch (error) {
             if ([401, 403].includes(error?.status)) throw error;
         }
-        const profile = F.user?.id === supabaseUser.id ? F.user : null;
+        const profile = F.user?.id === userId ? F.user : null;
         const user = {
             ...(profile || {}),
-            id: supabaseUser.id,
+            id: userId,
             email: supabaseUser.email || session.user.email || null,
             email_verified: emailConfirmed,
             phone_verified: phoneConfirmed,
-            name: profile?.name || supabaseUser.user_metadata?.name || '',
+            name: profile?.name || supabaseUser.displayName || supabaseUser.user_metadata?.name || '',
             onboarding_complete: profile?.onboarding_complete === true,
         };
         F.user = user;

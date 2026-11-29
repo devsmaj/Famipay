@@ -82,15 +82,8 @@ navigation = navigation.replace(
 );
 fs.writeFileSync(navigationPath, navigation);
 
-const authPath = path.join(out, 'assets/js/supabase-auth.js');
+const authPath = path.join(out, 'assets/js/firebase-auth.js');
 let auth = fs.readFileSync(authPath, 'utf8');
-const appUrlMarker = 'function appUrl(path) {';
-if (!auth.includes(appUrlMarker))
-    throw new Error('Review the shared authentication callback before packaging.');
-auth = auth.replace(
-    appUrlMarker,
-    `${appUrlMarker} if (window.Capacitor?.isNativePlatform()) return "famipay://auth/login" + (path.includes("recovery=1") ? "?recovery=1" : "");`,
-);
 fs.writeFileSync(authPath, auth);
 
 const verifyPath = path.join(out, 'assets/js/verify-email.js');
@@ -114,7 +107,8 @@ for (const file of [
     'assets/js/platform.js',
     'assets/js/famipay-navigation.js',
     'assets/js/famipay-identity.js',
-    'assets/vendor/supabase.js',
+    'assets/js/firebase-config.js',
+    'assets/js/firebase-auth.js',
     'assets/css/famipay-app.css',
     'assets/css/famipay-identity.css',
 ]) {

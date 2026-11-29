@@ -164,7 +164,8 @@
     if (verification?.token === token) return verification.promise;
     if (!force && verifiedToken === token && F.user) return Promise.resolve();
     if (!force && rejectedToken === token) return Promise.resolve();
-    if (F.user && session.user?.id && F.user.id !== session.user.id) F.refreshUser(null);
+    const sessionUserId = session.user?.uid || session.user?.id;
+    if (F.user && sessionUserId && F.user.id !== sessionUserId) F.refreshUser(null);
     const revision = ++identityRevision;
     const operation = (async () => {
       try {
@@ -172,7 +173,7 @@
         if (revision !== identityRevision) return;
         if (!data.user?.id) throw Error("Service unavailable. Please try again.");
         const previous = F.user;
-        window.FaminaSession.save(token, data.user, "supabase");
+        window.FaminaSession.save(token, data.user, window.firebase ? "firebase" : "supabase");
         F.user = data.user;
         F.authState = "authenticated";
         F.authError = null;
@@ -225,18 +226,21 @@
       try {
         if (!F.client) {
           F.config = await request("/config");
-          if (!F.config.configured) throw Error("Authentication setup is incomplete.");
-          F.client = window.supabase.createClient(F.config.supabaseUrl, F.config.supabaseAnonKey, {
-            auth: {
-              flowType:"pkce",
-              persistSession:true,
-              autoRefreshToken:true,
-              detectSessionInUrl:true,
-              ...(window.Capacitor?.isNativePlatform() && window.FaminaNativeAuthStorage
-                ? {storage: window.FaminaNativeAuthStorage}
-                : {})
-            }
-          });
+          if (!window.firebase || !window.FAMINA_FIREBASE_CONFIG) {
+            // Test harnesses may inject the old SDK; deployed pages never load it.
+            if (!window.supabase || !F.config.configured) throw Error("Authentication setup is incomplete.");
+            F.client = window.supabase.createClient(F.config.supabaseUrl, F.config.supabaseAnonKey, {auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+          } else {
+            if (!firebase.apps.length) firebase.initializeApp(window.FAMINA_FIREBASE_CONFIG);
+            const auth = firebase.auth();
+            await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+            F.client = { auth: {
+              get currentUser() { return auth.currentUser; },
+              getSession: async () => ({ data: { session: auth.currentUser ? { user: auth.currentUser, access_token: await auth.currentUser.getIdToken() } : null }, error: null }),
+              onAuthStateChange: callback => auth.onIdTokenChanged(async user => callback(user ? "SIGNED_IN" : "SIGNED_OUT", user ? { user, access_token: await user.getIdToken() } : null)),
+              signOut: () => auth.signOut(),
+            }};
+          }
           F.client.auth.onAuthStateChange((event, session) => {
             if (event === "INITIAL_SESSION" && initializing) return;
             const token = session?.access_token || null;

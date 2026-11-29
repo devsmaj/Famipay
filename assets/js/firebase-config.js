@@ -1,7 +1,7 @@
 // Public Firebase Web application configuration. This file contains no administrative credentials.
 // Keep Firebase Authentication enabled only after the backend token-verification and
 // Supabase identity-linking cutover described in docs/FIREBASE_AUTH_MIGRATION.md.
-export const firebaseConfig = Object.freeze({
+window.FAMINA_FIREBASE_CONFIG = Object.freeze({
   apiKey: "AIzaSyDiY_tLqtapjywiIf_CP34eZviEiNE7giI",
   authDomain: "project-7ad92958-9f96-47a3-8f5.firebaseapp.com",
   projectId: "project-7ad92958-9f96-47a3-8f5",

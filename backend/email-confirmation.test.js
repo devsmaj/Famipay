@@ -12,20 +12,16 @@ test('frontend does not contain email OTP verification controls or verifyOtp cal
   assert.match(html, /Resend Confirmation Email/);
 });
 
-test('confirmation uses a GitHub Pages callback and Supabase signup resend', () => {
-  const auth = fs.readFileSync(path.join(__dirname, '../assets/js/supabase-auth.js'), 'utf8');
+test('confirmation uses Firebase verification and resend', () => {
+  const auth = fs.readFileSync(path.join(__dirname, '../assets/js/firebase-auth.js'), 'utf8');
   const verify = fs.readFileSync(path.join(__dirname, '../assets/js/verify-email.js'), 'utf8');
   const index = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 
-  assert.match(auth, /devsmaj\.github\.io/);
-  assert.match(auth, /\/Famipay\//);
-  assert.match(auth, /emailRedirectTo:\s*emailConfirmationUrl\(\)/);
-  assert.match(auth, /session\.user\?\.email_confirmed_at/);
-  assert.match(verify, /type:\s*'signup'/);
-  assert.match(verify, /emailRedirectTo:\s*callbackUrl/);
-  assert.match(verify, /F\.client\.auth\.getUser/);
-  assert.match(verify, /authUser\.id !== session\.user\?\.id/);
-  assert.match(verify, /authUser\.email_confirmed_at/);
+  assert.match(auth, /sendEmailVerification/);
+  assert.match(auth, /verify-email\.html/);
+  assert.match(verify, /sendEmailVerification/);
+  assert.match(verify, /currentUser/);
+  assert.match(verify, /authUser\.emailVerified/);
   assert.match(index, /verify-email\.html\?verified=1/);
   assert.match(index, /email_confirmed_at/);
   assert.match(index, /exchangeCodeForSession/);

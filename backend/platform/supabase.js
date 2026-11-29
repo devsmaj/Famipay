@@ -81,8 +81,8 @@ function createSupabase(env = process.env, request = fetch) {
     url,
     key,
     call,
-    rows: (table, query, token) =>
-      call("/rest/v1/" + table + "?" + query, { token }),
+    rows: (table, query, token, service = false) =>
+      call("/rest/v1/" + table + "?" + query, { token, service }),
     rpc: (name, body, token, service = false) =>
       call("/rest/v1/rpc/" + name, { method: "POST", body, token, service }),
     async authenticate(token) {
