@@ -1843,7 +1843,7 @@
         const done = element('button', 'Done', 'fp-me-photo-button fp-photo-done');
         cancel.type = done.type = 'button';
         actions.append(cancel, done);
-        picker.append(crop, instructions, zoom, actions);
+        picker.append(crop, instructions, actions);
         page.append(picker);
         let source = null, sourceUrl = '', scale = 1, offsetX = 0, offsetY = 0, active = new Map(), lastPinch = 0;
         const apply = () => {
