@@ -10,6 +10,26 @@
     <link rel="stylesheet" href="assets/css/famipay-loading.css">
     <link rel="stylesheet" href="assets/css/famipay-onboarding.css">
     <link rel="stylesheet" href="assets/css/notifications.css">
+    <style>
+        .fp-onboarding-page:has(#ready-step:not([hidden])) { background: #fff; }
+        .fp-onboarding-page:has(#ready-step:not([hidden])) .fp-onboarding-header,
+        .fp-onboarding-page:has(#ready-step:not([hidden])) .fp-onboarding-progress-wrap { display: none; }
+        #ready-step:not([hidden]) {
+            box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+            gap: 16px; text-align: center; padding: 32px 24px;
+            border: 1px solid #e2ebe6; border-radius: 24px; background: #fff;
+        }
+        #ready-step .fp-ready-brand { color: #08775b; font-size: 24px; font-weight: 800; }
+        #ready-step .fp-onboarding-success-icon {
+            width: 76px; height: 76px; margin: 0; border-radius: 50%;
+            background: #e5f4ed; color: #08775b;
+        }
+        #ready-step .fp-onboarding-success-icon svg { width: 38px; height: 38px; }
+        #ready-step h2 { font-size: 26px; margin: 0; }
+        #ready-step p { color: #637789; margin: 0; line-height: 1.55; }
+        #ready-step .fp-onboarding-button { width: 100%; flex: none; background: #08775b; min-height: 48px; }
+        #ready-step .fp-onboarding-button:hover { background: #075e46; }
+    </style>
 </head>
 <body class="fp-app fp-onboarding-page">
     <main class="fp-onboarding-shell">
@@ -100,14 +120,15 @@
             </section>
 
             <section id="ready-step" class="fp-onboarding-step" hidden aria-labelledby="ready-title">
+                <div class="fp-ready-brand">FAMIPAY</div>
                 <div class="fp-onboarding-step-icon fp-onboarding-success-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m5 12 4 4L19 6"></path>
+                        <circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path>
                     </svg>
                 </div>
-                <h2 id="ready-title" data-i18n="onboarding.ready_title">Your account is ready</h2>
-                <p data-i18n="onboarding.ready_message">Your verified profile is complete. Welcome to FAMIPAY.</p>
-                <button id="open-home" class="fp-onboarding-button" type="button" data-i18n="onboarding.home">Open FAMIPAY</button>
+                <h2 id="ready-title" data-i18n="onboarding.ready_title">You're all set!</h2>
+                <p data-i18n="onboarding.ready_message">Your account is ready and your secure PIN has been saved.</p>
+                <button id="open-home" class="fp-onboarding-button" type="button" data-i18n="onboarding.home">Continue to Dashboard</button>
             </section>
 
         </section>
@@ -122,7 +143,7 @@
     <script src="assets/vendor/libphonenumber-max.js"></script>
     <script src="assets/js/platform.js"></script>
     <script src="assets/js/famipay-navigation.js"></script>
-    <script src="assets/locales/catalog.js?v=20261129-languages"></script>
+    <script src="assets/locales/catalog.js?v=20261130-ready"></script>
     <script>
         try {
             const language = window.FaminaSession?.getPreference('language') || localStorage.getItem('language');
@@ -130,6 +151,6 @@
         } catch (_) {}
     </script>
     <script src="assets/js/i18n.js?v=20261129-languages"></script>
-    <script src="assets/js/famipay-onboarding.js"></script>
+    <script src="assets/js/famipay-onboarding.js?v=20261130-ready"></script>
 </body>
 </html>
