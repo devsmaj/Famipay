@@ -1788,10 +1788,10 @@ body.fp-app .fp-security-loading:not(:empty)::before{content:"";width:14px;heigh
 .fp-settings-logout-dialog .fp-settings-logout-feedback.is-error{margin-top:18px;background:#fff1f0;color:#a42b2b}
 
 /* Profile photo crop: interactive corner zoom controls, no slider. */
-.fp-photo-corner { position:absolute; z-index:3; width:42px; height:42px; padding:0; display:grid; place-items:center; background:transparent; color:#fff; border:0; font-size:30px; line-height:1; font-weight:500; text-shadow:0 1px 4px #222; filter:drop-shadow(0 1px 2px #333); cursor:pointer; }
-.fp-photo-corner-tl { top:0;left:0; }
-.fp-photo-corner-tr { top:0;right:0; }
-.fp-photo-corner-bl { bottom:0;left:0; }
-.fp-photo-corner-br { bottom:0;right:0; }
+.fp-photo-corner { position:absolute; z-index:3; width:42px; height:42px; padding:0; background:transparent; border:0; border-color:#fff; border-style:solid; font-size:0; filter:drop-shadow(0 1px 2px #333); cursor:pointer; }
+.fp-photo-corner-tl { top:0;left:0; border-width:3px 0 0 3px; }
+.fp-photo-corner-tr { top:0;right:0; border-width:3px 3px 0 0; }
+.fp-photo-corner-bl { bottom:0;left:0; border-width:0 0 3px 3px; }
+.fp-photo-corner-br { bottom:0;right:0; border-width:0 3px 3px 0; }
 .fp-photo-corner:focus-visible { outline:2px solid #00ad78; outline-offset:-3px; border-radius:8px; }
 .fp-photo-picker input[type=range] { display:none!important; }
