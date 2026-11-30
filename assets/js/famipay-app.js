@@ -1874,13 +1874,14 @@
         cancel.onclick = closePicker;
         const upload = async () => {
             if (!source || done.disabled) return;
-            const client = window.Famina?.client;
-            if (!client?.auth || !client?.storage) { privateToast('Photo uploads are unavailable.',true);return; }
             done.disabled = true;
             done.classList.add('fp-button-busy');
             const label = done.textContent; done.textContent = '';
             const spinner = element('span',null,'fp-button-spinner');done.append(spinner);
             try {
+                await window.Famina?.ready;
+                const client=window.Famina?.client;
+                if(!client?.auth||!client?.storage)throw new Error('Photo uploads are unavailable. Please try again after your account finishes loading.');
                 const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
                 const context=canvas.getContext('2d');
                 const side=crop.clientWidth;
@@ -1888,7 +1889,6 @@
                 context.drawImage(photo,(parseFloat(photo.style.left)||0)*ratio,(parseFloat(photo.style.top)||0)*ratio,parseFloat(photo.style.width)*ratio,parseFloat(photo.style.height)*ratio);
                 const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.9));
                 if(!blob)throw new Error('Could not prepare your photo.');
-                await window.Famina?.ready;
                 const {data,error}=await client.auth.getSession();if(error)throw error;
                 const id=window.Famina?.user?.id||data?.session?.user?.id;
                 if(!id)throw new Error('Please sign in again.');
