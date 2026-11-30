@@ -89,6 +89,10 @@ final class DeviceLockController {
         activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         activity.getBridge().getWebView().evaluateJavascript("(function(){var n=0;function show(){if(window.FaminaAppLock&&window.FaminaAppLock.show){window.FaminaAppLock.show();return;}if(++n<80)setTimeout(show,250);}show();})()", null);
     }
+    void enableDefault() {
+        preferences.edit().putBoolean("enabled", true).putInt("minutes", 0).commit();
+        updateWindow();
+    }
     void completePinUnlock() {
         if (!locked) throw new IllegalStateException("FAMIPAY is not locked.");
         locked = false;
