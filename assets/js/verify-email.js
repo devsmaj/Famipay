@@ -8,7 +8,12 @@ const msg = (en,fr,ar,state='pending') => {status.removeAttribute('data-i18n');s
 let auth, busy=false, checking=false, finished=false, until=0, timer;
 const pending='famina-pending-email-verification';
 const url=new URL('verify-email.html',location.href).href;
-function controls(){check.disabled=busy||finished;resend.disabled=busy||finished||Date.now()<until;}
+function controls(){
+ const remaining=Math.max(0,Math.ceil((until-Date.now())/1000));
+ check.disabled=busy||finished;resend.disabled=busy||finished||remaining>0;
+ const template=window.i18n?.t?.('auth.confirmation_countdown','Resend in {seconds} seconds.')||'Resend in {seconds} seconds.';
+ resend.textContent=remaining?template.replace('{seconds}',String(remaining)):tr('Resend Confirmation Email','Renvoyer l’e-mail de confirmation','إعادة إرسال رسالة التأكيد');
+}
 function success(target){
  finished=true; controls(); check.hidden=true; resend.hidden=true;
  $('verification-title').removeAttribute('data-i18n');
