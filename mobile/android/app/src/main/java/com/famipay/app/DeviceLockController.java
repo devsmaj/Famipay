@@ -84,10 +84,14 @@ final class DeviceLockController {
     }
     private void requestPinFallback() {
         authenticating = false;
-        cover.setVisibility(View.GONE);
+        cover.setVisibility(View.VISIBLE);
+        cover.bringToFront();
         activity.getBridge().getWebView().setVisibility(View.VISIBLE);
         activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         activity.getBridge().getWebView().evaluateJavascript("(function(){var n=0;function show(){if(window.FaminaAppLock&&window.FaminaAppLock.show){window.FaminaAppLock.show();return;}if(++n<80)setTimeout(show,250);}show();})()", null);
+    }
+    void pinFallbackReady() {
+        if (locked) cover.setVisibility(View.GONE);
     }
     void enableDefault() {
         preferences.edit().putBoolean("enabled", true).putInt("minutes", 0).commit();
