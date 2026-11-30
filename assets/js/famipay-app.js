@@ -1676,20 +1676,23 @@
             showFeedback('');
             setBusy(true);
             try{
-                const payload=key==='email'?{email:value}:{data:{[key]:value}};
-                const {data,error}=await client.auth.updateUser(payload);
-                if(error)throw error;
-                if(key!=='email' && data?.user?.user_metadata?.[key]!==value)throw new Error('Profile change was not confirmed. Please retry.');
-                if(key!=='email'){
-                    profileAuthMetadata={...profileAuthMetadata,...(data.user.user_metadata||{}),[key]:value};
-                    if(window.Famina?.user){
-                        window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),[key]:value};
-                        if(key==='nickname')window.Famina.user.nickname=value;
-                    }
-                    navigate('profile-details');
-                } else {
+                if(key==='email'){
+                    const {error}=await client.auth.updateUser({email:value});
+                    if(error)throw error;
                     showFeedback('Check your email to confirm the address change.','success');
+                    return;
                 }
+                const result=await window.Famina.api('/profile/metadata',{method:'PATCH',body:{metadata:{[key]:value}}});
+                const saved=result?.user_metadata?.[key];
+                if(saved!==value)throw new Error('The server did not confirm this profile change. Please try again.');
+                profileAuthMetadata={...profileAuthMetadata,...(result.user_metadata||{}),[key]:value};
+                if(window.Famina?.user){
+                    window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),[key]:value};
+                    if(key==='nickname')window.Famina.user.nickname=value;
+                }
+                window.dispatchEvent(new Event('famina-auth-updated'));
+                showFeedback('Changes saved to your FAMIPAY account.','success');
+                setTimeout(()=>navigate('profile-details'),650);
             }catch(error){showFeedback(error?.message||'Could not save changes.');}
             finally{setBusy(false);}
         };
@@ -1810,11 +1813,17 @@
         photo.alt = 'Move and zoom your selected profile picture';
         photo.draggable = false;
         crop.append(photo);
-        ['tl','tr','bl','br'].forEach(corner => crop.append(element('span', null, 'fp-photo-corner fp-photo-corner-' + corner)));
-        const instructions = element('p', 'Drag to position · Pinch or use the slider to zoom', 'fp-photo-instructions');
-        const zoom = document.createElement('input');
-        zoom.type = 'range'; zoom.min = '1'; zoom.max = '4'; zoom.step = '0.01'; zoom.value = '1';
-        zoom.setAttribute('aria-label', 'Zoom profile picture');
+        ['tl','tr','bl','br'].forEach(corner => {
+            const control=element('button',corner==='tl'||corner==='bl'?'−':'+','fp-photo-corner fp-photo-corner-' + corner);
+            control.type='button';
+            control.setAttribute('aria-label',corner==='tl'||corner==='bl'?'Zoom out':'Zoom in');
+            control.addEventListener('click',()=>{
+                scale=Math.max(1,Math.min(4,scale+((corner==='tl'||corner==='bl')?-0.25:0.25)));
+                apply();
+            });
+            crop.append(control);
+        });
+        const instructions = element('p', 'Drag to position · Tap the left corners to zoom out and right corners to zoom in', 'fp-photo-instructions');
         const actions = element('div', null, 'fp-photo-actions');
         const cancel = element('button', 'Cancel', 'fp-me-photo-button');
         const done = element('button', 'Done', 'fp-me-photo-button fp-photo-done');
@@ -1837,7 +1846,7 @@
             photo.style.left = (width - drawnW)/2 + offsetX + 'px';
             photo.style.top = (height - drawnH)/2 + offsetY + 'px';
         };
-        zoom.oninput = () => { scale = Number(zoom.value); apply(); };
+        
         crop.addEventListener('pointerdown', event => { crop.setPointerCapture(event.pointerId); active.set(event.pointerId, {x:event.clientX,y:event.clientY}); lastPinch=0; });
         crop.addEventListener('pointermove', event => {
             if (!active.has(event.pointerId)) return;
@@ -1848,7 +1857,7 @@
                 const [p,q] = [...active.values()];
                 const distance = Math.hypot(p.x-q.x,p.y-q.y);
                 if (lastPinch) scale = Math.max(1,Math.min(4,scale * distance / lastPinch));
-                lastPinch=distance; zoom.value=String(scale);
+                lastPinch=distance;
             }
             apply();
         });
@@ -1880,8 +1889,11 @@
                 const {data:publicData}=client.storage.from('avatars').getPublicUrl(key);
                 const url=safePhoto(publicData?.publicUrl);
                 if(!url)throw new Error('Could not retrieve photo URL.');
-                const {error:updateError}=await client.auth.updateUser({data:{avatar_url:url}});
-                if(updateError)throw updateError;
+                const saved=await window.Famina.api('/profile/metadata',{method:'PATCH',body:{metadata:{avatar_url:url}}});
+                if(saved?.user_metadata?.avatar_url!==url)throw new Error('FAMIPAY did not confirm the photo update.');
+                profileAuthMetadata={...profileAuthMetadata,...(saved.user_metadata||{}),avatar_url:url};
+                if(window.Famina?.user)window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),avatar_url:url};
+                window.dispatchEvent(new Event('famina-auth-updated'));
                 avatarUrl=url+'?v='+Date.now();
                 if(window.Famina?.user)window.Famina.user.avatar_url=avatarUrl;
                 avatar.replaceChildren();
@@ -1904,7 +1916,7 @@
                 }
                 if(sourceUrl)URL.revokeObjectURL(sourceUrl);
                 source=file;sourceUrl=URL.createObjectURL(file);
-                photo.onload=()=>{scale=1;offsetX=0;offsetY=0;zoom.value='1';apply();};
+                photo.onload=()=>{scale=1;offsetX=0;offsetY=0;apply();};
                 photo.src=sourceUrl;
                 controls.hidden=true;picker.hidden=false;
             };
