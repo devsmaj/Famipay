@@ -32,6 +32,12 @@ public class FamipayDeviceLockPlugin extends Plugin {
             call.resolve();
         });
     }
+    @PluginMethod public void disableOnSignOut(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity)getActivity()).deviceLock.disableOnSignOut();
+            call.resolve();
+        });
+    }
     @PluginMethod public void enableDefault(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             ((MainActivity)getActivity()).deviceLock.enableDefault();
