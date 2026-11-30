@@ -47,8 +47,8 @@
   };
   const run = async (button, action) => {
     if (busy) return;
-    busy = true; button && (button.disabled = true);
-    try { await action(); } catch (error) {
+    busy = true; if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+    try { await ensureAuth(); await action(); } catch (error) {
       const code = error?.code || '';
       const mapped = code.includes('too-many') ? t('rate_limit', 'Too many attempts. Please wait before trying again.') :
         code.includes('email-already') || code.includes('account-exists') ? label('account_exists', 'This account is already registered. Please sign in instead.') :
@@ -56,10 +56,26 @@
         code.includes('requires-recent-login') ? t('recent_login', 'Please sign in again before changing your password.') :
         code ? t('failed', 'Authentication failed. Please try again.') : error.message || t('failed', 'Authentication failed. Please try again.');
       notify(mapped, code.includes('email-already') ? 'info' : 'error');
-    } finally { busy = false; if (button) button.disabled = false; }
+    } finally { busy = false; if (button) { button.disabled = false; button.removeAttribute('aria-busy'); } }
   };
-  const app = !isNativeAuth && window.firebase ? window.firebase.app() : null;
-  const auth = app?.auth();
+  let auth;
+  async function ensureAuth() {
+    if (isNativeAuth || auth) return;
+    if (!window.firebase || !window.FAMINA_FIREBASE_CONFIG) throw Error(t('failed', 'Authentication is unavailable. Please reload and try again.'));
+    const app = window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(window.FAMINA_FIREBASE_CONFIG);
+    auth = app.auth();
+    await auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+  }
+  document.querySelectorAll('[data-password-toggle]').forEach(button => {
+    button.addEventListener('click', () => {
+      const field = $(button.dataset.passwordToggle);
+      if (!field) return;
+      const visible = field.type === 'password';
+      field.type = visible ? 'text' : 'password';
+      button.setAttribute('aria-pressed', String(visible));
+      button.setAttribute('aria-label', visible ? label('hide_password', 'Hide password') : label('show_password', 'Show password'));
+    });
+  });
   let verifier;
   let nativePhoneVerificationId = null;
   let nativePhoneListenersReady = false;
