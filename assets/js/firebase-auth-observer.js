@@ -20,7 +20,7 @@
                     });
                 })
                 .catch(error => {
-                    console.warn('FAMIPAY could not refresh the Firebase ID token; keeping the cached account view.', error);
+                    root.console?.warn?.('FAMIPAY could not refresh the Firebase ID token; keeping the cached account view.', error);
                 });
         });
     }
