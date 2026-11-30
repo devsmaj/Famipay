@@ -368,8 +368,6 @@ function createApp({
   app.post(
     "/api/identity-verifications/drafts",
     run(async (req, res) => {
-      if (!identityProviderReady)
-        throw new ApiError(503, "Identity verification provider is not configured.");
       const documentType = req.body.documentType;
       if (!["td_national_id", "td_passport"].includes(documentType))
         throw new ApiError(400, "Choose a supported Chad identity document.", "documentType");
@@ -384,8 +382,6 @@ function createApp({
   app.post(
     "/api/identity-verifications/:id/submit",
     run(async (req, res) => {
-      if (!identityProviderReady)
-        throw new ApiError(503, "Identity verification provider is not configured.");
       const id = uuid(req.params.id);
       const documentType = req.body.documentType;
       const lastFour = req.body.documentLastFour;

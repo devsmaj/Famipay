@@ -168,7 +168,7 @@ test("identity migration gates document, liveness and face-match approval", asyn
   }
 });
 
-test("identity APIs fail closed without provider credentials", async () => {
+test("identity APIs allow manual review without provider credentials", async () => {
   const calls = [];
   const db = {
     configured: true,
@@ -202,8 +202,8 @@ test("identity APIs fail closed without provider credentials", async () => {
       headers: {Authorization: "Bearer customer-token", "Content-Type": "application/json"},
       body: JSON.stringify({documentType: "td_national_id"}),
     });
-    assert.equal(draft.status, 503);
-    assert.equal(calls.length, 0);
+    assert.equal(draft.status, 201);
+    assert.deepEqual(calls, [["identity_create_draft", {p_document_type: "td_national_id"}, "customer-token"]]);
     const unauthenticated = await fetch(`${base}/identity-verifications`);
     assert.equal(unauthenticated.status, 401);
   } finally {

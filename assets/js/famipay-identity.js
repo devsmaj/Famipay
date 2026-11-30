@@ -99,8 +99,7 @@
                     return;
                 }
                 if (!config.providerConfigured) {
-                    statusBox(panel, 'Secure document and liveness verification is not configured yet. Your documents have not been uploaded.', 'warning');
-                    return;
+                    statusBox(panel, 'Automated checks are unavailable right now. Your documents will be reviewed securely by an authorized FAMIPAY reviewer.', 'warning');
                 }
                 renderStart(panel, latest?.status === 'draft' ? latest : null, cleanup, objectUrls);
             } catch (error) {
