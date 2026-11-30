@@ -240,7 +240,7 @@
             await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
             if (!window.supabase?.createClient) throw Error("Secure customer data service is unavailable. Please reload and try again.");
             F.firebase = true;
-            let dataToken = null, dataTokenUntil = 0, phoneConfirmation = null, phoneVerifier = null;
+            let dataToken = null, dataTokenUntil = 0, phoneConfirmation = null, phoneVerifier = null, phoneVerificationId = null, phoneChangeNumber = null;
             const customerUser = () => F.user ? { ...F.user, uid: auth.currentUser?.uid || F.firebaseUid, user_metadata: F.user.user_metadata || {} } : (auth.currentUser ? { id: null, uid: auth.currentUser.uid, email: auth.currentUser.email, user_metadata: {} } : null);
             const getDataToken = async () => {
               if (!auth.currentUser) return null;
@@ -267,12 +267,20 @@
                 if (payload?.password) await user.updatePassword(payload.password);
                 if (payload?.email) await user.verifyBeforeUpdateEmail(payload.email);
                 if (payload?.phone) {
-                  if (typeof user.linkWithPhoneNumber !== "function") throw Error("Phone number changes are not supported by this Firebase project configuration.");
                   if (!document.getElementById("famipay-phone-recaptcha")) {
                     const node = document.createElement("div"); node.id = "famipay-phone-recaptcha"; document.body.append(node);
                   }
                   phoneVerifier = new firebase.auth.RecaptchaVerifier("famipay-phone-recaptcha", { size: "invisible" }, auth);
-                  phoneConfirmation = await user.linkWithPhoneNumber(payload.phone, phoneVerifier);
+                  phoneChangeNumber = String(payload.phone);
+                  if (user.phoneNumber) {
+                    const provider = new firebase.auth.PhoneAuthProvider(auth);
+                    phoneVerificationId = await provider.verifyPhoneNumber(phoneChangeNumber, phoneVerifier);
+                    phoneConfirmation = null;
+                  } else {
+                    if (typeof user.linkWithPhoneNumber !== "function") throw Error("Phone number linking is not supported by this Firebase project configuration.");
+                    phoneConfirmation = await user.linkWithPhoneNumber(phoneChangeNumber, phoneVerifier);
+                    phoneVerificationId = null;
+                  }
                 }
                 if (payload?.data && Object.keys(payload.data).length) {
                   const token = await user.getIdToken();
@@ -285,11 +293,30 @@
                 return { data: { user: customerUser() }, error: null };
               },
               verifyOtp: async ({ token, type }) => {
-                if (type !== "phone_change" || !phoneConfirmation || !/^\\d{4,8}$/.test(String(token || ""))) throw Error("Phone verification code is invalid or expired.");
-                const result = await phoneConfirmation.confirm(String(token).trim());
-                phoneConfirmation = null;
+                if (type !== "phone_change" || (!phoneConfirmation && !phoneVerificationId) || !/^\\d{4,8}$/.test(String(token || ""))) throw Error("Phone verification code is invalid or expired.");
+                let verifiedUser;
+                if (phoneVerificationId) {
+                  const credential = firebase.auth.PhoneAuthProvider.credential(phoneVerificationId, String(token).trim());
+                  await auth.currentUser.updatePhoneNumber(credential);
+                  verifiedUser = auth.currentUser;
+                } else {
+                  const result = await phoneConfirmation.confirm(String(token).trim());
+                  verifiedUser = result.user;
+                }
+                phoneConfirmation = null; phoneVerificationId = null;
                 phoneVerifier?.clear?.(); phoneVerifier = null;
-                await F.refreshUser({ user: { uid: result.user.uid }, access_token: await result.user.getIdToken(true) }, { force: true });
+                const parts = String(F.user?.name || "").trim().split(/\\s+/).filter(Boolean);
+                const firstName = F.user?.first_name || parts.shift() || "";
+                const lastName = F.user?.last_name || parts.join(" ");
+                if (!firstName || !lastName) throw Error("Complete your first and last name before changing your phone number.");
+                const firebaseToken = await verifiedUser.getIdToken(true);
+                await request("profile", {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ firstName, lastName, phone: phoneChangeNumber }),
+                }, firebaseToken);
+                phoneChangeNumber = null;
+                await F.refreshUser({ user: { uid: verifiedUser.uid }, access_token: firebaseToken }, { force: true });
                 return { data: { user: customerUser() }, error: null };
               },
               resetPasswordForEmail: async email => { await auth.sendPasswordResetEmail(email); return { data: {}, error: null }; },
