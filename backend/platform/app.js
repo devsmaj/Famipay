@@ -225,6 +225,7 @@ function createApp({
       firebaseAdminConfigured,
       supabaseJwtConfigured,
       firebaseCustomerProvisioningReady: firebaseAdminConfigured && supabaseJwtConfigured && serviceRoleConfigured,
+      paymentPinConfigured: typeof env.FAMINA_PIN_PEPPER === "string" && env.FAMINA_PIN_PEPPER.length >= 32,
       paymentsLive: false,
       profileDetails: true,
     });
