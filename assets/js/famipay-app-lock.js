@@ -38,7 +38,7 @@
         input.value=''; input.focus();
       } finally { busy=false; button.disabled=false; }
     });
-    card.append(brand,title,hint,input,button,status); overlay.append(card); document.body.append(overlay); input.focus();
+    card.append(brand,title,hint,input,button,status); overlay.append(card); document.body.append(overlay);\n    if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error));\n    input.focus();
   }
   function lockForReturn() {
     if (!savedUser()) return;
