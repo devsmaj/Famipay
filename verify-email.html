@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="assets/css/responsive.css">
     <link rel="stylesheet" href="assets/css/notifications.css">
     <link rel="stylesheet" href="assets/css/loading.css">
-    <link rel="stylesheet" href="assets/css/verify-email.css">
+    <link rel="stylesheet" href="assets/css/verify-email.css?v=20261130-verify2">
     <link rel="stylesheet" href="assets/css/famipay-loading.css">
 </head>
 <body class="fp-verification-page">
@@ -30,9 +30,6 @@
                 Open the confirmation email and select the verification link.
             </p>
             <div class="fp-verification-form">
-                <label for="verification-email" data-i18n="auth.email_label">Email address</label>
-                <input id="verification-email" type="email" inputmode="email" autocomplete="email"
-                       autocapitalize="none" spellcheck="false" dir="ltr" maxlength="254" required>
                 <p id="verification-destination" class="fp-verification-destination" data-no-translate></p>
                 <p id="verification-status" class="fp-verification-status" role="status" aria-live="polite"
                    data-i18n="auth.check_email_waiting">
@@ -40,16 +37,14 @@
                 </p>
                 <p id="resend-countdown" class="fp-verification-countdown" aria-live="polite" hidden></p>
                 <div class="fp-verification-actions">
+                    <button id="check-verification" class="fp-verification-primary" type="button">I’ve Verified My Email</button>
                     <button id="resend-verification" class="fp-verification-secondary" type="button"
                             data-i18n="auth.verification_resend">
                         Resend Confirmation Email
                     </button>
                 </div>
             </div>
-            <div class="fp-verification-links">
-                <a id="change-email" href="register.html" data-i18n="auth.verification_change_email">Change Email</a>
-                <a class="fp-verification-login" href="login.html" data-i18n="auth.verification_login">Back to sign in</a>
-            </div>
+            <a id="verification-continue" class="fp-verification-login" href="login.html" hidden>Continue</a>
         </section>
     </main>
         <script src="assets/js/loading.js"></script>
@@ -62,6 +57,6 @@
     <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
     <script src="assets/js/platform.js"></script>
-    <script src="assets/js/verify-email.js"></script>
+    <script src="assets/js/verify-email.js?v=20261130-verify2"></script>
 </body>
 </html>
