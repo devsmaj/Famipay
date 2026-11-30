@@ -178,26 +178,19 @@
                 'Your email or phone has not been verified yet. Open the confirmation message and retry.',
             ));
         }
-        try {
-            await withTimeout(
-                F.refreshUser(session, {force: true}),
-                translate('timeout', 'This is taking longer than expected. Please retry.'),
-                verificationTimeoutMs,
-            );
-        } catch (error) {
-            if ([401, 403].includes(error?.status)) throw error;
+        // Firebase UID and the backend customer UUID are distinct identities.
+        // The authenticated /auth/me response is authoritative for the mapping.
+        await withTimeout(
+            F.refreshUser(session, {force: true}),
+            translate('timeout', 'This is taking longer than expected. Please retry.'),
+            verificationTimeoutMs,
+        );
+        const current = await F.client.auth.getSession();
+        const currentId = current.data?.session?.user?.uid || current.data?.session?.user?.id;
+        if (current.error || currentId !== userId || F.authState !== 'authenticated' || F.authError || !F.user?.id) {
+            throw new Error(translate('session_required', 'Your session has expired. Sign in again, then return to account setup.'));
         }
-        const profile = F.user?.id === userId ? F.user : null;
-        const user = {
-            ...(profile || {}),
-            id: userId,
-            email: supabaseUser.email || session.user.email || null,
-            email_verified: emailConfirmed,
-            phone_verified: phoneConfirmed,
-            name: profile?.name || supabaseUser.displayName || supabaseUser.user_metadata?.name || '',
-            onboarding_complete: profile?.onboarding_complete === true,
-        };
-        F.user = user;
+        const user = F.user;
         return {session, user, emailConfirmed};
     }
 
