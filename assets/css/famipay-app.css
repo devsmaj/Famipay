@@ -1778,3 +1778,11 @@ body.fp-app .fp-settings-page .fp-security-status[data-kind="success"]{backgroun
 body.fp-app .fp-security-loading{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:#087b59;margin:8px 0!important;}
 body.fp-app .fp-security-loading:not(:empty)::before{content:"";width:14px;height:14px;border:2px solid #cde8df;border-top-color:#00865f;border-radius:50%;animation:fp-security-spin .8s linear infinite;}
 @keyframes fp-security-spin{to{transform:rotate(360deg);}}
+
+/* Logout success stays centered inside the same confirmation dialog. */
+.fp-me-logout-dialog.is-success{padding:32px 24px}
+.fp-me-logout-dialog .fp-me-logout-feedback{margin:0;padding:18px 14px;border-radius:14px;background:#e7f8f0;color:#087052;font-size:16px;font-weight:700;line-height:1.5;text-align:center}
+.fp-me-logout-dialog .fp-me-logout-feedback.is-error{margin-top:18px;background:#fff1f0;color:#a42b2b}
+.fp-settings-logout-dialog.is-success{padding:32px 24px}
+.fp-settings-logout-dialog .fp-settings-logout-feedback{margin:0;padding:18px 14px;border-radius:14px;background:#e7f8f0;color:#087052;font-size:16px;font-weight:700;line-height:1.5;text-align:center}
+.fp-settings-logout-dialog .fp-settings-logout-feedback.is-error{margin-top:18px;background:#fff1f0;color:#a42b2b}
