@@ -306,8 +306,8 @@
                 phoneConfirmation = null; phoneVerificationId = null;
                 phoneVerifier?.clear?.(); phoneVerifier = null;
                 const parts = String(F.user?.name || "").trim().split(/\\s+/).filter(Boolean);
-                const firstName = F.user?.first_name || parts.shift() || "";
-                const lastName = F.user?.last_name || parts.join(" ");
+                const firstName = F.user?.first_name || parts[0] || "";
+                const lastName = F.user?.last_name || parts.slice(1).join(" ");
                 if (!firstName || !lastName) throw Error("Complete your first and last name before changing your phone number.");
                 const firebaseToken = await verifiedUser.getIdToken(true);
                 await request("profile", {
