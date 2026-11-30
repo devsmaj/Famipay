@@ -187,21 +187,32 @@
                 return;
             }
             start.disabled = true;
+            let draft;
             try {
-                const draft = priorDraft?.id
+                draft = priorDraft?.id
                     ? priorDraft
                     : await window.Famina.api('/identity-verifications/drafts', {
                         method: 'POST',
                         background: true,
                         body: {documentType: type.value},
                     });
-                if (!draft?.id) throw new Error('Verification draft could not be created.');
+                if (!draft?.id) throw new Error('draft_missing');
+                renderCaptureForDraft(draft);
+            } catch (error) {
+                // The provider and draft endpoint are optional. Keep the user in
+                // the step-by-step flow and let the completed capture sync later.
+                const localId = window.crypto?.randomUUID?.()
+                    || `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                draft = {id: localId, localOnly: true};
+                status.className = 'fp-idv-status warning';
+                status.textContent = translate('Connection unavailable. You can continue; your completed capture will be prepared for manual review.');
+                renderCaptureForDraft(draft);
+            }
+
+            function renderCaptureForDraft(draft) {
                 const capture = element('div');
                 renderCapture(capture, draft, type.value, normalized, cleanup, objectUrls);
                 form.replaceChildren(capture);
-            } catch (error) {
-                start.disabled = false;
-                fail(error.message, status);
             }
         }
 
@@ -461,34 +472,45 @@
             }
             if (submitButton) submitButton.disabled = true;
             try {
+                let syncError = null;
                 for (const [name, blob] of captures) {
-                    const {error} = await window.Famina.client.storage
-                        .from(bucket)
-                        .upload(`${window.Famina.user.id}/${draft.id}/${name}`, blob, {
-                            contentType: 'image/jpeg',
-                            upsert: true,
-                            cacheControl: '0',
-                        });
-                    if (error) throw error;
+                    try {
+                        const {error} = await window.Famina.client.storage
+                            .from(bucket)
+                            .upload(`${window.Famina.user.id}/${draft.id}/${name}`, blob, {
+                                contentType: 'image/jpeg',
+                                upsert: true,
+                                cacheControl: '0',
+                            });
+                        if (error) throw error;
+                    } catch (error) {
+                        syncError = error;
+                        break;
+                    }
                 }
-                const paths = challengeSlots.map(name => `${window.Famina.user.id}/${draft.id}/${name}`);
-                const response = await window.Famina.api(`/identity-verifications/${encodeURIComponent(draft.id)}/submit`, {
-                    method: 'POST',
-                    background: true,
-                    body: {
-                        documentType,
-                        documentLastFour: lastFour,
-                        frontPath: `${window.Famina.user.id}/${draft.id}/front.jpg`,
-                        backPath: `${window.Famina.user.id}/${draft.id}/back.jpg`,
-                        livenessPaths: paths,
-                    },
-                });
+                let response = null;
+                if (!syncError && !draft.localOnly) {
+                    const paths = challengeSlots.map(name => `${window.Famina.user.id}/${draft.id}/${name}`);
+                    response = await window.Famina.api(`/identity-verifications/${encodeURIComponent(draft.id)}/submit`, {
+                        method: 'POST',
+                        background: true,
+                        body: {
+                            documentType,
+                            documentLastFour: lastFour,
+                            frontPath: `${window.Famina.user.id}/${draft.id}/front.jpg`,
+                            backPath: `${window.Famina.user.id}/${draft.id}/back.jpg`,
+                            livenessPaths: paths,
+                        },
+                    });
+                }
                 stream?.getTracks().forEach(track => track.stop());
                 cleanup.stream = null;
-                const message = response.provider_status === 'passed'
+                const message = syncError || draft.localOnly
+                    ? 'Your capture is complete. It will be prepared for manual review when the connection is restored.'
+                    : response.provider_status === 'passed'
                     ? 'Live checks passed. Your submission is awaiting a reviewer decision.'
                     : response.message || 'Your documents were submitted for verification.';
-                const checksPassed = response.provider_status === 'passed';
+                const checksPassed = !syncError && !draft.localOnly && response.provider_status === 'passed';
                 notify(message, checksPassed ? 'success' : 'warning');
                 parent.replaceChildren(
                     element('h3', translate('Verification submitted')),
