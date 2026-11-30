@@ -5,6 +5,32 @@ const { ApiError, createSupabase } = require("./platform/supabase");
 const { roadRoute } = require("./platform/routing");
 const { providers } = require("./platform/payments");
 const id = "00000000-0000-4000-8000-000000000001";
+test("trusted frontend can preflight PATCH profile updates", async () => {
+  const server = createApp({
+    env: { FRONTEND_ORIGINS: "https://devsmaj.github.io" },
+    db: { configured: true, authenticate: async () => ({ id, role: "customer" }) },
+  }).listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  const base = "http://127.0.0.1:" + server.address().port;
+  try {
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://devsmaj.github.io",
+        "Access-Control-Request-Method": "PATCH",
+        "Access-Control-Request-Headers": "authorization,content-type",
+      },
+    });
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("access-control-allow-origin"), "https://devsmaj.github.io");
+    assert.match(response.headers.get("access-control-allow-methods") || "", /PATCH/);
+    assert.match(response.headers.get("access-control-allow-headers") || "", /authorization/i);
+    assert.match(response.headers.get("access-control-allow-headers") || "", /content-type/i);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test("unapproved cart items remain visible and removable without inventing a price", async () => {
   const calls = [];
   const db = {
