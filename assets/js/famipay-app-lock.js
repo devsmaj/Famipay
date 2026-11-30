@@ -22,12 +22,21 @@
     const input = document.createElement('input'); input.id='famina-unlock-pin'; input.type='password'; input.inputMode='numeric'; input.autocomplete='off'; input.maxLength=6; input.pattern='[0-9]{6}'; input.placeholder='••••••'; input.setAttribute('aria-label','Six-digit FAMIPAY PIN'); input.required=true;
     input.style.cssText='display:block;width:100%;box-sizing:border-box;border:1px solid #cbd9d3;border-radius:13px;padding:17px;font-size:25px;letter-spacing:.55em;text-align:center;margin:0 0 16px;';
     const button = document.createElement('button'); button.type='submit'; button.textContent='Unlock FAMIPAY'; button.style.cssText='width:100%;border:0;border-radius:13px;background:#087c55;color:#fff;padding:16px;font-size:17px;font-weight:700;';
+    if(!document.getElementById('famina-pin-spinner-style')){const style=document.createElement('style');style.id='famina-pin-spinner-style';style.textContent='@keyframes famina-pin-spin{to{transform:rotate(360deg)}}';document.head.append(style);}
     const status = document.createElement('p'); status.setAttribute('role','status'); status.style.cssText='min-height:24px;color:#a33;margin:14px 0 0;';
     input.addEventListener('input',()=>{input.value=input.value.replace(/\D/g,'').slice(0,6);});
     card.addEventListener('submit', async event => {
       event.preventDefault();
       if (busy || !/^\d{6}$/.test(input.value)) { status.textContent='Enter all six digits.'; return; }
-      busy=true; button.disabled=true; status.textContent='Checking PIN…';
+      busy=true; button.disabled=true; button.setAttribute('aria-busy','true');
+      const originalLabel='Unlock FAMIPAY';
+      button.replaceChildren();
+      const spinner=document.createElement('span');
+      spinner.setAttribute('aria-hidden','true');
+      spinner.style.cssText='display:inline-block;width:17px;height:17px;margin-right:10px;vertical-align:-3px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:famina-pin-spin .75s linear infinite;';
+      const label=document.createElement('span');label.textContent='Checking PIN…';
+      button.append(spinner,label);
+      status.textContent='Verifying your PIN securely…';
       try {
         await window.Famina.api('/security/app-unlock',{method:'POST',body:{pin:input.value}});
         input.value=''; localStorage.removeItem(LOCK_KEY);
@@ -36,7 +45,7 @@
       } catch(error) {
         status.textContent=error.status===409?'Set up your secure six-digit PIN first.':(error.message||'Unable to unlock. Try again.');
         input.value=''; input.focus();
-      } finally { busy=false; button.disabled=false; }
+      } finally { busy=false; button.disabled=false; button.removeAttribute('aria-busy'); button.textContent=originalLabel; }
     });
     card.append(brand,title,hint,input,button,status); overlay.append(card); document.body.append(overlay);\n    if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error));\n    input.focus();
   }
