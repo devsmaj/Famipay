@@ -42,12 +42,13 @@
       : await user.getIdToken(true);
     await F.refreshUser({ access_token: token, user: { id: user.uid, email: user.email, email_verified: user.emailVerified, phone_number: user.phoneNumber } });
     if (!F.user) throw Error(t('server', 'Could not verify your account. Please try again.'));
-    if (isRegistration && !F.user.onboarding_complete) return redirect('famipay-onboarding.html');
+    if (!F.user.onboarding_complete) return redirect('famipay-onboarding.html');
     redirect('famipay-app.html?login=success');
   };
   const run = async (button, action) => {
     if (busy) return;
     busy = true; if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+    const done = button ? (window.FaminaLoading?.button?.(button) || (() => {})) : (() => {});
     try { await ensureAuth(); await action(); } catch (error) {
       const code = error?.code || '';
       const mapped = code.includes('too-many') ? t('rate_limit', 'Too many attempts. Please wait before trying again.') :
@@ -56,7 +57,7 @@
         code.includes('requires-recent-login') ? t('recent_login', 'Please sign in again before changing your password.') :
         code ? t('failed', 'Authentication failed. Please try again.') : error.message || t('failed', 'Authentication failed. Please try again.');
       notify(mapped, code.includes('email-already') ? 'info' : 'error');
-    } finally { busy = false; if (button) { button.disabled = false; button.removeAttribute('aria-busy'); } }
+    } finally { done(); busy = false; if (button) { button.disabled = false; button.removeAttribute('aria-busy'); } }
   };
   let auth;
   async function ensureAuth() {
@@ -124,6 +125,7 @@
           const result = isNativeAuth
             ? await nativeAuth.createUserWithEmailAndPassword({email: value, password: password.value})
             : await auth.createUserWithEmailAndPassword(value, password.value);
+          try { sessionStorage.setItem('famina-pending-email-verification', value); } catch (_) {}
           if (isNativeAuth) await nativeAuth.sendEmailVerification({});
           else await result.user.sendEmailVerification({ url: new URL('verify-email.html', location.href).href });
           notify(label('verification_sent', 'Verification email sent. Please check your inbox.'), 'success');
@@ -132,7 +134,7 @@
         const result = isNativeAuth
           ? await nativeAuth.signInWithEmailAndPassword({email: value, password: password.value})
           : await auth.signInWithEmailAndPassword(value, password.value);
-        if (!result.user.emailVerified) return redirect('verify-email.html');
+        if (!result.user.emailVerified) { try { sessionStorage.setItem('famina-pending-email-verification', value); } catch (_) {} return redirect('verify-email.html'); }
         return session(result.user);
       }
       await sendPhoneCode(normalisePhone(phone.value));
