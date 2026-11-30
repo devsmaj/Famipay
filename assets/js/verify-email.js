@@ -44,7 +44,16 @@ async function inspect(manual=false){
 async function run(fn,button){
  if(busy||checking||finished)return;busy=true;controls();
  const done=button?window.FaminaLoading?.button?.(button):null;
- try{await fn();}catch(e){msg('Unable to complete verification. Please try again.','Impossible de terminer la vérification. Réessayez.','تعذر إكمال التحقق. حاول مجدداً.','error');}
+ try{await fn();}catch(e){
+  if(e?.code==='auth/expired-action-code'){
+   msg(confirmationText('confirmation_expired','This confirmation link has expired. Request a new email.'),'Ce lien de confirmation a expiré. Demandez un nouvel e-mail.','انتهت صلاحية رابط التأكيد. اطلب رسالة جديدة.','error');
+  }else if(e?.code==='auth/invalid-action-code'){
+   let alreadyUsed=false;
+   try{await auth?.currentUser?.reload();alreadyUsed=Boolean(auth?.currentUser?.emailVerified);}catch(_){}
+   if(alreadyUsed)msg(confirmationText('confirmation_used','This confirmation link was already used. Sign in if verification is complete.'),'Ce lien a déjà été utilisé. Connectez-vous si la vérification est terminée.','تم استخدام رابط التأكيد من قبل. سجّل الدخول إذا اكتمل التحقق.','success');
+   else msg(confirmationText('confirmation_invalid','This confirmation link is invalid. Request a new email.'),'Ce lien de confirmation est invalide. Demandez un nouvel e-mail.','رابط التأكيد غير صالح. اطلب رسالة جديدة.','error');
+  }else msg('Unable to complete verification. Please try again.','Impossible de terminer la vérification. Réessayez.','تعذر إكمال التحقق. حاول مجدداً.','error');
+ }
  finally{done?.();busy=false;controls();}
 }
 async function silentCheck(){
