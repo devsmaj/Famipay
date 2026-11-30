@@ -129,3 +129,19 @@ test("profile metadata requires authentication", async () => {
     assert.equal(response.status, 401);
   });
 });
+
+test("profile metadata accepts and persists a FAMIPAY avatar storage URL", async () => {
+  await withServer(async ({ base, writes }) => {
+    const avatarUrl = "https://database.example/storage/v1/object/public/avatars/00000000-0000-4000-8000-000000000001/profile.jpg";
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer test-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: { avatar_url: avatarUrl } }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.user_metadata.avatar_url, avatarUrl);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].options.body.profile_metadata.avatar_url, avatarUrl);
+  });
+});
