@@ -1795,3 +1795,9 @@ body.fp-app .fp-security-loading:not(:empty)::before{content:"";width:14px;heigh
 .fp-photo-corner-br { bottom:0;right:0; border-width:0 3px 3px 0; }
 .fp-photo-corner:focus-visible { outline:2px solid #00ad78; outline-offset:-3px; border-radius:8px; }
 .fp-photo-picker input[type=range] { display:none!important; }
+
+
+/* Profile navigation uses text labels only; remove the legacy chevron decorations. */
+body.fp-app .fp-me-arrow,
+body.fp-app .fp-settings-chevron,
+body.fp-app .fp-premium-chevron { display:none !important; }
