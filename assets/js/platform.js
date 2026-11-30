@@ -1,6 +1,6 @@
 (function () {
   if (window.Famina?.ready) return;
-  const F = (window.Famina = { client: null, user: null, config: null, authState: "checking" });
+  const F = (window.Famina = { client: null, user: null, config: null, authState: "checking", firebaseUid: null, firebase: false });
   F.escape = (value) =>
     String(value ?? "").replace(
       /[&<>"']/g,
@@ -154,6 +154,7 @@
       const changed = F.user || F.authState !== "unauthenticated";
       const signedIn = Boolean(F.user);
       F.user = null;
+      F.firebaseUid = null;
       F.authState = "unauthenticated";
       F.authError = null;
       if (changed) { window.FaminaSession.clear(); emitAuth(); }
@@ -164,8 +165,11 @@
     if (verification?.token === token) return verification.promise;
     if (!force && verifiedToken === token && F.user) return Promise.resolve();
     if (!force && rejectedToken === token) return Promise.resolve();
-    const sessionUserId = session.user?.uid || session.user?.id;
-    if (F.user && sessionUserId && F.user.id !== sessionUserId) F.refreshUser(null);
+    const sessionUserId = session.user?.uid || null;
+    // Firebase UID and the Supabase customer UUID are different identifiers.
+    // Keep the customer profile while Firebase rotates an ID token.
+    if (F.firebaseUid && sessionUserId && F.firebaseUid !== sessionUserId) F.refreshUser(null);
+    if (sessionUserId) F.firebaseUid = sessionUserId;
     const revision = ++identityRevision;
     const operation = (async () => {
       try {
@@ -234,8 +238,10 @@
             if (!firebase.apps.length) firebase.initializeApp(window.FAMINA_FIREBASE_CONFIG);
             const auth = firebase.auth();
             await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+            F.firebase = true;
             F.client = { auth: {
               get currentUser() { return auth.currentUser; },
+              getUser: async () => ({ data: { user: auth.currentUser }, error: null }),
               getSession: async () => ({ data: { session: auth.currentUser ? { user: auth.currentUser, access_token: await auth.currentUser.getIdToken() } : null }, error: null }),
               onAuthStateChange: callback => auth.onIdTokenChanged(async user => callback(user ? "SIGNED_IN" : "SIGNED_OUT", user ? { user, access_token: await user.getIdToken() } : null)),
               signOut: async () => {
@@ -279,28 +285,47 @@
   });
   F.ready = initialize();
   F.ready.then(() => window.FaminaLoading?.ready?.());
+  // Firebase does not provide Supabase Realtime channels. Poll the authenticated
+  // Render API instead; the server applies customer-scoped RLS for every request.
   F.subscribe = async (table, filter, callback, status) => {
     await F.ready;
     if (!F.client || !F.user) return () => {};
+    if (table !== "notifications") return () => {};
     let active = true;
+    let timer = null;
+    let known = new Set();
     const userId = F.user.id;
-    const channel = F.client
-      .channel(table + ":" + crypto.randomUUID())
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table, ...(filter ? { filter } : {}) },
-        (event) => { if (active && F.user?.id === userId) callback(event); },
-      )
-      .subscribe((state) => { if (active && F.user?.id === userId) status?.(state); });
+    const refresh = async () => {
+      if (!active || F.user?.id !== userId) return;
+      try {
+        const rows = await F.api("/notifications", { background: true });
+        const current = Array.isArray(rows) ? rows : [];
+        for (const row of current) {
+          const id = String(row.id || row.created_at || "");
+          if (id && !known.has(id)) {
+            if (known.size) callback({ eventType: "INSERT", new: row });
+            known.add(id);
+          }
+        }
+        if (known.size > 500) known = new Set([...known].slice(-250));
+        status?.("SUBSCRIBED");
+      } catch (error) {
+        status?.("CHANNEL_ERROR");
+        console.warn("Notification refresh failed", error);
+      } finally {
+        if (active) timer = setTimeout(refresh, 30000);
+      }
+    };
     const stop = () => {
       if (!active) return;
       active = false;
+      clearTimeout(timer);
       window.removeEventListener("famina-signed-out", stop);
       window.removeEventListener("pagehide", stop);
-      F.client.removeChannel(channel);
     };
-    window.addEventListener("famina-signed-out", stop, {once:true});
-    window.addEventListener("pagehide", stop, {once:true});
+    window.addEventListener("famina-signed-out", stop, { once: true });
+    window.addEventListener("pagehide", stop, { once: true });
+    await refresh();
     return stop;
   };
   async function showLoginSuccess() {
