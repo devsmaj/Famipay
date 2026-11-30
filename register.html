@@ -15,6 +15,16 @@
     <link rel="stylesheet" href="assets/css/famipay-public.css?v=3">
 <link rel="stylesheet" href="assets/css/famipay-pages.css?v=1">
     <link rel="stylesheet" href="assets/css/famipay-loading.css">
+    <style>
+        body.auth-page.customer-fullscreen[data-auth-page="register"],
+        body.auth-page.customer-fullscreen[data-auth-page="register"] main.auth-scene {
+            background: #eef4f1 !important;
+        }
+        body.auth-page.customer-fullscreen[data-auth-page="register"] .auth-video,
+        body.auth-page.customer-fullscreen[data-auth-page="register"] .auth-shade {
+            display: none !important;
+        }
+    </style>
 </head>
 <body class="auth-page customer-fullscreen" data-auth-page="register">
     <main class="auth-scene">
