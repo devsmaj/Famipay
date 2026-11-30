@@ -278,7 +278,24 @@
               get currentUser() { return auth.currentUser; },
               getUser: async () => ({ data: { user: customerUser() }, error: null }),
               getSession: async () => ({ data: { session: auth.currentUser ? { user: customerUser(), access_token: await auth.currentUser.getIdToken() } : null }, error: null }),
-              onAuthStateChange: callback => window.FaminaFirebaseAuthObserver.subscribe(auth, callback),
+              onAuthStateChange: callback => {
+                const observer = window.FaminaFirebaseAuthObserver;
+                if (observer?.subscribe) return observer.subscribe(auth, callback);
+                // Keep authentication working if the optional observer script is
+                // unavailable during a cached or offline page refresh.
+                return auth.onIdTokenChanged(user => {
+                  if (!user) {
+                    callback('SIGNED_OUT', null);
+                    return;
+                  }
+                  Promise.resolve(user.getIdToken())
+                    .then(accessToken => callback('SIGNED_IN', {
+                      user: { uid: user.uid },
+                      access_token: accessToken,
+                    }))
+                    .catch(error => console.warn('FAMIPAY could not refresh the Firebase ID token.', error));
+                });
+              },
               updateUser: async payload => {
                 const user = auth.currentUser;
                 if (!user) throw Error("Please sign in again.");
