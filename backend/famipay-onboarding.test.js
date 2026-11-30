@@ -95,6 +95,7 @@ function boot({
   };
   const F = {
     ready: Promise.resolve(),
+    authState: 'authenticated',
     client: {auth: {
       getSession: async () => hangSession ? new Promise(() => {}) : ({data: {session: {
         access_token: 'valid-session',
@@ -117,6 +118,7 @@ function boot({
         onboarding_complete: F.user?.onboarding_complete || false,
         name: F.user?.name || 'Customer',
       };
+      F.authState = 'authenticated';
     },
     api: async (route, options) => {
       requests.push({route, options});
