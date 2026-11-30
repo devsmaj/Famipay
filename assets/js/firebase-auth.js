@@ -12,6 +12,8 @@
   const t = (key, fallback) => window.i18n?.t(`auth.errors.${key}`, fallback) || fallback;
   const label = (key, fallback) => window.i18n?.t(`auth.${key}`, fallback) || fallback;
   const notify = (message, type = 'error') => F.notify(message, type);
+  const nativeAuth = window.FaminaNativeFirebaseAuth;
+  const isNativeAuth = Boolean(nativeAuth && window.Capacitor?.isNativePlatform?.());
   const normalisePhone = value => {
     const compact = String(value || '').trim().replace(/[\s().-]/g, '');
     if (/^\d{8}$/.test(compact)) return `+235${compact}`;
@@ -56,10 +58,8 @@
       notify(mapped, code.includes('email-already') ? 'info' : 'error');
     } finally { busy = false; if (button) button.disabled = false; }
   };
-  const app = firebase.app();
-  const auth = app.auth();
-  const nativeAuth = window.FaminaNativeFirebaseAuth;
-  const isNativeAuth = Boolean(nativeAuth && window.Capacitor?.isNativePlatform?.());
+  const app = !isNativeAuth && window.firebase ? window.firebase.app() : null;
+  const auth = app?.auth();
   let verifier;
   let nativePhoneVerificationId = null;
   let nativePhoneListenersReady = false;
@@ -77,7 +77,7 @@
     });
   }
   function getVerifier() {
-    if (!verifier) verifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'invisible' });
+    if (!verifier) verifier = new window.firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'invisible' });
     return verifier;
   }
   async function sendPhoneCode(number) {
@@ -153,6 +153,6 @@
     if (isNativeAuth) nativeAuth.getCurrentUser().then(result => {
       if (result?.user && !isRegistration) session(result.user).catch(() => {});
     }).catch(() => {});
-    else if (auth.currentUser && !isRegistration) session(auth.currentUser).catch(() => {});
+    else if (auth?.currentUser && !isRegistration) session(auth.currentUser).catch(() => {});
   });
 })();
