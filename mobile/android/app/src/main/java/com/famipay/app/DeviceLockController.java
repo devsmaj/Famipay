@@ -93,6 +93,14 @@ final class DeviceLockController {
     void pinFallbackReady() {
         if (locked) cover.setVisibility(View.GONE);
     }
+    void disableOnSignOut() {
+        preferences.edit().putBoolean("enabled", false).commit();
+        locked = false;
+        authenticating = false;
+        backgroundAt = -1;
+        updateWindow();
+        hideCover();
+    }
     void enableDefault() {
         preferences.edit().putBoolean("enabled", true).putInt("minutes", 0).commit();
         updateWindow();
