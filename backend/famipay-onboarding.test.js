@@ -113,7 +113,7 @@ function boot({
         ...F.user,
         id: 'user-1',
         email: 'user@example.com',
-        email_verified: profileConfirmed,
+        email_verified: confirmed,
         phone_verified: false,
         onboarding_complete: F.user?.onboarding_complete || false,
         name: F.user?.name || 'Customer',
