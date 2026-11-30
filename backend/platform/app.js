@@ -211,14 +211,24 @@ function createApp({
   app.get("/", (req, res) =>
     res.json({ service: "FAMIPAY API", health: "/health" }),
   );
-  app.get("/health", (req, res) =>
+  app.get("/health", (req, res) => {
+    const firebaseAdminConfigured = Boolean(
+      env.FIREBASE_SERVICE_ACCOUNT_JSON ||
+      env.FIREBASE_USE_APPLICATION_DEFAULT === "true" ||
+      env.GOOGLE_APPLICATION_CREDENTIALS
+    );
+    const supabaseJwtConfigured = typeof env.SUPABASE_JWT_SECRET === "string" && env.SUPABASE_JWT_SECRET.length >= 32;
+    const serviceRoleConfigured = typeof env.SUPABASE_SERVICE_ROLE_KEY === "string" && env.SUPABASE_SERVICE_ROLE_KEY.length > 0;
     res.json({
       status: "ok",
       databaseConfigured: db.configured,
+      firebaseAdminConfigured,
+      supabaseJwtConfigured,
+      firebaseCustomerProvisioningReady: firebaseAdminConfigured && supabaseJwtConfigured && serviceRoleConfigured,
       paymentsLive: false,
       profileDetails: true,
-    }),
-  );
+    });
+  });
   app.get("/api/config", (req, res) =>
     res.json({
       supabaseUrl: db.url || "",
