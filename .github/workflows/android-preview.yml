@@ -44,6 +44,19 @@ jobs:
         run: |
           echo "ANDROID_VERSION_CODE=$(($(date +%s) - 1577836800))" >> "$GITHUB_ENV"
           echo "ANDROID_VERSION_NAME=1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+      - name: Validate Firebase Android clients
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("mobile/android/app/google-services.json").read_text())
+          assert config["project_info"]["project_id"] == "project-7ad92958-9f96-47a3-8f5"
+          packages = {client["client_info"]["android_client_info"]["package_name"] for client in config["client"]}
+          expected = {"com.famipay.app", "com.famipay.app.preview"}
+          if packages != expected:
+              raise SystemExit(f"Firebase Android clients mismatch: expected {sorted(expected)}, got {sorted(packages)}")
+          print("Firebase configuration covers production and preview Android package IDs.")
+          PY
       - name: Install mobile dependencies
         run: npm ci --prefix mobile
       - name: Bundle the shared web application and run package tests

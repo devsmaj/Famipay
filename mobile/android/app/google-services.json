@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "718439267329",
+    "project_id": "project-7ad92958-9f96-47a3-8f5",
+    "storage_bucket": "project-7ad92958-9f96-47a3-8f5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:718439267329:android:8c15118fad0c95b3b55400",
+        "android_client_info": {
+          "package_name": "com.famipay.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "718439267329-u80t14g39lcqk3c21v82t9vp46j2ean8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA12i9zUJdVSgSF-lrpohrswU8kTASaZJQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "718439267329-u80t14g39lcqk3c21v82t9vp46j2ean8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:718439267329:android:c911d9f3562e9163b55400",
+        "android_client_info": {
+          "package_name": "com.famipay.app.preview"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "718439267329-u80t14g39lcqk3c21v82t9vp46j2ean8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA12i9zUJdVSgSF-lrpohrswU8kTASaZJQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "718439267329-u80t14g39lcqk3c21v82t9vp46j2ean8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,5 +1,14 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'www');
+test('Android Firebase config covers both production and preview application IDs',()=>{
+ const firebase=JSON.parse(fs.readFileSync(path.join(root,'android/app/google-services.json'),'utf8'));
+ assert.equal(firebase.project_info.project_id,'project-7ad92958-9f96-47a3-8f5');
+ const packages=firebase.client.map(client=>client.client_info.android_client_info.package_name);
+ assert.deepEqual(packages.sort(),['com.famipay.app','com.famipay.app.preview']);
+ const gradle=fs.readFileSync(path.join(root,'android/app/build.gradle'),'utf8');
+ assert(gradle.includes("apply plugin: 'com.google.gms.google-services'"));
+ assert(gradle.includes('Android Firebase configuration is required'));
+});
 test('native package retains the original FAMIPAY identity and local Capacitor app',()=>{
  const config=JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json')));
  assert.equal(config.appName,'FAMIPAY');assert.equal(config.appId,'com.famipay.app');assert.equal(config.webDir,'www');assert.equal(config.server.url,undefined);
