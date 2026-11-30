@@ -238,18 +238,75 @@
             if (!firebase.apps.length) firebase.initializeApp(window.FAMINA_FIREBASE_CONFIG);
             const auth = firebase.auth();
             await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+            if (!window.supabase?.createClient) throw Error("Secure customer data service is unavailable. Please reload and try again.");
             F.firebase = true;
-            F.client = { auth: {
+            let dataToken = null, dataTokenUntil = 0, phoneConfirmation = null, phoneVerifier = null;
+            const customerUser = () => F.user ? { ...F.user, uid: auth.currentUser?.uid || F.firebaseUid, user_metadata: F.user.user_metadata || {} } : (auth.currentUser ? { id: null, uid: auth.currentUser.uid, email: auth.currentUser.email, user_metadata: {} } : null);
+            const getDataToken = async () => {
+              if (!auth.currentUser) return null;
+              if (dataToken && Date.now() < dataTokenUntil) return dataToken;
+              const firebaseToken = await auth.currentUser.getIdToken();
+              const result = await request("auth/session", {}, firebaseToken, false);
+              if (!result?.access_token) throw Error("Could not authorize customer data access.");
+              dataToken = result.access_token;
+              dataTokenUntil = Date.now() + Math.min(230000, (Number(result.expires_in) || 240) * 1000 - 10000);
+              return dataToken;
+            };
+            const dataClient = window.supabase.createClient(F.config.supabaseUrl, F.config.supabaseAnonKey, {
+              accessToken: getDataToken,
+              auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+            });
+            const authCompat = {
               get currentUser() { return auth.currentUser; },
-              getUser: async () => ({ data: { user: auth.currentUser }, error: null }),
-              getSession: async () => ({ data: { session: auth.currentUser ? { user: auth.currentUser, access_token: await auth.currentUser.getIdToken() } : null }, error: null }),
-              onAuthStateChange: callback => auth.onIdTokenChanged(async user => callback(user ? "SIGNED_IN" : "SIGNED_OUT", user ? { user, access_token: await user.getIdToken() } : null)),
+              getUser: async () => ({ data: { user: customerUser() }, error: null }),
+              getSession: async () => ({ data: { session: auth.currentUser ? { user: customerUser(), access_token: await auth.currentUser.getIdToken() } : null }, error: null }),
+              onAuthStateChange: callback => auth.onIdTokenChanged(async user => callback(user ? "SIGNED_IN" : "SIGNED_OUT", user ? { user: { uid: user.uid }, access_token: await user.getIdToken() } : null)),
+              updateUser: async payload => {
+                const user = auth.currentUser;
+                if (!user) throw Error("Please sign in again.");
+                if (payload?.password) await user.updatePassword(payload.password);
+                if (payload?.email) await user.verifyBeforeUpdateEmail(payload.email);
+                if (payload?.phone) {
+                  if (typeof user.linkWithPhoneNumber !== "function") throw Error("Phone number changes are not supported by this Firebase project configuration.");
+                  if (!document.getElementById("famipay-phone-recaptcha")) {
+                    const node = document.createElement("div"); node.id = "famipay-phone-recaptcha"; document.body.append(node);
+                  }
+                  phoneVerifier = new firebase.auth.RecaptchaVerifier("famipay-phone-recaptcha", { size: "invisible" }, auth);
+                  phoneConfirmation = await user.linkWithPhoneNumber(payload.phone, phoneVerifier);
+                }
+                if (payload?.data && Object.keys(payload.data).length) {
+                  const token = await user.getIdToken();
+                  const result = await request("profile/metadata", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ metadata: payload.data }) }, token);
+                  F.user = { ...(F.user || {}), user_metadata: { ...(F.user?.user_metadata || {}), ...(result.user_metadata || payload.data) } };
+                  if (payload.data.nickname && user.displayName !== payload.data.nickname) await user.updateProfile({ displayName: payload.data.nickname });
+                  if (payload.data.avatar_url && user.photoURL !== payload.data.avatar_url) await user.updateProfile({ photoURL: payload.data.avatar_url });
+                  emitAuth();
+                }
+                return { data: { user: customerUser() }, error: null };
+              },
+              verifyOtp: async ({ token, type }) => {
+                if (type !== "phone_change" || !phoneConfirmation || !/^\\d{4,8}$/.test(String(token || ""))) throw Error("Phone verification code is invalid or expired.");
+                const result = await phoneConfirmation.confirm(String(token).trim());
+                phoneConfirmation = null;
+                phoneVerifier?.clear?.(); phoneVerifier = null;
+                await F.refreshUser({ user: { uid: result.user.uid }, access_token: await result.user.getIdToken(true) }, { force: true });
+                return { data: { user: customerUser() }, error: null };
+              },
+              resetPasswordForEmail: async email => { await auth.sendPasswordResetEmail(email); return { data: {}, error: null }; },
               signOut: async () => {
+                dataToken = null; dataTokenUntil = 0;
                 await auth.signOut();
                 if (window.FaminaNativeFirebaseAuth) await window.FaminaNativeFirebaseAuth.signOut();
                 return { error: null };
               },
-            }};
+            };
+            F.client = new Proxy(dataClient, {
+              get(target, property) {
+                if (property === "auth") return authCompat;
+                const value = Reflect.get(target, property, target);
+                return typeof value === "function" ? value.bind(target) : value;
+              },
+            });
           }
           F.client.auth.onAuthStateChange((event, session) => {
             if (event === "INITIAL_SESSION" && initializing) return;
