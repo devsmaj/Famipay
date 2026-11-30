@@ -3,6 +3,7 @@
   const LOCK_KEY = 'famina-app-locked';
   let overlay = null, busy = false;
   const nativeLock = window.FaminaDeviceLock;
+  const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
   const savedUser = () => window.FaminaSession?.user?.() || window.Famina?.user || null;
   function show() {
     if (!savedUser()) return;
@@ -43,10 +44,15 @@
     if (!savedUser()) return;
     try { localStorage.setItem(LOCK_KEY,'1'); } catch (_) {}
   }
-  document.addEventListener('visibilitychange', () => {
+  if (!isNative) document.addEventListener('visibilitychange', () => {
     if (document.hidden) lockForReturn();
     else if (localStorage.getItem(LOCK_KEY)==='1') show();
   });
+  if (isNative && nativeLock) {
+    window.Famina?.ready?.then(() => {
+      if (window.Famina?.user?.onboarding_complete) nativeLock.enableDefault?.().catch(error => console.error('Could not enable app lock:', error));
+    });
+  }
   window.addEventListener('famipay:app-lock-required', show);
   window.FaminaAppLock = { show };
   if (localStorage.getItem(LOCK_KEY)==='1') {
