@@ -195,18 +195,25 @@
         return (typeof nickname==='string'&&nickname.trim())?nickname.trim():(user.name||user.full_name||user.user_metadata?.full_name||'FAMIPAY');
     }
     async function hydrateProfile(){
-        const client=window.Famina?.client;
-        if(!client?.auth?.getUser)return;
         try{
+            // The app shell can render from its cached account before Firebase finishes
+            // restoring. Wait for the real client before reading the server profile.
+            await window.Famina?.ready;
+            const client=window.Famina?.client;
+            if(!client?.auth?.getUser)return;
             const {data,error}=await client.auth.getUser();
             if(error||!data?.user||!window.Famina?.user)return;
             const metadata=data.user.user_metadata||{};
-            if(JSON.stringify(profileAuthMetadata)===JSON.stringify(metadata))return;
-            profileAuthMetadata={...metadata};
-            if(window.Famina.user){
-                window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...metadata};
-                if(metadata.nickname)window.Famina.user.nickname=metadata.nickname;
+            const photo=safePhoto(metadata.avatar_url||metadata.picture||window.Famina.user.avatar_url||'');
+            const photoChanged=Boolean(photo&&photo!==avatarUrl);
+            if(photoChanged){
+                avatarUrl=photo;
+                try{if(avatarCacheKey!=='famipay-avatar:unknown')localStorage.setItem(avatarCacheKey,photo);}catch(_){}
             }
+            if(JSON.stringify(profileAuthMetadata)===JSON.stringify(metadata)&&!photoChanged)return;
+            profileAuthMetadata={...metadata};
+            window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...metadata};
+            if(metadata.nickname)window.Famina.user.nickname=metadata.nickname;
             render();
         }catch(error){console.warn('Profile metadata unavailable',error);}
     }
@@ -319,24 +326,27 @@
         return link;
     }
 
-    function loadProfilePhoto() {
-        if (!window.Famina?.client) return;
-        window.Famina.client.auth.getSession().then(({data, error}) => {
-            if (error) throw error;
-            const metadata = data.session?.user?.user_metadata || {};
-            avatarUrl = safePhoto(metadata.avatar_url || metadata.picture || avatarUrl || '');
-            const profile = main.querySelector('.fp-profile-action');
-            if (!avatarUrl || !profile) return;
-            const image = document.createElement('img');
-            image.src = avatarUrl;
-            image.alt = '';
-            image.referrerPolicy = 'no-referrer';
-            image.addEventListener('error', () => {
-                image.replaceWith(element('span', firstName().slice(0, 1).toUpperCase(), 'fp-avatar-fallback'));
-                avatarUrl = '';
-            }, {once: true});
-            profile.replaceChildren(image);
-        }).catch(error => console.error('Could not load the FAMIPAY profile photo:', error));
+    async function loadProfilePhoto() {
+        try {
+            // This runs while the cached shell is visible. Do not return just because
+            // Firebase has not finished creating the authenticated Supabase client.
+            await window.Famina?.ready;
+            const client=window.Famina?.client;
+            if(!client?.auth?.getSession)return;
+            const {data,error}=await client.auth.getSession();
+            if(error)throw error;
+            const metadata=data?.session?.user?.user_metadata||profileMetadata();
+            const cached=(()=>{try{return avatarCacheKey==='famipay-avatar:unknown'?'':localStorage.getItem(avatarCacheKey)||'';}catch(_){return '';}})();
+            const next=safePhoto(metadata.avatar_url||metadata.picture||window.Famina?.user?.avatar_url||avatarUrl||cached);
+            if(!next)return;
+            avatarUrl=next;
+            try{if(avatarCacheKey!=='famipay-avatar:unknown')localStorage.setItem(avatarCacheKey,next);}catch(_){}
+            // Re-render the current route so both the header and every profile avatar
+            // use the photo restored from the authenticated account metadata.
+            render();
+        } catch(error) {
+            console.error('Could not load the FAMIPAY profile photo:',error);
+        }
     }
 
     function loadUnreadNotifications() {
@@ -777,7 +787,7 @@
         const content = element('span', null, 'fp-premium-action-copy');
         content.append(element('strong', translateText(label)));
         if (subtitle) content.append(element('small', translateText(subtitle)));
-        button.append(icon, content, element('span', '›', 'fp-premium-chevron'));
+        button.append(icon, content);
         button.onclick = () => navigate(destination);
         container.append(button);
     }
@@ -933,7 +943,7 @@
         const left = element('span', null, 'fp-me-row-left');
         if (iconPaths[icon]) left.append(svgIcon(icon));
         left.append(element('span', translateText(label)));
-        button.append(left); if(hint)button.append(element('small',translateText(hint),'fp-me-hint')); button.append(element('span', '›', 'fp-me-arrow'));
+        button.append(left); if(hint)button.append(element('small',translateText(hint),'fp-me-hint'));
         button.onclick = () => navigate(destination);
         parent.append(button);
     }
@@ -949,7 +959,7 @@
         person.append(personalValue('strong',user.nickname || user.name?.trim().split(/\\s+/)[0] || firstName()));
         const tier = element('small','Account','fp-me-tier');
         person.append(tier);
-        hero.append(person,element('span','›','fp-me-arrow'));
+        hero.append(person);
         hero.onclick = () => navigate('profile-details');
         const actions = element('div',null,'fp-me-header-actions');
         const help = element('button', null, 'fp-me-top-icon');
@@ -1001,7 +1011,7 @@
             card.style.flexShrink='0';
         });
         const assistant=element('section',null,'fp-me-assistant-card');
-        const title=element('button',translateText('FAMIPAY Support Assistant')+' ›','fp-me-assistant');
+        const title=element('button',translateText('FAMIPAY Support Assistant'),'fp-me-assistant');
         title.type='button';title.onclick=()=>navigate('help-center');assistant.append(title);
         const topics=element('div',null,'fp-me-support-topics');
         ['Successful but not credited','Erroneous Transfer','Internet Fraud','Account Theft'].forEach(topic=>{
@@ -1098,7 +1108,7 @@
         const button=element('button',null,'fp-settings-row');
         button.type='button';
         if(icon && iconPaths[icon])button.append(svgIcon(icon));
-        button.append(element('span',translateText(label)),element('span','›','fp-settings-chevron'));
+        button.append(element('span',translateText(label)));
         button.onclick=()=>navigate(target||'settings-'+label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,''));
         container.append(button);
     }
@@ -1599,7 +1609,7 @@
             }).catch(()=>{});
         }
         const level=element('div',null,'fp-me-field');
-        const tierButton=element('button',translateText('View Account Limits')+' ›','fp-me-tier-link');tierButton.type='button';tierButton.onclick=()=>navigate('account-limits');level.append(element('span',translateText('Account Level')),tierButton);
+        const tierButton=element('button',translateText('View Account Limits'),'fp-me-tier-link');tierButton.type='button';tierButton.onclick=()=>navigate('account-limits');level.append(element('span',translateText('Account Level')),tierButton);
         account.append(level);card.append(account);page.append(card);
         const fields=element('section',null,'fp-me-fields');
         const metadata = profileMetadata();
@@ -1616,7 +1626,7 @@
             const row=element(key?'button':'div',null,'fp-me-field'+(key?' fp-me-field-editable':''));
             if(key)row.type='button';
             row.append(element('span',translateText(label)),value ? (key==='gender'?element('span',value):personalValue('bdi',value)) : element('span',translateText('Not set')));
-            if(key){row.append(element('span','›','fp-me-arrow'));row.onclick=()=>{profileEditField=key;navigate(key==='address'?'profile-address':'profile-edit');};}
+            if(key){row.onclick=()=>{profileEditField=key;navigate(key==='address'?'profile-address':'profile-edit');};}
             fields.append(row);
         });
         page.append(fields);
@@ -1878,18 +1888,22 @@
                 context.drawImage(photo,(parseFloat(photo.style.left)||0)*ratio,(parseFloat(photo.style.top)||0)*ratio,parseFloat(photo.style.width)*ratio,parseFloat(photo.style.height)*ratio);
                 const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.9));
                 if(!blob)throw new Error('Could not prepare your photo.');
+                await window.Famina?.ready;
                 const {data,error}=await client.auth.getSession();if(error)throw error;
-                const id=data?.session?.user?.id;if(!id)throw new Error('Please sign in again.');
+                const id=window.Famina?.user?.id||data?.session?.user?.id;
+                if(!id)throw new Error('Please sign in again.');
+                if(data?.session?.user?.id&&data.session.user.id!==id)throw new Error('Your account changed. Please reopen Profile Photo and try again.');
                 const key=id+'/profile.jpg';
-                const {error:uploadError}=await client.storage.from('avatars').upload(key,blob,{upsert:true,contentType:'image/jpeg'});
-                if(uploadError)throw uploadError;
+                const {error:uploadError}=await client.storage.from('avatars').upload(key,blob,{upsert:true,cacheControl:'3600',contentType:'image/jpeg'});
+                if(uploadError)throw new Error('Photo upload failed: '+(uploadError.message||'Storage rejected the image.'));
                 const {data:publicData}=client.storage.from('avatars').getPublicUrl(key);
                 const url=safePhoto(publicData?.publicUrl);
-                if(!url)throw new Error('Could not retrieve photo URL.');
-                const saved=await window.Famina.api('/profile/metadata',{method:'PATCH',body:{metadata:{avatar_url:url}}});
-                if(saved?.user_metadata?.avatar_url!==url)throw new Error('FAMIPAY did not confirm the photo update.');
+                if(!url)throw new Error('The photo uploaded, but FAMIPAY could not create its public image URL.');
+                const saved=await window.Famina.api('/profile/metadata',{method:'PATCH',background:true,body:{metadata:{avatar_url:url}}});
+                if(saved?.user_metadata?.avatar_url!==url)throw new Error('The photo uploaded, but FAMIPAY could not save it to your profile. Please try again.');
                 profileAuthMetadata={...profileAuthMetadata,...(saved.user_metadata||{}),avatar_url:url};
                 if(window.Famina?.user)window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),avatar_url:url};
+                try{if(avatarCacheKey!=='famipay-avatar:unknown')localStorage.setItem(avatarCacheKey,url);}catch(_){}
                 window.dispatchEvent(new Event('famina-auth-updated'));
                 avatarUrl=url+'?v='+Date.now();
                 if(window.Famina?.user)window.Famina.user.avatar_url=avatarUrl;
