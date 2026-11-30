@@ -32,7 +32,7 @@
     <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
     <script src="assets/js/notifications.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="assets/js/platform.js"></script>
+    <script src="assets/js/platform.js?v=20261130-stay-session"></script>
     <script src="assets/js/famipay-identity.js"></script>
     <script src="assets/js/famipay-navigation.js"></script>
     <script>
@@ -87,17 +87,51 @@
                 });
             }
 
-            // Render private content only after the server verifies the restored session.
+            // Show the last saved account immediately after refresh. The server still
+            // verifies every protected API request; this cached profile is for rendering
+            // the shell only, so users do not stare at a blocking "Checking session" page.
+            const cachedUser = window.FaminaSession?.user?.() || null;
+            if (cachedUser) {
+                window.Famina.user = cachedUser;
+                window.Famina.authState = 'restoring';
+                try {
+                    await renderApp(mapRole(cachedUser.role));
+                    finish();
+                    app.removeAttribute('aria-busy');
+                } catch (error) {
+                    showError(error?.message || 'Unable to open your account. Please try again.');
+                    return;
+                }
+
+                // Verify in the background. A temporary network error must not erase
+                // the saved screen; a confirmed sign-out/revocation still sends the user
+                // to login, and server APIs continue enforcing authorization.
+                window.Famina.ready.then(async () => {
+                    if (!window.Famina.user) {
+                        setRedirect('login.html');
+                        return;
+                    }
+                    if (!window.Famina.user.onboarding_complete) {
+                        setRedirect('famipay-onboarding.html');
+                        return;
+                    }
+                    await renderApp(mapRole(window.Famina.user.role));
+                }).catch(() => {
+                    // Keep the cached UI visible; protected actions will show their own
+                    // service/authentication error if the server cannot be reached.
+                });
+                return;
+            }
+
+            // First-time visitors without a saved profile must complete verification
+            // before any private account content is rendered.
             try {
                 await Promise.race([
                     window.Famina.ready,
                     new Promise((_, reject) => setTimeout(() => reject(new Error('Account verification timed out. Check your connection and try again.')), 15000))
                 ]);
                 if (window.Famina.authError || window.Famina.authState === 'error') {
-                    // A failed server/session check is not the same as a signed-out user.
-                    // Keep the diagnostic visible instead of creating a login redirect loop.
-                    const detail = window.Famina.authError?.message;
-                    showError(detail || 'We could not verify your session. Check your connection and try again.');
+                    showError(window.Famina.authError?.message || 'We could not verify your session. Check your connection and try again.');
                     return;
                 }
                 if (!window.Famina.user) {
@@ -108,9 +142,7 @@
                     setRedirect('famipay-onboarding.html');
                     return;
                 }
-
-                const role = mapRole(window.Famina.user.role);
-                await renderApp(role);
+                await renderApp(mapRole(window.Famina.user.role));
                 finish();
                 app.removeAttribute('aria-busy');
             } catch (error) {
