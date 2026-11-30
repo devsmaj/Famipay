@@ -283,7 +283,53 @@ function createApp({
     if (!["unverified","pending","verified","rejected"].includes(status)) throw new ApiError(503,"Identity status unavailable.");
     res.json({status});
   }));
-  app.get("/api/auth/me", (req, res) => res.json({ user: req.user }));
+  app.get("/api/auth/session", (req, res) => {
+    res.set("Cache-Control", "no-store").json({ access_token: req.token, expires_in: 240 });
+  });
+  app.get("/api/auth/me", run(async (req, res) => {
+    const settings = await db.rows(
+      "famipay_user_settings",
+      `user_id=eq.${encodeURIComponent(req.user.id)}&select=profile_metadata`,
+      req.token,
+    );
+    const metadata = settings?.[0]?.profile_metadata;
+    res.json({ user: { ...req.user, user_metadata: metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : {} } });
+  }));
+  app.patch("/api/profile/metadata", run(async (req, res) => {
+    const input = req.body?.metadata;
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      throw new ApiError(400, "Profile metadata is invalid.");
+    const allowed = new Set(["nickname", "gender", "date_of_birth", "address_address", "address_area", "address_department", "address_province", "address", "avatar_url"]);
+    const patch = {};
+    for (const [key, value] of Object.entries(input)) {
+      if (!allowed.has(key)) throw new ApiError(400, "This profile field cannot be changed.", key);
+      if (typeof value !== "string" || value.length > (key === "address" ? 500 : key === "avatar_url" ? 2048 : 250))
+        throw new ApiError(400, "Invalid profile value.", key);
+      const clean = value.trim();
+      if (key === "gender" && !["Male", "Female", "Prefer not to say"].includes(clean))
+        throw new ApiError(400, "Choose a valid gender.", key);
+      if (key === "date_of_birth" && clean && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(clean) || Number.isNaN(Date.parse(clean)) || clean > new Date().toISOString().slice(0,10)))
+        throw new ApiError(400, "Enter a valid date of birth.", key);
+      if (key === "avatar_url" && clean) {
+        let avatar;
+        try { avatar = new URL(clean); } catch { throw new ApiError(400, "Invalid profile photo URL.", key); }
+        if (avatar.protocol !== "https:" || !db.url || avatar.origin !== new URL(db.url).origin || !avatar.pathname.startsWith("/storage/v1/object/public/avatars/"))
+          throw new ApiError(400, "Profile photo must use FAMIPAY avatar storage.", key);
+      }
+      patch[key] = clean;
+    }
+    if (!Object.keys(patch).length) throw new ApiError(400, "No profile changes were supplied.");
+    const existing = await db.rows("famipay_user_settings", `user_id=eq.${encodeURIComponent(req.user.id)}&select=profile_metadata`, req.token);
+    const previous = existing?.[0]?.profile_metadata;
+    const metadata = { ...(previous && typeof previous === "object" && !Array.isArray(previous) ? previous : {}), ...patch };
+    await db.call("/rest/v1/famipay_user_settings?on_conflict=user_id", {
+      method: "POST",
+      token: req.token,
+      body: { user_id: req.user.id, profile_metadata: metadata, updated_at: new Date().toISOString() },
+      extraHeaders: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    });
+    res.set("Cache-Control", "no-store").json({ user_metadata: metadata });
+  }));
   app.get("/api/identity-verifications/config", (req, res) =>
     res.json({
       providerConfigured: identityProviderReady,
