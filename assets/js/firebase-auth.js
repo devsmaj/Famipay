@@ -40,8 +40,9 @@
     const token = isNativeAuth
       ? (await nativeAuth.getIdToken({forceRefresh: true})).token
       : await user.getIdToken(true);
+    await F.ready;
     await F.refreshUser({ access_token: token, user: { id: user.uid, email: user.email, email_verified: user.emailVerified, phone_number: user.phoneNumber } });
-    if (!F.user) throw Error(t('server', 'Could not verify your account. Please try again.'));
+    if (!F.user || F.authState !== 'authenticated' || F.authError) throw Error(t('server', 'Could not verify your account. Please try again.'));
     if (!F.user.onboarding_complete) return redirect('famipay-onboarding.html');
     redirect('famipay-app.html?login=success');
   };
@@ -55,6 +56,9 @@
         code.includes('email-already') || code.includes('account-exists') ? label('account_exists', 'This account is already registered. Please sign in instead.') :
         code.includes('invalid-verification-code') ? t('code', 'The verification code is invalid or expired.') :
         code.includes('requires-recent-login') ? t('recent_login', 'Please sign in again before changing your password.') :
+        ['auth/invalid-credential','auth/wrong-password','auth/user-not-found'].includes(code) ? F.t('Email or password is incorrect. You can reset your password.') :
+        code === 'auth/user-disabled' ? F.t('Account access is disabled.') :
+        error.status || code === 'network_error' || code === 'timeout' ? F.t('Account service is unavailable. Please try again shortly.') :
         code ? t('failed', 'Authentication failed. Please try again.') : error.message || t('failed', 'Authentication failed. Please try again.');
       notify(mapped, code.includes('email-already') ? 'info' : 'error');
     } finally { done(); busy = false; if (button) { button.disabled = false; button.removeAttribute('aria-busy'); } }
@@ -118,7 +122,7 @@
     run(e.submitter, async () => {
       if (method === 'email') {
         const value = normaliseEmail(email.value);
-        if (password.value.length < 8) throw Error(t('password_length', 'Use at least 8 characters for your password.'));
+        if (isRegistration && password.value.length < 8) throw Error(t('password_length', 'Use at least 8 characters for your password.'));
         if (isRegistration) {
           if (!terms?.checked) throw Error(t('terms_required', 'Please agree to the terms and privacy policy.'));
           if (password.value !== confirm.value) throw Error(t('password_mismatch', 'Passwords do not match.'));
