@@ -30,7 +30,7 @@
         if (!read(key) && valid) write(key, saved[key]);
     }
     function clear() {
-        for (const key of ['token','currentUser','faminaAuthProvider']) { try { localStorage.removeItem(key); } catch (_) {} }
+        for (const key of ['token','currentUser','faminaAuthProvider','famina-app-locked']) { try { localStorage.removeItem(key); } catch (_) {} }
         window.dispatchEvent(new Event('famina-session-change'));
     }
     function user() {
