@@ -26,6 +26,12 @@ public class FamipayDeviceLockPlugin extends Plugin {
             catch (Exception error) { call.reject(error.getMessage()); }
         });
     }
+    @PluginMethod public void pinFallbackReady(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity)getActivity()).deviceLock.pinFallbackReady();
+            call.resolve();
+        });
+    }
     @PluginMethod public void enableDefault(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             ((MainActivity)getActivity()).deviceLock.enableDefault();
