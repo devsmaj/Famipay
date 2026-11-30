@@ -4,8 +4,8 @@ const $ = id => document.getElementById(id);
 const F = window.Famina, check = $('check-verification'), resend = $('resend-verification'), next = $('verification-continue'), status = $('verification-status');
 const lang = () => (document.documentElement.lang || 'en').slice(0,2);
 const tr = (en,fr,ar) => ({fr,ar}[lang()] || en);
-const msg = (en,fr,ar,state='pending') => {status.textContent=tr(en,fr,ar);status.dataset.state=state;};
-let auth, busy=false, finished=false, until=0, timer;
+const msg = (en,fr,ar,state='pending') => {status.removeAttribute('data-i18n');status.textContent=tr(en,fr,ar);status.dataset.state=state;};
+let auth, busy=false, checking=false, finished=false, until=0, timer;
 const pending='famina-pending-email-verification';
 const url=new URL('verify-email.html',location.href).href;
 function controls(){check.disabled=busy||finished;resend.disabled=busy||finished||Date.now()<until;}
@@ -26,17 +26,28 @@ async function inspect(manual=false){
  $('verification-destination').textContent=user.email||'';
  await user.reload();
  if(!user.emailVerified){if(manual)msg('Email not verified yet. Open the link in your inbox.','E-mail non vérifié. Ouvrez le lien reçu.','لم يتم التحقق بعد. افتح الرابط في بريدك.');return;}
+ try {
+ await F.ready;
  await F.refreshUser({access_token:await user.getIdToken(true),user});
- if(!F.user)throw Error('profile unavailable');
+ if(F.authState!=='authenticated'||!F.user||F.authError)throw Error('profile unavailable');
  success(F.user.onboarding_complete?'famipay-app.html':'famipay-onboarding.html');
+ } catch(e) {
+ success('login.html');
+ }
 }
 async function run(fn,button){
- if(busy||finished)return;busy=true;controls();
+ if(busy||checking||finished)return;busy=true;controls();
  const done=button?window.FaminaLoading?.button?.(button):null;
  try{await fn();}catch(e){msg('Unable to complete verification. Please try again.','Impossible de terminer la vérification. Réessayez.','تعذر إكمال التحقق. حاول مجدداً.','error');}
  finally{done?.();busy=false;controls();}
 }
-check.addEventListener('click',()=>run(()=>inspect(true),check));
+async function silentCheck(){
+ if(!auth||busy||checking||finished)return;
+ checking=true;
+ try{await inspect();}catch(e){console.warn('Verification check failed',e.code||e.name);}
+ finally{checking=false;}
+}
+check.addEventListener('click',()=>{if(!auth)return;run(()=>inspect(true),check);});
 resend.addEventListener('click',()=>run(async()=>{
  if(!auth.currentUser){location.replace('login.html');return;}
  await auth.currentUser.sendEmailVerification({url});until=Date.now()+60000;
@@ -58,8 +69,9 @@ resend.addEventListener('click',()=>run(async()=>{
  if(!auth.currentUser){location.replace('login.html');return;}
  await inspect();
  });
- if(!finished)timer=setInterval(()=>{controls();if(auth?.currentUser&&!document.hidden)run(()=>inspect());},5000);
+ if(!finished)timer=setInterval(()=>{controls();if(auth?.currentUser&&!document.hidden)silentCheck();},5000);
 })();
-window.addEventListener('focus',()=>{if(auth)run(()=>inspect());});
+window.addEventListener('focus',()=>{silentCheck();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)silentCheck();});
 window.addEventListener('pagehide',()=>clearInterval(timer));
 })();
