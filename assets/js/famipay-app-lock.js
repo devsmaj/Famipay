@@ -1,0 +1,56 @@
+(() => {
+  'use strict';
+  const LOCK_KEY = 'famina-app-locked';
+  let overlay = null, busy = false;
+  const nativeLock = window.FaminaDeviceLock;
+  const savedUser = () => window.FaminaSession?.user?.() || window.Famina?.user || null;
+  function show() {
+    if (!savedUser()) return;
+    if (overlay) { overlay.hidden = false; document.getElementById('famina-unlock-pin')?.focus(); return; }
+    overlay = document.createElement('section');
+    overlay.id = 'famina-app-lock';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'famina-lock-title');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#f5faf7;font-family:system-ui,sans-serif;color:#123d32;';
+    const card = document.createElement('form');
+    card.style.cssText = 'width:min(100%,390px);box-sizing:border-box;background:#fff;border-radius:24px;padding:30px 24px;box-shadow:0 18px 60px rgba(0,0,0,.12);text-align:center;';
+    const brand = document.createElement('div'); brand.textContent='FAMIPAY'; brand.style.cssText='font-size:25px;font-weight:800;letter-spacing:.04em;color:#087c55;';
+    const title = document.createElement('h1'); title.id='famina-lock-title'; title.textContent='Welcome back'; title.style.cssText='font-size:24px;margin:22px 0 8px;';
+    const hint = document.createElement('p'); hint.textContent='Enter your six-digit PIN to unlock your account.'; hint.style.cssText='color:#6b7b75;line-height:1.5;margin:0 0 22px;';
+    const input = document.createElement('input'); input.id='famina-unlock-pin'; input.type='password'; input.inputMode='numeric'; input.autocomplete='off'; input.maxLength=6; input.pattern='[0-9]{6}'; input.placeholder='••••••'; input.setAttribute('aria-label','Six-digit FAMIPAY PIN'); input.required=true;
+    input.style.cssText='display:block;width:100%;box-sizing:border-box;border:1px solid #cbd9d3;border-radius:13px;padding:17px;font-size:25px;letter-spacing:.55em;text-align:center;margin:0 0 16px;';
+    const button = document.createElement('button'); button.type='submit'; button.textContent='Unlock FAMIPAY'; button.style.cssText='width:100%;border:0;border-radius:13px;background:#087c55;color:#fff;padding:16px;font-size:17px;font-weight:700;';
+    const status = document.createElement('p'); status.setAttribute('role','status'); status.style.cssText='min-height:24px;color:#a33;margin:14px 0 0;';
+    input.addEventListener('input',()=>{input.value=input.value.replace(/\D/g,'').slice(0,6);});
+    card.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (busy || !/^\d{6}$/.test(input.value)) { status.textContent='Enter all six digits.'; return; }
+      busy=true; button.disabled=true; status.textContent='Checking PIN…';
+      try {
+        await window.Famina.api('/security/app-unlock',{method:'POST',body:{pin:input.value}});
+        input.value=''; localStorage.removeItem(LOCK_KEY);
+        if (nativeLock?.completePinUnlock) await nativeLock.completePinUnlock();
+        overlay.remove(); overlay=null;
+      } catch(error) {
+        status.textContent=error.status===409?'Set up your secure six-digit PIN first.':(error.message||'Unable to unlock. Try again.');
+        input.value=''; input.focus();
+      } finally { busy=false; button.disabled=false; }
+    });
+    card.append(brand,title,hint,input,button,status); overlay.append(card); document.body.append(overlay); input.focus();
+  }
+  function lockForReturn() {
+    if (!savedUser()) return;
+    try { localStorage.setItem(LOCK_KEY,'1'); } catch (_) {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) lockForReturn();
+    else if (localStorage.getItem(LOCK_KEY)==='1') show();
+  });
+  window.addEventListener('famipay:app-lock-required', show);
+  window.FaminaAppLock = { show };
+  if (localStorage.getItem(LOCK_KEY)==='1') {
+    if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',show,{once:true});
+    else show();
+  }
+})();
