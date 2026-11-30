@@ -28,7 +28,7 @@
 
                 <section id="firebase-auth" class="social-auth" aria-label="Email or phone authentication">
                     <p class="auth-intro">Create your account in a few steps.</p>
-                    <form id="phone-form">
+                    <form id="phone-form" onsubmit="event.preventDefault()">
                         <div class="auth-method-options" role="group" aria-label="Choose sign-in method">
                             <button id="auth-use-email" type="button" data-auth-method="email" aria-pressed="true" data-i18n="auth.use_email">Email</button>
                             <button id="auth-use-phone" type="button" data-auth-method="phone" aria-pressed="false" data-i18n="auth.use_phone">Phone</button>
@@ -86,6 +86,6 @@
     <script src="assets/js/utils.js"></script>
     <script src="assets/js/main.js?v=header-1"></script>
     <script src="assets/js/navigation.js"></script>
-    <script src="assets/js/firebase-auth.js?v=20261129-firebase"></script>
+    <script src="assets/js/firebase-auth.js?v=20261130-registration-fix"></script>
 </body>
 </html>
