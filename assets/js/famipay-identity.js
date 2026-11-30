@@ -60,7 +60,10 @@
             objectUrls.clear();
         };
         async function load() {
-            const info = statusBox(panel, 'Checking verification availability…');
+            const info = element('p', null, 'fp-idv-status info');
+            info.hidden = true;
+            info.setAttribute('role', 'status');
+            panel.append(info);
             try {
                 const [config, records] = await Promise.all([
                     window.Famina.api('/identity-verifications/config', {background: true}),
@@ -104,6 +107,7 @@
                 renderStart(panel, latest?.status === 'draft' ? latest : null, cleanup, objectUrls);
             } catch (error) {
                 if (disposed) return;
+                info.hidden = false;
                 info.className = 'fp-idv-status error';
                 info.textContent = translate(error.message || 'Verification status could not be loaded.');
                 const retry = button('Retry', 'fp-idv-secondary', () => {
