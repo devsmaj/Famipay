@@ -1017,25 +1017,30 @@
     }
     function confirmSignOut(){
         const dialog=document.createElement('dialog');dialog.className='fp-me-logout-dialog';
-        dialog.append(element('p',translateText('Are you sure to log out of FAMIPAY?')));
+        const question=element('p',translateText('Are you sure to log out of FAMIPAY?'));
         const actions=element('div',null,'fp-me-logout-actions');
         const no=element('button',translateText('No'));const yes=element('button',translateText('Yes'));
         no.type=yes.type='button';no.onclick=()=>dialog.close();
-        const feedback=element('p',null,'fp-me-editor-feedback');
+        const feedback=element('div',null,'fp-me-logout-feedback');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
         yes.onclick=async()=>{
-            no.disabled=yes.disabled=true;
+            no.disabled=yes.disabled=true;yes.textContent=translateText('Signing out…');
             try{
                 const client=window.Famina?.client;if(!client?.auth?.signOut)throw Error('Authentication unavailable');
                 const {error}=await client.auth.signOut();if(error)throw error;
                 await window.FaminaDeviceLock?.disableOnSignOut?.();
                 window.FaminaSession?.clear();
+                dialog.classList.add('is-success');
+                question.hidden=true;actions.hidden=true;
                 feedback.textContent=translateText('Logout successful. You have been signed out.');
-                feedback.setAttribute('role','status');
                 await new Promise(resolve=>setTimeout(resolve,1100));
                 location.replace(window.Capacitor?.isNativePlatform()?'android-welcome.html':'login.html');
-            }catch(error){feedback.textContent=translateText('Unable to sign out. Please try again.');no.disabled=yes.disabled=false;}
+            }catch(error){
+                yes.disabled=no.disabled=false;yes.textContent=translateText('Yes');
+                feedback.textContent=translateText('Unable to sign out. Please try again.');
+                feedback.classList.add('is-error');
+            }
         };
-        actions.append(no,yes);dialog.append(actions,feedback);dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
+        actions.append(no,yes);dialog.append(question,actions,feedback);dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
     }
     const settingsGroups = [
         [['My Profile','profile-details','profile'],['Identity Verification','settings-identity-verification','shield'],['Payment Settings','settings-payment-settings','shield'],['Login Settings','settings-login-settings','gear'],['Savings Settings','settings-savings-settings','wallet']],
@@ -1111,7 +1116,7 @@
         settingsGroups.forEach(group=>settingsCard(page,group));
         const signout=element('button',translateText('Sign Out'),'fp-settings-signout');
         signout.type='button';
-        signout.onclick=()=>{ const overlay=element('div',null,'fp-settings-overlay');const dialog=element('div',null,'fp-settings-dialog');dialog.append(element('p',translateText('Are you sure you want to log out of FAMIPAY?')));const feedback=element('p',null,'fp-settings-feedback');feedback.setAttribute('role','status');const actions=element('div',null,'fp-settings-actions');const no=element('button',translateText('No'));const yes=element('button',translateText('Yes'));no.onclick=()=>overlay.remove();yes.onclick=async()=>{yes.disabled=no.disabled=true;try{const client=window.Famina?.client;if(!client?.auth?.signOut)throw Error('Sign out unavailable');const result=await client.auth.signOut();if(result?.error)throw result.error;await window.FaminaDeviceLock?.disableOnSignOut?.();window.FaminaSession?.clear();feedback.textContent=translateText('Logout successful. You have been signed out.');await new Promise(resolve=>setTimeout(resolve,1100));location.replace(window.Capacitor?.isNativePlatform()?'android-welcome.html':'login.html');}catch(error){yes.disabled=no.disabled=false;feedback.textContent=translateText('Unable to sign out. Please try again.');}};actions.append(no,yes);dialog.append(actions,feedback);overlay.append(dialog);page.append(overlay);};
+        signout.onclick=()=>{ const overlay=element('div',null,'fp-settings-overlay');const dialog=element('div',null,'fp-settings-dialog fp-settings-logout-dialog');const question=element('p',translateText('Are you sure you want to log out of FAMIPAY?'));const feedback=element('div',null,'fp-settings-logout-feedback');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');const actions=element('div',null,'fp-settings-actions');const no=element('button',translateText('No'));const yes=element('button',translateText('Yes'));no.onclick=()=>overlay.remove();yes.onclick=async()=>{yes.disabled=no.disabled=true;yes.textContent=translateText('Signing out…');try{const client=window.Famina?.client;if(!client?.auth?.signOut)throw Error('Sign out unavailable');const result=await client.auth.signOut();if(result?.error)throw result.error;await window.FaminaDeviceLock?.disableOnSignOut?.();window.FaminaSession?.clear();dialog.classList.add('is-success');question.hidden=true;actions.hidden=true;feedback.textContent=translateText('Logout successful. You have been signed out.');await new Promise(resolve=>setTimeout(resolve,1100));location.replace(window.Capacitor?.isNativePlatform()?'android-welcome.html':'login.html');}catch(error){yes.disabled=no.disabled=false;yes.textContent=translateText('Yes');feedback.textContent=translateText('Unable to sign out. Please try again.');feedback.classList.add('is-error');}};actions.append(no,yes);dialog.append(question,actions,feedback);overlay.append(dialog);page.append(overlay);};
         page.append(signout);
     }
     function renderLanguageSettings(page){
