@@ -310,7 +310,7 @@ function createApp({
     const input = req.body?.metadata;
     if (!input || typeof input !== "object" || Array.isArray(input))
       throw new ApiError(400, "Profile metadata is invalid.");
-    const allowed = new Set(["nickname", "gender", "date_of_birth", "address_address", "address_area", "address_department", "address_province", "address", "avatar_url"]);
+    const allowed = new Set(["nickname", "gender", "date_of_birth", "address_address", "address_area", "address_department", "address_landmark", "address_province", "address", "avatar_url"]);
     const patch = {};
     for (const [key, value] of Object.entries(input)) {
       if (!allowed.has(key)) throw new ApiError(400, "This profile field cannot be changed.", key);
@@ -319,8 +319,13 @@ function createApp({
       const clean = value.trim();
       if (key === "gender" && !["Male", "Female", "Prefer not to say"].includes(clean))
         throw new ApiError(400, "Choose a valid gender.", key);
-      if (key === "date_of_birth" && clean && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(clean) || Number.isNaN(Date.parse(clean)) || clean > new Date().toISOString().slice(0,10)))
-        throw new ApiError(400, "Enter a valid date of birth.", key);
+      if (key === "date_of_birth" && clean) {
+        const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(clean)
+          ? new Date(`${clean}T00:00:00.000Z`)
+          : null;
+        if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== clean || clean > new Date().toISOString().slice(0, 10))
+          throw new ApiError(400, "Enter a valid date of birth.", key);
+      }
       if (key === "avatar_url" && clean) {
         let avatar;
         try { avatar = new URL(clean); } catch { throw new ApiError(400, "Invalid profile photo URL.", key); }
