@@ -21,7 +21,7 @@ test('confirmation uses Firebase verification and resend', () => {
   assert.match(auth, /verify-email\.html/);
   assert.match(verify, /sendEmailVerification/);
   assert.match(verify, /currentUser/);
-  assert.match(verify, /user\\.emailVerified/);
+  assert.match(verify, /user\.emailVerified/);
   assert.match(index, /verify-email\.html\?verified=1/);
   assert.match(index, /email_confirmed_at/);
   assert.match(index, /exchangeCodeForSession/);
