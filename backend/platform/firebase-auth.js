@@ -49,13 +49,29 @@ async function authenticateFirebase(token, { env, db }) {
   let customerId = existing?.[0]?.customer_id;
   if (!customerId) {
     if (!decoded.email_verified && !decoded.phone_number) throw new ApiError(403, "Verify your email address or phone number first.");
-    const profile = await db.call("/rest/v1/profiles", {
-      method: "POST", service: true,
-      body: { name: String(decoded.name || "").trim().slice(0, 100), phone: decoded.phone_number || null, role: "customer", active: true },
-      extraHeaders: { Prefer: "return=representation" },
-    });
-    customerId = profile?.[0]?.id;
+    // Create a private Supabase identity to satisfy the existing profile FK.
+    // Never attach an existing financial account by a real email or phone.
+    const shadowEmail = "firebase-" + crypto.createHash("sha256").update(uid).digest("hex") + "@identity.famipay.invalid";
+    let shadow;
+    try {
+      shadow = await db.call("/auth/v1/admin/users", {
+        method: "POST", service: true,
+        body: { email: shadowEmail, password: crypto.randomBytes(48).toString("base64url"),
+          email_confirm: true, app_metadata: { famipay_firebase_uid: uid } },
+      });
+    } catch (error) {
+      // A concurrent request may already have created the mapping.
+      const raced = await db.rows("firebase_identities", `firebase_uid=eq.${encodeURIComponent(uid)}&select=customer_id`, null, true);
+      if (!raced?.[0]?.customer_id) throw error;
+      shadow = { id: raced[0].customer_id };
+    }
+    customerId = shadow?.id;
     if (!customerId) throw new ApiError(503, "Could not create your customer account.");
+    await db.call("/rest/v1/profiles?on_conflict=id", {
+      method: "POST", service: true,
+      body: { id: customerId, name: String(decoded.name || "").trim().slice(0, 100), phone: decoded.phone_number || null, role: "customer", active: true },
+      extraHeaders: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+    });
     try {
       await db.call("/rest/v1/firebase_identities", {
         method: "POST", service: true,
