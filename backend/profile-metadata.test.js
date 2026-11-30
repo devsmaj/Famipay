@@ -1,0 +1,99 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createApp } = require("./platform/app");
+
+async function withServer(fn) {
+  const writes = [];
+  const metadata = { nickname: "Before" };
+  const db = {
+    configured: true,
+    url: "https://database.example",
+    key: "public-test-key",
+    authenticate: async token => {
+      if (token !== "test-session") throw Object.assign(new Error("Unauthorized"), { status: 401 });
+      return { id: "00000000-0000-4000-8000-000000000001", role: "customer", active: true, name: "Test User", email: "test@example.com" };
+    },
+    rows: async (table, query) => {
+      assert.equal(table, "famipay_user_settings");
+      assert.match(query, /user_id=eq\./);
+      return [{ profile_metadata: { ...metadata } }];
+    },
+    call: async (path, options) => { writes.push({ path, options }); return null; },
+    rpc: async () => null,
+  };
+  const app = createApp({
+    env: { FRONTEND_ORIGINS: "https://test.example", SUPABASE_URL: db.url, SUPABASE_ANON_KEY: db.key },
+    db,
+  });
+  const server = await new Promise(resolve => {
+    const instance = app.listen(0, "127.0.0.1", () => resolve(instance));
+  });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    await fn({ base, writes, metadata });
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+test("Firebase-exchanged customer token can read a no-store account session", async () => {
+  await withServer(async ({ base }) => {
+    const response = await fetch(base + "/api/auth/session", { headers: { Authorization: "Bearer test-session" } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { access_token: "test-session", expires_in: 240 });
+  });
+});
+
+test("account profile returns persisted metadata alongside the customer profile", async () => {
+  await withServer(async ({ base }) => {
+    const response = await fetch(base + "/api/auth/me", { headers: { Authorization: "Bearer test-session" } });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.user.id, "00000000-0000-4000-8000-000000000001");
+    assert.deepEqual(body.user.user_metadata, { nickname: "Before" });
+  });
+});
+
+test("profile metadata is merged and stored for the authenticated customer", async () => {
+  await withServer(async ({ base, writes }) => {
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer test-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: { nickname: "After", address_area: "N'Djamena" } }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.user_metadata.nickname, "After");
+    assert.equal(body.user_metadata.address_area, "N'Djamena");
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].path, "/rest/v1/famipay_user_settings?on_conflict=user_id");
+    assert.equal(writes[0].options.body.user_id, "00000000-0000-4000-8000-000000000001");
+    assert.deepEqual(writes[0].options.body.profile_metadata, { nickname: "After", address_area: "N'Djamena" });
+    assert.equal(writes[0].options.token, "test-session");
+  });
+});
+
+test("profile metadata rejects privilege fields and non-FAMIPAY avatar URLs", async () => {
+  await withServer(async ({ base, writes }) => {
+    const request = metadata => fetch(base + "/api/profile/metadata", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer test-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata }),
+    });
+    assert.equal((await request({ role: "admin" })).status, 400);
+    assert.equal((await request({ avatar_url: "https://attacker.example/avatar.jpg" })).status, 400);
+    assert.equal(writes.length, 0);
+  });
+});
+
+test("profile metadata requires authentication", async () => {
+  await withServer(async ({ base }) => {
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: { nickname: "No auth" } }),
+    });
+    assert.equal(response.status, 401);
+  });
+});
