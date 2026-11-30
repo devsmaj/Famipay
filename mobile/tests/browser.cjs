@@ -52,9 +52,10 @@ const server=http.createServer((request,response)=>{
    if(route.request().url().startsWith(origin+'/'))return route.continue();
    return route.abort();
   });
-  await page.route('**/assets/js/platform.js',route=>route.fulfill({
+  await page.route('**/assets/js/platform.js*',route=>route.fulfill({
    contentType:'text/javascript',
-   body:`const role=new URL(location.href).searchParams.get('role')||'customer';
+   body:`window.__platformMockLoaded=true;
+    const role=new URL(location.href).searchParams.get('role')||'customer';
     const user={id:'browser-test',role,name:'Test User',email:'test@example.invalid',
       email_verified:true,phone_verified:false,onboarding_complete:true};
     window.Famina={user,authState:'authenticated',ready:Promise.resolve(),config:{},
@@ -77,6 +78,7 @@ const server=http.createServer((request,response)=>{
 
   for(const role of ['customer','restaurant_owner','seller','rider','admin']){
    await page.goto(`${origin}/famipay-app.html?role=${role}`);
+   await page.waitForFunction(()=>window.__platformMockLoaded===true,{timeout:10000});
    await page.locator('#app .app').waitFor({state:'attached'});
    assert(await page.locator('#app .app').count(),`missing shared app shell for ${role}`);
    if(role==='customer')assert(await page.locator('.fp-classic-dashboard').count(),'missing existing classic customer dashboard');
