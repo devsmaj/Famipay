@@ -20,7 +20,19 @@ public class FamipayDeviceLockPlugin extends Plugin {
     @PluginMethod public void status(PluginCall call) {
         getActivity().runOnUiThread(() -> call.resolve(((MainActivity)getActivity()).deviceLock.status()));
     }
-    @PluginMethod public void completePinUnlock(PluginCall call) {\n        getActivity().runOnUiThread(() -> {\n            try { ((MainActivity)getActivity()).deviceLock.completePinUnlock(); call.resolve(); }\n            catch (Exception error) { call.reject(error.getMessage()); }\n        });\n    }\n    @PluginMethod public void configure(PluginCall call) {
+    @PluginMethod public void completePinUnlock(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try { ((MainActivity)getActivity()).deviceLock.completePinUnlock(); call.resolve(); }
+            catch (Exception error) { call.reject(error.getMessage()); }
+        });
+    }
+    @PluginMethod public void enableDefault(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity)getActivity()).deviceLock.enableDefault();
+            call.resolve();
+        });
+    }
+    @PluginMethod public void configure(PluginCall call) {
         Boolean enabled = call.getBoolean("enabled");
         Integer minutes = call.getInt("minutes");
         if (enabled == null || minutes == null || !AppLockPolicy.validDelay(minutes)) {
