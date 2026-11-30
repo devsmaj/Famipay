@@ -1,7 +1,7 @@
 name: Payment security tests
 on:
   push:
-    branches: [feature/centralized-payment-engine]
+    branches: [feature/centralized-payment-engine, feature/moov-money-chadpay-sandbox]
   pull_request:
     branches: [main]
 permissions:
