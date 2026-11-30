@@ -238,6 +238,24 @@
             if (!firebase.apps.length) firebase.initializeApp(window.FAMINA_FIREBASE_CONFIG);
             const auth = firebase.auth();
             await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+            // On a full-page redirect Firebase restores its persisted user asynchronously.
+            // Do not let the app's private-page guard mistake that initial loading window
+            // for a signed-out session.
+            if (typeof auth.authStateReady === "function") {
+              await auth.authStateReady();
+            } else {
+              await new Promise((resolve, reject) => {
+                let unsubscribe = null;
+                const timer = setTimeout(() => {
+                  unsubscribe?.();
+                  reject(new Error("Timed out while restoring your sign-in session."));
+                }, 10000);
+                unsubscribe = auth.onAuthStateChanged(
+                  () => { clearTimeout(timer); unsubscribe?.(); resolve(); },
+                  error => { clearTimeout(timer); unsubscribe?.(); reject(error); },
+                );
+              });
+            }
             if (!window.supabase?.createClient) throw Error("Secure customer data service is unavailable. Please reload and try again.");
             F.firebase = true;
             let dataToken = null, dataTokenUntil = 0, phoneConfirmation = null, phoneVerifier = null, phoneVerificationId = null, phoneChangeNumber = null;
