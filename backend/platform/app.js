@@ -518,6 +518,22 @@ function createApp({
       res.json(result);
     }),
   );
+  // Verify the existing secure PIN for returning authenticated customers.
+  app.post("/api/security/app-unlock", run(async (req, res) => {
+    if (!req.user.onboarding_complete) throw new ApiError(403, "Complete account setup first.");
+    if (typeof req.body.pin !== "string" || !/^\d{6}$/.test(req.body.pin))
+      throw new ApiError(400, "PIN must contain exactly six digits.");
+    if (typeof env.FAMINA_PIN_PEPPER !== "string" || Buffer.byteLength(env.FAMINA_PIN_PEPPER) < 32)
+      throw new ApiError(503, "Secure PIN verification is not configured.");
+    const record = await db.rpc("famipay_pin_attempt", { p_user: req.user.id }, null, true);
+    if (!record || record.allowed !== true) throw new ApiError(429, "PIN verification unavailable. Try again later.");
+    if (!/^[a-f0-9]{128}$/.test(record.pin_hash || "") || !/^[a-f0-9]{32}$/.test(record.pin_salt || ""))
+      throw new ApiError(409, "Secure PIN is unavailable.");
+    const hash = await scrypt(crypto.createHmac("sha256", env.FAMINA_PIN_PEPPER).update(req.body.pin).digest(), Buffer.from(record.pin_salt, "hex"), 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+    if (!crypto.timingSafeEqual(hash, Buffer.from(record.pin_hash, "hex")))
+      throw new ApiError(403, "Incorrect secure PIN.");
+    res.set("Cache-Control", "no-store").json({ ok: true });
+  }));
   // Payment PIN changes use the existing hash format and an atomic server-only RPC.
   app.post("/api/security/payment-pin/change", run(async (req, res) => {
     const { current_pin, new_pin } = req.body;
