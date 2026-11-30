@@ -88,13 +88,13 @@ fs.writeFileSync(authPath, auth);
 
 const verifyPath = path.join(out, 'assets/js/verify-email.js');
 let verify = fs.readFileSync(verifyPath, 'utf8');
-const callbackMarker = "const callbackUrl = location.hostname === 'devsmaj.github.io'";
+const callbackMarker = "const url=new URL('verify-email.html',location.href).href;";
 if (!verify.includes(callbackMarker))
     throw new Error('Review the shared email confirmation callback before packaging.');
 verify = verify.replace(
     callbackMarker,
-    "const callbackUrl = window.Capacitor?.isNativePlatform() " +
-    "? 'famipay://auth/login' : location.hostname === 'devsmaj.github.io'",
+    "const url = window.Capacitor?.isNativePlatform() " +
+    "? 'famipay://auth/login' : new URL('verify-email.html',location.href).href;",
 );
 fs.writeFileSync(verifyPath, verify);
 
