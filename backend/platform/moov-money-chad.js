@@ -38,8 +38,7 @@ function normalizePayment(data, expected = {}) {
       !validAmount(data.amount) || data.currency !== 'XAF' ||
       typeof data.merchantReference !== 'string' || !REFERENCE_RE.test(data.merchantReference) ||
       !PAYMENT_STATUSES.has(data.status) ||
-      (data.paymentMethod !== undefined && data.paymentMethod !== 'MOBILE_MONEY') ||
-      (data.rail !== undefined && data.rail !== 'MOOV')) {
+      data.paymentMethod !== 'MOBILE_MONEY' || data.rail !== 'MOOV') {
     throw new ApiError(502, 'Moov payment provider response failed validation.');
   }
   for (const key of ['amount', 'currency', 'merchantReference']) {
@@ -142,14 +141,15 @@ function createMoovMoneyChadAdapter({ env = process.env, request = fetch, now = 
     enabled,
     mode: enabled ? 'sandbox' : 'disabled',
     // Call only with an amount and merchant reference loaded and validated by FAMIPAY's server.
-    async createQuote({ amount, merchantReference }) {
-      if (!validAmount(amount) || typeof merchantReference !== 'string' || !REFERENCE_RE.test(merchantReference)) {
+    async createQuote({ amount, merchantReference, idempotencyKey }) {
+      if (!validAmount(amount) || typeof merchantReference !== 'string' || !REFERENCE_RE.test(merchantReference) ||
+          typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
         throw new ApiError(400, 'Invalid Moov Money payment quote.');
       }
       const data = await call('/quotes', {
         method: 'POST',
         body: { amount, currency: 'XAF', merchantReference },
-        idempotencyKey: `quote-${merchantReference}`,
+        idempotencyKey,
       });
       if (typeof data.id !== 'string' || !/^quo_[A-Za-z0-9_-]{6,120}$/.test(data.id) ||
           data.amount !== amount || data.currency !== 'XAF' || data.merchantReference !== merchantReference ||
@@ -179,7 +179,7 @@ function createMoovMoneyChadAdapter({ env = process.env, request = fetch, now = 
     async sync(paymentId) {
       if (typeof paymentId !== 'string' || !PAYMENT_ID_RE.test(paymentId)) throw new ApiError(400, 'Invalid provider payment identifier.');
       const data = await call(`/payments/${encodeURIComponent(paymentId)}/sync`, {
-        method: 'POST', idempotencyKey: `sync-${paymentId}`,
+        method: 'POST', idempotencyKey: `sync-${paymentId}-${Math.floor(now() / 60000)}`,
       });
       return normalizePayment(data);
     },
