@@ -1089,22 +1089,24 @@
             if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.create)return false;
             try{return typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable==='function'&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch{return false;}
         };
-        const api=(path,body)=>window.Famina.api('/security/biometrics/'+path,body===undefined?{method:'GET'}:{method:'POST',body});
-        const fail=e=>{status.dataset.kind='error';status.textContent=translateText('Unable to update fingerprint security: ')+(e?.message||'Service unavailable');};
-        const decode=v=>Uint8Array.from(atob(v.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(v.length/4)*4,'=')),c=>c.charCodeAt(0));
-        const encode=v=>btoa(String.fromCharCode(...new Uint8Array(v))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
-        (async()=>{loading.textContent=translateText('Checking device security…');try{const state=await api('status');if(typeof state?.enabled!=='boolean')throw Error('Invalid security status');enabled=state.enabled;supported=await checkSupport();loaded=true;if(!supported&&!enabled){status.dataset.kind='info';status.textContent=unsupportedMessage();}}catch(e){fail(e);}finally{loading.textContent='';paint();}})();
+        const userId=window.Famina?.user?.id||window.Famina?.user?.user_id||'unknown';
+        const storageKey='famipay-payment-biometric:'+userId;
+        const randomBytes=length=>{const bytes=new Uint8Array(length);crypto.getRandomValues(bytes);return bytes;};
+        const fail=e=>{status.dataset.kind='error';status.textContent=translateText('Unable to update fingerprint security: ')+(e?.message||'Device authentication was not completed.');};
+        const credentialKey=credential=>{const bytes=new Uint8Array(credential.rawId);let value='';for(const byte of bytes)value+=String.fromCharCode(byte);return btoa(value);};
+        const readSaved=()=>{try{return JSON.parse(localStorage.getItem(storageKey)||'null');}catch{return null;}};
+        const saveCredential=credential=>localStorage.setItem(storageKey,JSON.stringify({credentialId:credentialKey(credential),createdAt:new Date().toISOString()}));
+        (async()=>{loading.textContent=translateText('Checking device security…');try{supported=await checkSupport();const saved=readSaved();enabled=Boolean(saved?.credentialId);loaded=true;if(!supported&&!enabled){status.dataset.kind='info';status.textContent=unsupportedMessage();}else if(enabled&&!supported){enabled=false;localStorage.removeItem(storageKey);status.dataset.kind='info';status.textContent=unsupportedMessage();}}catch(e){fail(e);}finally{loading.textContent='';paint();}})();
         toggle.onclick=async()=>{
             toggle.disabled=true;status.textContent='';loading.textContent=translateText('Please wait…');
             try{
-                if(enabled){const result=await api('revoke',{});if(result?.enabled!==false)throw Error('Revocation not confirmed');enabled=false;}
+                if(enabled){localStorage.removeItem(storageKey);enabled=false;}
                 else{
                     if(!await checkSupport()){supported=false;status.dataset.kind='info';status.textContent=unsupportedMessage();return;}
-                    const start=await api('enrollment',{});const options=start?.publicKey;if(!options?.challenge||!options?.user?.id)throw Error('Secure enrollment challenge unavailable');
-                    const publicKey={...options,challenge:decode(options.challenge),user:{...options.user,id:decode(options.user.id)},excludeCredentials:(options.excludeCredentials||[]).map(c=>({...c,id:decode(c.id)})),authenticatorSelection:{...options.authenticatorSelection,authenticatorAttachment:'platform',userVerification:'required'}};
-                    const credential=await navigator.credentials.create({publicKey});if(!credential)throw Error('Device authentication cancelled');
-                    const result=await api('enrollment/confirm',{challenge_id:start.challenge_id,credential:{id:credential.id,rawId:encode(credential.rawId),type:credential.type,response:{clientDataJSON:encode(credential.response.clientDataJSON),attestationObject:encode(credential.response.attestationObject),transports:credential.response.getTransports?.()||[]},clientExtensionResults:credential.getClientExtensionResults()}});
-                    if(result?.enabled!==true)throw Error('Enrollment not confirmed');enabled=true;
+                    const userBytes=new TextEncoder().encode(String(userId));
+                    const credential=await navigator.credentials.create({publicKey:{challenge:randomBytes(32),rp:{name:'FAMIPAY',id:location.hostname},user:{id:userBytes,name:String(window.Famina?.user?.email||userId),displayName:String(window.Famina?.user?.name||'FAMIPAY customer')},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},timeout:60000,attestation:'none'}});
+                    if(!credential)throw Error('Device authentication cancelled');
+                    saveCredential(credential);enabled=true;
                 }
                 paint();status.dataset.kind='success';status.textContent=translateText(enabled?'Device authentication enabled.':'Device authentication disabled.');
             }catch(e){fail(e);}finally{loading.textContent='';paint();}
