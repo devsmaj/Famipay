@@ -113,8 +113,12 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
   const webhookSecret = env.MONERAILS_WEBHOOK_SECRET || '';
   const enabled = mode === 'test' && /^mr_test_[A-Za-z0-9_-]{8,}$/.test(apiKey);
 
-  async function call(path, { method = 'GET', body, idempotencyKey } = {}) {
+  function assertEnabled() {
     if (!enabled) throw new ApiError(503, 'Moov Money Chad test mode is not configured.');
+  }
+
+  async function call(path, { method = 'GET', body, idempotencyKey } = {}) {
+    assertEnabled();
     const headers = { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
@@ -141,12 +145,14 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
     enabled,
     mode: enabled ? 'test' : 'disabled',
     async listOperators() {
+      assertEnabled();
       const payload = await call('/operators?currency=XAF&country=TD');
       const operators = Array.isArray(payload) ? payload : payload?.data;
       if (!Array.isArray(operators)) throw new ApiError(502, 'Monerails returned an invalid operator list.');
       return operators.filter((item) => item && item.code === 'MOOV');
     },
     async createCollection({ amount, phone, customerName, clientReference, idempotencyKey, description = 'FAMIPAY wallet deposit', metadata = {} }) {
+      assertEnabled();
       const normalizedPhone = normalizePhone(phone);
       if (!validAmount(amount) || !normalizedPhone ||
           typeof customerName !== 'string' || customerName.trim().length < 2 || customerName.trim().length > 80 ||
@@ -166,10 +172,12 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
       return normalizeCollection(data, { amount, phone: normalizedPhone, clientReference });
     },
     async getCollection(id) {
+      assertEnabled();
       if (!UUID_RE.test(id || '')) throw new ApiError(400, 'Invalid collection identifier.');
       return normalizeCollection(await call(`/collections/${id}`));
     },
     async createPayout({ amount, phone, recipientName, clientReference, idempotencyKey, description = 'FAMIPAY wallet withdrawal', metadata = {} }) {
+      assertEnabled();
       const normalizedPhone = normalizePhone(phone);
       if (!validAmount(amount) || !normalizedPhone ||
           typeof recipientName !== 'string' || recipientName.trim().length < 2 || recipientName.trim().length > 80 ||
@@ -189,6 +197,7 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
       return normalizePayout(data, { amount, phone: normalizedPhone, clientReference });
     },
     async getPayout(id) {
+      assertEnabled();
       if (!UUID_RE.test(id || '')) throw new ApiError(400, 'Invalid payout identifier.');
       return normalizePayout(await call(`/payouts/${id}`));
     },
