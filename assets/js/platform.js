@@ -278,7 +278,7 @@
               get currentUser() { return auth.currentUser; },
               getUser: async () => ({ data: { user: customerUser() }, error: null }),
               getSession: async () => ({ data: { session: auth.currentUser ? { user: customerUser(), access_token: await auth.currentUser.getIdToken() } : null }, error: null }),
-              onAuthStateChange: callback => auth.onIdTokenChanged(async user => callback(user ? "SIGNED_IN" : "SIGNED_OUT", user ? { user: { uid: user.uid }, access_token: await user.getIdToken() } : null)),
+              onAuthStateChange: callback => window.FaminaFirebaseAuthObserver.subscribe(auth, callback),
               updateUser: async payload => {
                 const user = auth.currentUser;
                 if (!user) throw Error("Please sign in again.");
