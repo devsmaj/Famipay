@@ -320,18 +320,15 @@ test('Supabase Auth confirmation wins over a stale backend verification flag', a
   assert.equal(app.F.user.email_verified, true);
 });
 
-test('a verified Auth session can reach profile entry while account details refresh', async () => {
+test('a verified Auth session stays out of profile until backend customer mapping is confirmed', async () => {
   const app = boot({
     confirmed: true,
     refreshError: Object.assign(new Error('Account status is syncing.'), {status: 503}),
   });
   await settle();
-  assert.equal(app.elements['verification-state'].dataset.state, 'success');
-  [...app.timers.values()].find(timer => timer.ms === 550)?.callback();
-  await settle();
-  assert.equal(app.elements['profile-step'].hidden, false);
-  assert.equal(app.F.user.id, 'user-1');
-  assert.equal(app.F.user.email_verified, true);
+  assert.equal(app.elements['verification-state'].dataset.state, 'error');
+  assert.equal(app.elements['profile-step'].hidden, true);
+  assert.equal(app.F.user, null);
 });
 
 test('returning verified users with saved details continue directly to Secure PIN', async () => {
