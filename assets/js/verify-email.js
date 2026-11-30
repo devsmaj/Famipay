@@ -1,266 +1,65 @@
 (() => {
-    'use strict';
-
-    const F = window.Famina;
-    const emailInput = document.getElementById('verification-email');
-    const destination = document.getElementById('verification-destination');
-    const status = document.getElementById('verification-status');
-    const countdown = document.getElementById('resend-countdown');
-    const resendButton = document.getElementById('resend-verification');
-    const changeEmailLink = document.getElementById('change-email');
-    const pendingKey = 'famina-pending-email-verification';
-    const registrationKey = 'famina-registration-success';
-    const cooldownPrefix = 'famina-email-confirmation-cooldown:';
-    const cooldownMs = 60_000;
-    let email = '';
-    let cooldownUntil = 0;
-    let interval = 0;
-    let busy = false;
-    let verifiedUser = null;
-    let redirectTimer = 0;
-
-    const translate = (key, fallback) =>
-        window.i18n?.t(`auth.${key}`, fallback) || fallback;
-    const normaliseEmail = value => String(value || '').trim().toLowerCase();
-    const callbackUrl = location.hostname === 'devsmaj.github.io'
-        ? new URL('/Famipay/', location.origin).href
-        : new URL('verify-email.html', location.href).href;
-
-    function setStatus(key, fallback, state = 'pending') {
-        status.textContent = translate(key, fallback);
-        status.dataset.state = state;
-        F?.notify?.(
-            status.textContent,
-            state === 'success' ? 'success' : state === 'error' ? 'error' : 'info',
-        );
-    }
-
-    function updateDestination() {
-        email = normaliseEmail(emailInput.value);
-        destination.textContent = email;
-    }
-
-    function cooldownKey(value = email) {
-        return cooldownPrefix + encodeURIComponent(value);
-    }
-
-    function updateCooldown() {
-        const remaining = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
-        resendButton.disabled = busy || Boolean(verifiedUser) || remaining > 0;
-        countdown.hidden = remaining === 0;
-        if (remaining) {
-            countdown.textContent = translate(
-                'confirmation_countdown',
-                'Resend in {seconds} seconds.',
-            ).replace('{seconds}', String(remaining));
-        } else if (interval) {
-            window.clearInterval(interval);
-            interval = 0;
-        }
-    }
-
-    function startCooldown(until, value = email) {
-        cooldownUntil = until;
-        try { sessionStorage.setItem(cooldownKey(value), String(until)); } catch (_) {}
-        if (interval) window.clearInterval(interval);
-        updateCooldown();
-        interval = window.setInterval(updateCooldown, 1000);
-    }
-
-    function callbackError() {
-        const url = new URL(location.href);
-        const query = url.searchParams;
-        const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
-        const code = query.get('error_code') || hash.get('error_code') || '';
-        const description = query.get('error_description') || hash.get('error_description') || '';
-        const text = `${code} ${description}`.toLowerCase();
-        if (code || description) {
-            for (const params of [query, hash]) {
-                params.delete('error');
-                params.delete('error_code');
-                params.delete('error_description');
-            }
-            const nextQuery = query.toString();
-            const nextHash = hash.toString();
-            history.replaceState(
-                null,
-                '',
-                url.pathname + (nextQuery ? `?${nextQuery}` : '') + (nextHash ? `#${nextHash}` : ''),
-            );
-        }
-        if (/expired/.test(text)) return 'expired';
-        if (/already.*(used|verified)|token.*used/.test(text)) return 'used';
-        if (/invalid/.test(text)) return 'invalid';
-        return '';
-    }
-
-    async function matchingVerifiedUser(value = email) {
-        await F.ready;
-        if (!value) return null;
-        if (!F.client) throw new Error(translate(
-            'confirmation_check_failed',
-            'We could not check verification right now. Please try again.',
-        ));
-        const authUser = F.client.auth.currentUser;
-        if (!authUser || normaliseEmail(authUser.email) !== value) return null;
-        await authUser.reload();
-        if (
-            !authUser?.uid ||
-            normaliseEmail(authUser.email) !== value ||
-            !authUser.emailVerified
-        ) return null;
-        try {
-            await F.refreshUser({
-                access_token: await authUser.getIdToken(true),
-                user: authUser,
-            });
-        } catch (error) {
-            if ([401, 403].includes(error?.status)) throw error;
-        }
-        const profile = F.user?.id === authUser.uid ? F.user : null;
-        const user = {
-            ...(profile || {}),
-            id: authUser.uid,
-            email: authUser.email,
-            email_verified: true,
-            phone_verified: Boolean(authUser.phoneNumber),
-            name: profile?.name || authUser.displayName || '',
-            onboarding_complete: profile?.onboarding_complete === true,
-        };
-        F.user = user;
-        return user;
-    }
-
-    function continueToDashboard(user) {
-        verifiedUser = user;
-        setStatus(
-            'verification_success',
-            'Email verified successfully!',
-            'success',
-        );
-        resendButton.disabled = true;
-        countdown.hidden = true;
-        try {
-            sessionStorage.removeItem(pendingKey);
-            sessionStorage.removeItem(registrationKey);
-            sessionStorage.removeItem(cooldownKey());
-        } catch (_) {}
-        if (redirectTimer) window.clearTimeout(redirectTimer);
-        redirectTimer = window.setTimeout(() => {
-            location.replace(user.onboarding_complete
-                ? 'famipay-app.html'
-                : 'famipay-onboarding.html');
-        }, 1200);
-    }
-
-    async function run(operation) {
-        if (busy) return;
-        busy = true;
-        resendButton.disabled = true;
-        const done = window.FaminaLoading?.button?.(resendButton) || (() => {});
-        try {
-            await F.ready;
-            if (!F.client) throw new Error(translate(
-                'confirmation_check_failed',
-                'We could not complete that request. Please try again.',
-            ));
-            await operation();
-        } catch (error) {
-            const message = String(error?.message || '').toLowerCase();
-            if (error?.status === 429 || /rate limit|too many requests/.test(message))
-                setStatus('confirmation_rate_limited', 'Too many requests. Please wait before trying again.', 'error');
-            else
-                setStatus('confirmation_check_failed', error?.code ? 'We could not resend the confirmation email.' : (error?.message || 'We could not resend the confirmation email.'), 'error');
-        } finally {
-            done();
-            busy = false;
-            updateCooldown();
-        }
-    }
-
-    emailInput.addEventListener('input', updateDestination);
-
-    resendButton.addEventListener('click', () => {
-        if (busy || resendButton.disabled) return;
-        email = normaliseEmail(emailInput.value);
-        if (!emailInput.checkValidity() || !email) {
-            emailInput.reportValidity();
-            return;
-        }
-        try { sessionStorage.setItem(pendingKey, email); } catch (_) {}
-        run(async () => {
-            const authUser = F.client.auth.currentUser;
-            if (!authUser || normaliseEmail(authUser.email) !== email)
-                throw Error('Sign in again to resend the verification email.');
-            await authUser.sendEmailVerification({url: callbackUrl});
-            setStatus(
-                'confirmation_sent',
-                'Confirmation email sent. Please check your inbox.',
-                'success',
-            );
-            startCooldown(Date.now() + cooldownMs);
-        });
-    });
-
-    changeEmailLink?.addEventListener('click', () => {
-        try { sessionStorage.setItem('famina-change-email', normaliseEmail(emailInput.value)); } catch (_) {}
-    });
-
-    window.addEventListener('pagehide', () => {
-        if (interval) window.clearInterval(interval);
-        if (redirectTimer) window.clearTimeout(redirectTimer);
-    }, {once: true});
-
-    (async () => {
-        const callbackStatus = callbackError();
-        try { email = normaliseEmail(sessionStorage.getItem(pendingKey)); } catch (_) {}
-        await F.ready;
-        if (!email && F.user?.email) email = normaliseEmail(F.user.email);
-        emailInput.value = email;
-        updateDestination();
-
-        let registrationSuccess = false;
-        try { registrationSuccess = sessionStorage.getItem(registrationKey) === '1'; } catch (_) {}
-        if (registrationSuccess)
-            setStatus(
-                'account_created',
-                'Account created! Please check your email to verify your account.',
-                'pending',
-            );
-
-        if (callbackStatus) {
-            const statuses = {
-                expired: ['confirmation_expired', 'This confirmation link has expired. Request a new email.'],
-                used: ['confirmation_used', 'This confirmation link was already used. Sign in if verification is complete.'],
-                invalid: ['confirmation_invalid', 'This confirmation link is invalid. Request a new email.'],
-            };
-            const [key, fallback] = statuses[callbackStatus];
-            setStatus(key, fallback, 'error');
-        }
-
-        try {
-            const user = await matchingVerifiedUser();
-            if (user) {
-                continueToDashboard(user);
-                return;
-            }
-        } catch (_) {
-            if (!callbackStatus && !registrationSuccess) setStatus(
-                'confirmation_check_failed',
-                'We could not check verification right now. Please try again.',
-                'error',
-            );
-        }
-
-        if (!email) setStatus(
-            'confirmation_enter_email',
-            'Enter the email address you used to register.',
-        );
-
-        try {
-            const storedUntil = Number(sessionStorage.getItem(cooldownKey()));
-            if (Number.isFinite(storedUntil) && storedUntil > Date.now())
-                startCooldown(storedUntil);
-        } catch (_) {}
-    })();
+'use strict';
+const $ = id => document.getElementById(id);
+const F = window.Famina, check = $('check-verification'), resend = $('resend-verification'), next = $('verification-continue'), status = $('verification-status');
+const lang = () => (document.documentElement.lang || 'en').slice(0,2);
+const tr = (en,fr,ar) => ({fr,ar}[lang()] || en);
+const msg = (en,fr,ar,state='pending') => {status.textContent=tr(en,fr,ar);status.dataset.state=state;};
+let auth, busy=false, finished=false, until=0, timer;
+const pending='famina-pending-email-verification';
+const url=new URL('verify-email.html',location.href).href;
+function controls(){check.disabled=busy||finished;resend.disabled=busy||finished||Date.now()<until;}
+function success(target){
+ finished=true; controls(); check.hidden=true; resend.hidden=true;
+ $('verification-title').removeAttribute('data-i18n');
+ $('verification-title').textContent=tr('Email Verified!','E-mail vérifié !','تم تأكيد بريدك الإلكتروني!');
+ document.querySelector('.fp-verification-intro').hidden=true;
+ document.querySelector('.fp-verification-icon').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></svg>';
+ msg('Verification successful. Redirecting…','Vérification réussie. Redirection…','تم التحقق بنجاح. جارٍ التحويل…','success');
+ next.href=target;next.hidden=false;next.textContent=tr('Continue','Continuer','متابعة');
+ try{sessionStorage.removeItem(pending);}catch(_){}
+ clearInterval(timer);setTimeout(()=>location.replace(target),1800);
+}
+async function inspect(manual=false){
+ const user=auth.currentUser;
+ if(!user){if(manual) location.replace('login.html');return;}
+ $('verification-destination').textContent=user.email||'';
+ await user.reload();
+ if(!user.emailVerified){if(manual)msg('Email not verified yet. Open the link in your inbox.','E-mail non vérifié. Ouvrez le lien reçu.','لم يتم التحقق بعد. افتح الرابط في بريدك.');return;}
+ await F.refreshUser({access_token:await user.getIdToken(true),user});
+ if(!F.user)throw Error('profile unavailable');
+ success(F.user.onboarding_complete?'famipay-app.html':'famipay-onboarding.html');
+}
+async function run(fn,button){
+ if(busy||finished)return;busy=true;controls();
+ const done=button?window.FaminaLoading?.button?.(button):null;
+ try{await fn();}catch(e){msg('Unable to complete verification. Please try again.','Impossible de terminer la vérification. Réessayez.','تعذر إكمال التحقق. حاول مجدداً.','error');}
+ finally{done?.();busy=false;controls();}
+}
+check.addEventListener('click',()=>run(()=>inspect(true),check));
+resend.addEventListener('click',()=>run(async()=>{
+ if(!auth.currentUser){location.replace('login.html');return;}
+ await auth.currentUser.sendEmailVerification({url});until=Date.now()+60000;
+ msg('Verification email sent again.','E-mail de vérification renvoyé.','تم إرسال رسالة التحقق مجدداً.');
+},resend));
+(async()=>{
+ check.textContent=tr("I've Verified My Email","J’ai vérifié mon e-mail","لقد تحققت من بريدي الإلكتروني");
+ try{ $('verification-destination').textContent=sessionStorage.getItem(pending)||'';}catch(_){}
+ await run(async()=>{
+ if(!firebase.apps.length)firebase.initializeApp(window.FAMINA_FIREBASE_CONFIG);
+ auth=firebase.auth();
+ await new Promise((resolve,reject)=>{const off=auth.onAuthStateChanged(()=>{off();resolve();},reject);});
+ const params=new URLSearchParams(location.search);
+ if(params.get('mode')==='verifyEmail'&&params.get('oobCode')){
+ await auth.applyActionCode(params.get('oobCode'));
+ history.replaceState(null,'',location.pathname);
+ if(!auth.currentUser){success('login.html');return;}
+ }
+ if(!auth.currentUser){location.replace('login.html');return;}
+ await inspect();
+ });
+ if(!finished)timer=setInterval(()=>{controls();if(auth?.currentUser&&!document.hidden)run(()=>inspect());},5000);
+})();
+window.addEventListener('focus',()=>{if(auth)run(()=>inspect());});
+window.addEventListener('pagehide',()=>clearInterval(timer));
 })();
