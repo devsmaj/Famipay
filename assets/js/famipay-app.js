@@ -1276,6 +1276,14 @@
             activeIdentityCleanup=window.FaminaIdentityUI.render(root)||null;
             return;
         }
+        const loading=element('p',translateText('Opening identity verification…'),'fp-idv-status info');
+        root.append(loading);
+        const script=document.createElement('script');
+        script.src='assets/js/famipay-identity.js?v=20261201-manual-review';
+        script.onload=()=>{if(window.FaminaIdentityUI){root.replaceChildren();activeIdentityCleanup=window.FaminaIdentityUI.render(root)||null;}else{loading.textContent=translateText('Identity verification could not be opened.');}};
+        script.onerror=()=>{loading.textContent=translateText('Identity verification could not be opened.');};
+        document.body.append(script);
+        return;
         const paths={id:'M3 5h18v14H3z M7 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 16q3-5 6 0 M14 9h4 M14 13h4',face:'M8 3H3v5 M16 3h5v5 M21 16v5h-5 M3 16v5h5 M9 10h.01 M15 10h.01 M9 15q3 3 6 0',camera:'M3 7h4l2-3h6l2 3h4v13H3z M12 10a4 4 0 1 0 0 8a4 4 0 1 0 0-8',check:'M5 12l4 4L19 6',clock:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2',alert:'M12 3L2 21h20z M12 9v5 M12 17h.01',shield:'M12 3l8 3v6q0 6-8 9q-8-3-8-9V6z M8 12l3 3 5-6'};
         function icon(name,size=28){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width',size);svg.setAttribute('height',size);svg.setAttribute('aria-hidden','true');path.setAttribute('d',paths[name]);path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.7');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);return svg;}
         function popup(title,message){const d=document.createElement('dialog');d.style.cssText='border:0;border-radius:22px;padding:24px;width:min(85vw,360px);text-align:center;color:#173c30;background:white';d.append(icon('alert',42),element('h3',translateText(title)),element('p',translateText(message)));const b=button('OK',()=>d.close());d.append(b);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();}

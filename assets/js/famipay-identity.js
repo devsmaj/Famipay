@@ -107,15 +107,9 @@
                 renderStart(panel, latest?.status === 'draft' ? latest : null, cleanup, objectUrls);
             } catch (error) {
                 if (disposed) return;
-                info.hidden = false;
-                info.className = 'fp-idv-status error';
-                info.textContent = translate(error.message || 'Verification status could not be loaded.');
-                const retry = button('Retry', 'fp-idv-secondary', () => {
-                    retry.disabled = true;
-                    panel.replaceChildren(element('h2', translate('Identity verification')));
-                    load();
-                });
-                panel.append(retry);
+                info.remove();
+                statusBox(panel, 'Status sync is temporarily unavailable. You can still start your verification and submit it for manual review.', 'warning');
+                renderStart(panel, null, cleanup, objectUrls);
             }
         }
 
