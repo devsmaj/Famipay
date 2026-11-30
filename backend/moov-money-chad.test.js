@@ -25,7 +25,7 @@ test('disabled by default and rejects live credentials', async () => {
     env: { ...baseEnv, CHADPAY_MODE: 'live', CHADPAY_API_KEY: 'cp_live_1234567890abcdef' },
   });
   assert.equal(disabled.enabled, false);
-  await assert.rejects(() => disabled.createQuote({ amount: 1000, merchantReference: 'FAM-123456' }), { status: 503 });
+  await assert.rejects(() => disabled.createQuote({ amount: 1000, merchantReference: 'FAM-123456', idempotencyKey: 'famipay-quote-123' }), { status: 503 });
   const noKey = createMoovMoneyChadAdapter({
     env: { CHADPAY_MODE: 'sandbox', CHADPAY_API_BASE_URL: baseEnv.CHADPAY_API_BASE_URL },
   });
@@ -40,11 +40,11 @@ test('creates a canonical XAF quote with server-side auth and idempotency', asyn
       body: { data: { id: 'quo_12345678', amount: 1500, currency: 'XAF', merchantReference: 'FAM-123456', status: 'active', expiresAt: future } },
     }], calls),
   });
-  const quote = await client.createQuote({ amount: 1500, merchantReference: 'FAM-123456' });
+  const quote = await client.createQuote({ amount: 1500, merchantReference: 'FAM-123456', idempotencyKey: 'famipay-quote-123' });
   assert.equal(quote.id, 'quo_12345678');
   assert.equal(calls[0].url, 'https://sandbox-api.example.test/v1/quotes');
   assert.equal(calls[0].options.headers.Authorization, 'Bearer ' + baseEnv.CHADPAY_API_KEY);
-  assert.equal(calls[0].options.headers['Idempotency-Key'], 'quote-FAM-123456');
+  assert.equal(calls[0].options.headers['Idempotency-Key'], 'famipay-quote-123');
   assert.deepEqual(JSON.parse(calls[0].options.body), { amount: 1500, currency: 'XAF', merchantReference: 'FAM-123456' });
 });
 
@@ -100,6 +100,22 @@ test('status maps completed, failed and uncertain provider outcomes', async () =
     });
     assert.equal((await client.status('pay_12345678')).status, expected);
   }
+});
+
+test('status synchronization uses a stable idempotency key per minute', async () => {
+  let clock = Date.now();
+  const calls = [];
+  const client = createMoovMoneyChadAdapter({
+    env: baseEnv, now: () => clock,
+    request: fakeRequest([
+      { body: { data: { id: 'pay_12345678', amount: 1500, currency: 'XAF', merchantReference: 'FAM-123456', paymentMethod: 'MOBILE_MONEY', status: 'pending', rail: 'MOOV' } } },
+      { body: { data: { id: 'pay_12345678', amount: 1500, currency: 'XAF', merchantReference: 'FAM-123456', paymentMethod: 'MOBILE_MONEY', status: 'pending', rail: 'MOOV' } } },
+    ], calls),
+  });
+  await client.sync('pay_12345678');
+  clock += 60000;
+  await client.sync('pay_12345678');
+  assert.notEqual(calls[0].options.headers['Idempotency-Key'], calls[1].options.headers['Idempotency-Key']);
 });
 
 test('network ambiguity remains unavailable, never a false payment failure', async () => {
