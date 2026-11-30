@@ -59,7 +59,7 @@ function createApp({
     cors({
       origin: (origin, done) => done(null, !origin || origins.includes(origin)),
       allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
-      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
   app.use(express.json({ limit: "64kb", strict: true }));
