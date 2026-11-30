@@ -1,6 +1,6 @@
 # Firebase Authentication setup
 
-The web and Android-facing auth screens now use Firebase Authentication for email/password, email verification, password recovery, and Chad (+235) phone OTP. Google sign-in is not enabled. Firebase is used only for authentication; Supabase PostgreSQL, Supabase Storage, Render authorization, wallet balances, transactions, payment PINs, and identity records remain unchanged.
+The web and Android-facing auth screens now use Firebase Authentication for email/password, email verification, password recovery, and Chad (+235) phone OTP. Android uses the native Firebase Authentication SDK through Capacitor and Firebase Cloud Messaging through the native FCM SDK; native Firebase Auth persistence remains enabled and the existing encrypted Android session bridge remains fail-closed. Google sign-in is not enabled. Firebase is used only for authentication and push transport; Supabase PostgreSQL, Supabase Storage, Render authorization, wallet balances, transactions, payment PINs, and identity records remain unchanged.
 
 ## Required Render environment variables
 
@@ -21,8 +21,15 @@ Enable Email/Password and Phone providers, keep Google disabled, configure the G
 
 ## Android
 
-The application IDs are `com.famipay.app` for release and `com.famipay.app.preview` for debug. The repository deliberately contains no `google-services.json`, release keystore, or signing fingerprints. Obtain debug SHA-1/SHA-256 with `mobile/android/gradlew signingReport` in an Android SDK environment, obtain release fingerprints from the actual CI keystore, register the matching Firebase Android apps, then place the downloaded `google-services.json` at `mobile/android/app/google-services.json`. Do not hand-author it or commit private signing keys/service-account credentials.
+The application IDs are `com.famipay.app` for release and `com.famipay.app.preview` for debug. The Firebase Android config must be the Firebase Console-generated file at `mobile/android/app/google-services.json` (one file may contain both Android clients). It is not present in this checkout, so Android runtime/release validation remains blocked until the supplied file is restored. Do not hand-author it or commit private signing keys/service-account credentials.
+
+The existing preview signing keystore was retrieved from the `famipay-preview` GitHub release and verified. Register these actual fingerprints for `com.famipay.app.preview` in the Firebase Console:
+
+- SHA-1: `A0:CD:86:5E:08:1A:39:FA:2C:44:20:1B:4D:80:E9:4A:66:C8:70:FA`
+- SHA-256: `28:BC:65:E7:A0:27:87:F8:E5:8F:C0:F4:41:0A:E2:D7:2B:C7:CE:65:CE:37:90:94:F4:1B:5C:A6:5E:40:09:16`
+
+The production `com.famipay.app` release keystore is not available in this sandbox or in the checked-in workflow, so its fingerprints must be obtained from the production CI keystore and registered separately. Do not reuse the preview certificate for production.
 
 ## Checks run
 
-`npm test` passes 113/113 backend tests. `npm --prefix mobile run build` and `npm --prefix mobile test` pass 21/21 mobile tests. Live Firebase registration, verification, password reset, fictional SMS, Render deployment, Supabase migration execution, and GitHub Pages deployment still require the external console/deployment configuration above and were not claimed as live-tested here.
+`npm test` passes 113/113 backend tests. `npm --prefix mobile run build` and `npm --prefix mobile test` pass 22/22 mobile tests. Capacitor sync includes native Firebase Auth and FCM plugins. A local Android Gradle build could not run because this sandbox has no Android SDK; CI builds also require the generated `google-services.json` and the relevant signing keystore. Live Firebase registration, verification, password reset, fictional SMS, FCM delivery, Render deployment, Supabase migration execution, and GitHub Pages deployment still require the external console/deployment configuration above and were not claimed as live-tested here.

@@ -6,6 +6,13 @@
   "android": { "allowMixedContent": false, "backgroundColor": "#005a46" },
   "plugins": {
     "CapacitorHttp": { "enabled": true },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": ["phone"]
+    },
+    "FirebaseMessaging": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
     "SplashScreen": { "launchAutoHide": false, "launchShowDuration": 3000, "backgroundColor": "#005a46", "showSpinner": false },
     "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
   }

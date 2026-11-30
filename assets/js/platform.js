@@ -238,7 +238,10 @@
               get currentUser() { return auth.currentUser; },
               getSession: async () => ({ data: { session: auth.currentUser ? { user: auth.currentUser, access_token: await auth.currentUser.getIdToken() } : null }, error: null }),
               onAuthStateChange: callback => auth.onIdTokenChanged(async user => callback(user ? "SIGNED_IN" : "SIGNED_OUT", user ? { user, access_token: await user.getIdToken() } : null)),
-              signOut: () => auth.signOut(),
+              signOut: async () => {
+                await auth.signOut();
+                if (window.FaminaNativeFirebaseAuth) await window.FaminaNativeFirebaseAuth.signOut();
+              },
             }};
           }
           F.client.auth.onAuthStateChange((event, session) => {

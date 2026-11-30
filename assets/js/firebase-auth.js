@@ -35,7 +35,9 @@
   phone.addEventListener('input', () => { phone.value = phone.value.replace(/^\s*\+235\s*/, ''); });
   const redirect = (path) => { location.replace(path); };
   const session = async user => {
-    const token = await user.getIdToken(true);
+    const token = isNativeAuth
+      ? (await nativeAuth.getIdToken({forceRefresh: true})).token
+      : await user.getIdToken(true);
     await F.refreshUser({ access_token: token, user: { id: user.uid, email: user.email, email_verified: user.emailVerified, phone_number: user.phoneNumber } });
     if (!F.user) throw Error(t('server', 'Could not verify your account. Please try again.'));
     if (isRegistration && !F.user.onboarding_complete) return redirect('famipay-onboarding.html');
@@ -56,12 +58,39 @@
   };
   const app = firebase.app();
   const auth = app.auth();
+  const nativeAuth = window.FaminaNativeFirebaseAuth;
+  const isNativeAuth = Boolean(nativeAuth && window.Capacitor?.isNativePlatform?.());
   let verifier;
+  let nativePhoneVerificationId = null;
+  let nativePhoneListenersReady = false;
+  async function ensureNativePhoneListeners() {
+    if (!isNativeAuth || nativePhoneListenersReady) return;
+    nativePhoneListenersReady = true;
+    await nativeAuth.addListener('phoneCodeSent', event => {
+      nativePhoneVerificationId = event.verificationId;
+    });
+    await nativeAuth.addListener('phoneVerificationCompleted', event => {
+      if (event?.result?.user) session(event.result.user).catch(error => notify(error.message));
+    });
+    await nativeAuth.addListener('phoneVerificationFailed', () => {
+      notify(t('failed', 'Authentication failed. Please try again.'));
+    });
+  }
   function getVerifier() {
     if (!verifier) verifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'invisible' });
     return verifier;
   }
   async function sendPhoneCode(number) {
+    if (isNativeAuth) {
+      await ensureNativePhoneListeners();
+      nativePhoneVerificationId = null;
+      await nativeAuth.signInWithPhoneNumber({phoneNumber: number});
+      confirmationResult = {native: true};
+      resendAt = Date.now() + 60000;
+      $('sent-phone').textContent = number; phoneForm.hidden = true; codeForm.hidden = false; code.focus();
+      notify(t('sent', 'Verification code sent.'), 'success');
+      return;
+    }
     confirmationResult = await auth.signInWithPhoneNumber(number, getVerifier());
     resendAt = Date.now() + 60000;
     $('sent-phone').textContent = number; phoneForm.hidden = true; codeForm.hidden = false; code.focus();
@@ -76,12 +105,17 @@
         if (isRegistration) {
           if (!terms?.checked) throw Error(t('terms_required', 'Please agree to the terms and privacy policy.'));
           if (password.value !== confirm.value) throw Error(t('password_mismatch', 'Passwords do not match.'));
-          const result = await auth.createUserWithEmailAndPassword(value, password.value);
-          await result.user.sendEmailVerification({ url: new URL('verify-email.html', location.href).href });
+          const result = isNativeAuth
+            ? await nativeAuth.createUserWithEmailAndPassword({email: value, password: password.value})
+            : await auth.createUserWithEmailAndPassword(value, password.value);
+          if (isNativeAuth) await nativeAuth.sendEmailVerification({});
+          else await result.user.sendEmailVerification({ url: new URL('verify-email.html', location.href).href });
           notify(label('verification_sent', 'Verification email sent. Please check your inbox.'), 'success');
           return redirect('verify-email.html');
         }
-        const result = await auth.signInWithEmailAndPassword(value, password.value);
+        const result = isNativeAuth
+          ? await nativeAuth.signInWithEmailAndPassword({email: value, password: password.value})
+          : await auth.signInWithEmailAndPassword(value, password.value);
         if (!result.user.emailVerified) return redirect('verify-email.html');
         return session(result.user);
       }
@@ -97,19 +131,28 @@
     e.preventDefault();
     run(e.submitter, async () => {
       if (!confirmationResult || !/^\d{6}$/.test(code.value.trim())) throw Error(t('code', 'Enter the six-digit SMS code.'));
-      const result = await confirmationResult.confirm(code.value.trim());
+      const result = isNativeAuth
+        ? await nativeAuth.confirmVerificationCode({verificationId: nativePhoneVerificationId, verificationCode: code.value.trim()})
+        : await confirmationResult.confirm(code.value.trim());
       if (isRegistration && password.value) {
         if (password.value !== confirm.value) throw Error(t('password_mismatch', 'Passwords do not match.'));
-        await result.user.updatePassword(password.value);
+        if (isNativeAuth) await nativeAuth.updatePassword({newPassword: password.value});
+        else await result.user.updatePassword(password.value);
       }
       await session(result.user);
     });
   });
   $('reset-password')?.addEventListener('click', e => run(e.currentTarget, async () => {
     const value = normaliseEmail(email.value);
-    await auth.sendPasswordResetEmail(value, { url: new URL('login.html?recovery=1', location.href).href });
+    if (isNativeAuth) await nativeAuth.sendPasswordResetEmail({email: value});
+    else await auth.sendPasswordResetEmail(value, { url: new URL('login.html?recovery=1', location.href).href });
     notify(label('password_reset_email_sent', 'Password reset email sent.'), 'success');
   }));
   resetForm?.addEventListener('submit', e => e.preventDefault());
-  F.ready.then(() => { if (auth.currentUser && !isRegistration) session(auth.currentUser).catch(() => {}); });
+  F.ready.then(() => {
+    if (isNativeAuth) nativeAuth.getCurrentUser().then(result => {
+      if (result?.user && !isRegistration) session(result.user).catch(() => {});
+    }).catch(() => {});
+    else if (auth.currentUser && !isRegistration) session(auth.currentUser).catch(() => {});
+  });
 })();

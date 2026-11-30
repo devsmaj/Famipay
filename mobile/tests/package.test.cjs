@@ -4,6 +4,21 @@ test('native package retains the original FAMIPAY identity and local Capacitor a
  const config=JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json')));
  assert.equal(config.appName,'FAMIPAY');assert.equal(config.appId,'com.famipay.app');assert.equal(config.webDir,'www');assert.equal(config.server.url,undefined);
  assert.equal(config.plugins.CapacitorHttp.enabled,true,'shared fetch calls must use the native HTTPS transport');
+ assert.equal(config.plugins.FirebaseAuthentication.skipNativeAuth,false);
+ assert.deepEqual(config.plugins.FirebaseAuthentication.providers,['phone']);
+ assert.deepEqual(config.plugins.FirebaseMessaging.presentationOptions,['badge','sound','alert']);
+});
+test('native bundle exposes Firebase Authentication, secure session storage, and FCM',()=>{
+ const native=fs.readFileSync(path.join(root,'src/native.js'),'utf8');
+ assert(native.includes("@capacitor-firebase/authentication"));
+ assert(native.includes("@capacitor-firebase/messaging"));
+ assert(native.includes('FaminaNativeFirebaseAuth'));
+ assert(native.includes('FaminaNativeMessaging'));
+ const gradle=fs.readFileSync(path.join(root,'android/app/capacitor.build.gradle'),'utf8');
+ assert(gradle.includes('capacitor-firebase-authentication'));
+ assert(gradle.includes('capacitor-firebase-messaging'));
+ const manifest=fs.readFileSync(path.join(root,'android/app/src/main/AndroidManifest.xml'),'utf8');
+ assert(manifest.includes('com.google.firebase.messaging.default_notification_channel_id'));
 });
 test('package contains the website login, signup, verification and unchanged onboarding pages',()=>{
  for(const file of ['famipay-app.html','login.html','register.html','verify-email.html','famipay-onboarding.html'])

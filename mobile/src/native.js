@@ -2,6 +2,8 @@ import {App} from '@capacitor/app';
 import {Browser} from '@capacitor/browser';
 import {Camera} from '@capacitor/camera';
 import {Capacitor, registerPlugin} from '@capacitor/core';
+import {FirebaseAuthentication} from '@capacitor-firebase/authentication';
+import {FirebaseMessaging} from '@capacitor-firebase/messaging';
 import {SplashScreen} from '@capacitor/splash-screen';
 import {createSecureAuthStorage} from './secure-auth-storage.mjs';
 
@@ -11,6 +13,8 @@ if (Capacitor.isNativePlatform()) {
     window.FaminaNativeRuntime = registerPlugin('FamipayRuntime');
     window.FaminaNativeCamera = Camera;
     window.FaminaNativeAuthStorage = createSecureAuthStorage(window.FaminaNativeRuntime);
+    window.FaminaNativeFirebaseAuth = FirebaseAuthentication;
+    window.FaminaNativeMessaging = FirebaseMessaging;
 }
 
 async function handleAuthCallback(value) {
@@ -52,6 +56,29 @@ async function handleAuthCallback(value) {
 
 async function boot() {
     if (!Capacitor.isNativePlatform()) return;
+    const messaging = window.FaminaNativeMessaging;
+    if (messaging) {
+        await messaging.addListener('tokenReceived', event => {
+            if (event?.token) window.dispatchEvent(new CustomEvent('famina-fcm-token', {detail: event}));
+        });
+        await messaging.addListener('notificationReceived', event => {
+            window.dispatchEvent(new CustomEvent('famina-fcm-notification', {detail: event}));
+        });
+        await messaging.addListener('notificationActionPerformed', event => {
+            window.dispatchEvent(new CustomEvent('famina-fcm-action', {detail: event}));
+        });
+        window.FaminaPushNotifications = {
+            async enable() {
+                const permission = await messaging.checkPermissions();
+                if (permission.receive !== 'granted') await messaging.requestPermissions();
+                const result = await messaging.getToken();
+                if (result?.token) window.dispatchEvent(new CustomEvent('famina-fcm-token', {detail: result}));
+                return result?.token || null;
+            },
+            getToken: async () => (await messaging.getToken()).token,
+            deleteToken: () => messaging.deleteToken(),
+        };
+    }
     const syncLanguage = () => window.FaminaDeviceLock.setLanguage({language: window.i18n?.getCurrentLanguage() || 'en'})
         .catch(error => console.error('Could not update device language:', error));
     document.addEventListener('languagechange', syncLanguage);
