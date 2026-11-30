@@ -76,7 +76,7 @@ resend.addEventListener('click',()=>run(async()=>{
  auth=firebase.auth();
  await new Promise((resolve,reject)=>{const off=auth.onAuthStateChanged(()=>{off();resolve();},reject);});
  const params=new URLSearchParams(location.search);
- if(params.get('mode')==='verifyEmail'&&params.get('oobCode')){
+ if(['verifyEmail','verifyAndChangeEmail'].includes(params.get('mode'))&&params.get('oobCode')){
  await auth.applyActionCode(params.get('oobCode'));
  history.replaceState(null,'',location.pathname);
  if(!auth.currentUser){success('login.html');return;}
