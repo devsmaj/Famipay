@@ -75,6 +75,38 @@ test("profile metadata is merged and stored for the authenticated customer", asy
   });
 });
 
+test("profile metadata accepts address landmarks and valid ISO birth dates", async () => {
+  await withServer(async ({ base, writes }) => {
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer test-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: {
+        address_landmark: "Near the central market",
+        address_province: "N'Djamena",
+        date_of_birth: "2003-01-31",
+      } }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.user_metadata.address_landmark, "Near the central market");
+    assert.equal(body.user_metadata.address_province, "N'Djamena");
+    assert.equal(body.user_metadata.date_of_birth, "2003-01-31");
+    assert.equal(writes.length, 1);
+  });
+});
+
+test("profile metadata rejects impossible calendar dates", async () => {
+  await withServer(async ({ base, writes }) => {
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer test-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: { date_of_birth: "2003-02-30" } }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(writes.length, 0);
+  });
+});
+
 test("profile metadata rejects privilege fields and non-FAMIPAY avatar URLs", async () => {
   await withServer(async ({ base, writes }) => {
     const request = metadata => fetch(base + "/api/profile/metadata", {
