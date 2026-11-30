@@ -55,7 +55,7 @@ test('rejects a provider quote whose amount does not match', async () => {
       body: { data: { id: 'quo_12345678', amount: 1, currency: 'XAF', merchantReference: 'FAM-123456', status: 'active', expiresAt: future } },
     }], []),
   });
-  await assert.rejects(() => client.createQuote({ amount: 1500, merchantReference: 'FAM-123456' }), { status: 502 });
+  await assert.rejects(() => client.createQuote({ amount: 1500, merchantReference: 'FAM-123456', idempotencyKey: 'famipay-quote-123' }), { status: 502 });
 });
 
 test('initiates Moov mobile-money payment idempotently and normalizes pending', async () => {
@@ -95,7 +95,7 @@ test('status maps completed, failed and uncertain provider outcomes', async () =
     const client = createMoovMoneyChadAdapter({
       env: baseEnv,
       request: fakeRequest([{
-        body: { data: { id: 'pay_12345678', amount: 1500, currency: 'XAF', merchantReference: 'FAM-123456', status: providerStatus, rail: 'MOOV' } },
+        body: { data: { id: 'pay_12345678', amount: 1500, currency: 'XAF', merchantReference: 'FAM-123456', paymentMethod: 'MOBILE_MONEY', status: providerStatus, rail: 'MOOV' } },
       }], []),
     });
     assert.equal((await client.status('pay_12345678')).status, expected);
