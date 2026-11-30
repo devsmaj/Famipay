@@ -41,9 +41,9 @@ function firebaseError(error) {
   return new ApiError(401, "Please sign in again.");
 }
 
-async function authenticateFirebase(token, { env, db }) {
+async function authenticateFirebase(token, { env, db, verify = verifyFirebaseToken }) {
   if (!token || token.length > 10000) throw new ApiError(401, "Please sign in.");
-  const decoded = await verifyFirebaseToken(token, env);
+  const decoded = await verify(token, env);
   const uid = decoded.uid;
   const existing = await db.rows("firebase_identities", `firebase_uid=eq.${encodeURIComponent(uid)}&select=customer_id`, null, true);
   let customerId = existing?.[0]?.customer_id;
