@@ -92,6 +92,13 @@
                     window.Famina.ready,
                     new Promise((_, reject) => setTimeout(() => reject(new Error('Account verification timed out. Check your connection and try again.')), 15000))
                 ]);
+                if (window.Famina.authError || window.Famina.authState === 'error') {
+                    // A failed server/session check is not the same as a signed-out user.
+                    // Keep the diagnostic visible instead of creating a login redirect loop.
+                    const detail = window.Famina.authError?.message;
+                    showError(detail || 'We could not verify your session. Check your connection and try again.');
+                    return;
+                }
                 if (!window.Famina.user) {
                     setRedirect('login.html');
                     return;
