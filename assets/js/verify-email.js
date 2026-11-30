@@ -7,6 +7,7 @@ const tr = (en,fr,ar) => ({fr,ar}[lang()] || en);
 const msg = (en,fr,ar,state='pending') => {status.removeAttribute('data-i18n');status.textContent=tr(en,fr,ar);status.dataset.state=state;};
 let auth, busy=false, checking=false, finished=false, until=0, timer;
 const pending='famina-pending-email-verification';
+const confirmationText=(key,fallback)=>window.i18n?.t?.('auth.'+key,fallback)||fallback;
 const url=new URL('verify-email.html',location.href).href;
 function controls(){
  const remaining=Math.max(0,Math.ceil((until-Date.now())/1000));
