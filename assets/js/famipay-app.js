@@ -166,7 +166,11 @@
     const helpPath = byId['help-center'] ? 'help-center' : 'my-profile';
     const qrPath = byId['qr-payment'] ? 'qr-payment' : (byId['merchant-qr'] ? 'merchant-qr' : 'my-profile');
     let unreadCount = 0;
-    const avatarCacheKey = 'famipay-avatar:' + (window.Famina?.user?.id || window.Famina?.user?.user_id || 'unknown');
+    let avatarCacheKey = 'famipay-avatar:' + (window.Famina?.user?.id || window.Famina?.user?.user_id || 'unknown');
+    function refreshAvatarCacheKey(){
+        const id=window.Famina?.user?.id||window.Famina?.user?.user_id;
+        if(id)avatarCacheKey='famipay-avatar:'+id;
+    }
     let avatarUrl = safePhoto(window.Famina?.user?.user_metadata?.avatar_url || window.Famina?.user?.user_metadata?.picture || '');
     try { if (!avatarUrl && avatarCacheKey !== 'famipay-avatar:unknown') avatarUrl = safePhoto(localStorage.getItem(avatarCacheKey) || ''); } catch (_) {}
     let balanceHidden = true;
@@ -199,6 +203,7 @@
             // The app shell can render from its cached account before Firebase finishes
             // restoring. Wait for the real client before reading the server profile.
             await window.Famina?.ready;
+            refreshAvatarCacheKey();
             const client=window.Famina?.client;
             if(!client?.auth?.getUser)return;
             const {data,error}=await client.auth.getUser();
@@ -331,13 +336,15 @@
             // This runs while the cached shell is visible. Do not return just because
             // Firebase has not finished creating the authenticated Supabase client.
             await window.Famina?.ready;
+            refreshAvatarCacheKey();
             const client=window.Famina?.client;
             if(!client?.auth?.getSession)return;
             const {data,error}=await client.auth.getSession();
             if(error)throw error;
-            const metadata=data?.session?.user?.user_metadata||profileMetadata();
+            const metadata=data?.session?.user?.user_metadata||{};
+            const savedMetadata=profileMetadata();
             const cached=(()=>{try{return avatarCacheKey==='famipay-avatar:unknown'?'':localStorage.getItem(avatarCacheKey)||'';}catch(_){return '';}})();
-            const next=safePhoto(metadata.avatar_url||metadata.picture||window.Famina?.user?.avatar_url||avatarUrl||cached);
+            const next=safePhoto(metadata.avatar_url||metadata.picture||savedMetadata.avatar_url||savedMetadata.picture||window.Famina?.user?.avatar_url||avatarUrl||cached);
             if(!next)return;
             avatarUrl=next;
             try{if(avatarCacheKey!=='famipay-avatar:unknown')localStorage.setItem(avatarCacheKey,next);}catch(_){}
@@ -1880,6 +1887,7 @@
             const spinner = element('span',null,'fp-button-spinner');done.append(spinner);
             try {
                 await window.Famina?.ready;
+                refreshAvatarCacheKey();
                 const client=window.Famina?.client;
                 if(!client?.auth||!client?.storage)throw new Error('Photo uploads are unavailable. Please try again after your account finishes loading.');
                 const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
