@@ -200,3 +200,5 @@
         margin-bottom: 24px;
     }
 }
+
+.fp-verification-card{text-align:center;color:#153e32}.fp-verification-brand{margin-bottom:28px}.fp-verification-icon{margin:0 auto 22px;width:88px;height:88px;border-radius:50%}.fp-verification-icon svg{width:40px;height:40px}.fp-verification-destination{background:#edf7f1;border-radius:12px;padding:14px;color:#087052;font-weight:700;font-size:16px;overflow-wrap:anywhere}.fp-verification-destination:empty{display:none}.fp-verification-status{position:static;width:auto;height:auto;clip:auto;white-space:normal;overflow:visible;color:#637789;line-height:1.5}.fp-verification-status[data-state=success]{color:#087052}.fp-verification-status[data-state=error]{color:#a52a2a}.fp-verification-actions button{min-height:52px}.fp-verification-card [hidden]{display:none!important}.fp-verification-login:not([hidden]){display:block;background:#087052;color:white;padding:15px;border-radius:10px;margin-top:16px}
