@@ -1,4 +1,4 @@
-const CACHE_NAME = 'famipay-public-v1';
+const CACHE_NAME = 'famipay-public-v2-auth-refresh-fix';
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil((async () => {
   for (const name of await caches.keys()) {
