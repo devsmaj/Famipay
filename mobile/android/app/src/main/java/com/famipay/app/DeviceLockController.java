@@ -78,7 +78,25 @@ final class DeviceLockController {
         cover.setLayoutDirection(TextUtils.getLayoutDirectionFromLocale(Locale.forLanguageTag(language)));
     }
     private int minutes() { return preferences.getInt("minutes", 0); }
-    private boolean biometricAvailable() {\n        int authenticators = Build.VERSION.SDK_INT >= 30 ? BiometricManager.Authenticators.BIOMETRIC_STRONG : BiometricManager.Authenticators.BIOMETRIC_WEAK;\n        return BiometricManager.from(activity).canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS;\n    }\n    private void requestPinFallback() {\n        authenticating = false;\n        cover.setVisibility(View.GONE);\n        activity.getBridge().getWebView().setVisibility(View.VISIBLE);\n        activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);\n        activity.getBridge().getWebView().evaluateJavascript("(function(){var n=0;function show(){if(window.FaminaAppLock&&window.FaminaAppLock.show){window.FaminaAppLock.show();return;}if(++n<80)setTimeout(show,250);}show();})()", null);\n    }\n    void completePinUnlock() {\n        if (!locked) throw new IllegalStateException("FAMIPAY is not locked.");\n        locked = false;\n        authenticating = false;\n        backgroundAt = -1;\n        hideCover();\n    }\n    private boolean available() {
+    private boolean biometricAvailable() {
+        int authenticators = Build.VERSION.SDK_INT >= 30 ? BiometricManager.Authenticators.BIOMETRIC_STRONG : BiometricManager.Authenticators.BIOMETRIC_WEAK;
+        return BiometricManager.from(activity).canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS;
+    }
+    private void requestPinFallback() {
+        authenticating = false;
+        cover.setVisibility(View.GONE);
+        activity.getBridge().getWebView().setVisibility(View.VISIBLE);
+        activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        activity.getBridge().getWebView().evaluateJavascript("(function(){var n=0;function show(){if(window.FaminaAppLock&&window.FaminaAppLock.show){window.FaminaAppLock.show();return;}if(++n<80)setTimeout(show,250);}show();})()", null);
+    }
+    void completePinUnlock() {
+        if (!locked) throw new IllegalStateException("FAMIPAY is not locked.");
+        locked = false;
+        authenticating = false;
+        backgroundAt = -1;
+        hideCover();
+    }
+    private boolean available() {
         KeyguardManager manager = (KeyguardManager)activity.getSystemService(Context.KEYGUARD_SERVICE);
         return manager != null && manager.isDeviceSecure();
     }
