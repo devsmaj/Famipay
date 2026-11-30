@@ -247,6 +247,7 @@
               signOut: async () => {
                 await auth.signOut();
                 if (window.FaminaNativeFirebaseAuth) await window.FaminaNativeFirebaseAuth.signOut();
+                return { error: null };
               },
             }};
           }
