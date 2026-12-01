@@ -238,7 +238,7 @@
       id: null,
       uid: user.uid,
       email: user.email || null,
-      email_verified: Boolean(user.isEmailVerified ?? user.emailVerified),
+      email_verified: Boolean(user.isEmailVerified !== undefined ? user.isEmailVerified : user.emailVerified),
       phone_number: user.phoneNumber || null,
       user_metadata: F.user?.user_metadata || {},
     } : null;
