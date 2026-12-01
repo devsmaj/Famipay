@@ -223,6 +223,92 @@
     return restoring;
   }
   let booting = null, queuedAuth = false, queuedForce = false, observedToken;
+  function nativeFirebaseClient(config, nativeAuth) {
+    let currentNativeUser = null;
+    const nativeUser = async () => {
+      currentNativeUser = (await nativeAuth.getCurrentUser())?.user || null;
+      return currentNativeUser;
+    };
+    const nativeToken = async (forceRefresh = false) => {
+      const result = await nativeAuth.getIdToken({forceRefresh});
+      return result?.token || null;
+    };
+    let dataToken = null, dataTokenUntil = 0;
+    const customerUser = user => user ? {
+      id: null,
+      uid: user.uid,
+      email: user.email || null,
+      email_verified: Boolean(user.isEmailVerified ?? user.emailVerified),
+      phone_number: user.phoneNumber || null,
+      user_metadata: F.user?.user_metadata || {},
+    } : null;
+    const getDataToken = async () => {
+      const user = await nativeUser();
+      if (!user) return null;
+      if (dataToken && Date.now() < dataTokenUntil) return dataToken;
+      const firebaseToken = await nativeToken();
+      const result = await request("auth/session", {}, firebaseToken, false);
+      if (!result?.access_token) throw Error("Could not authorize customer data access.");
+      dataToken = result.access_token;
+      dataTokenUntil = Date.now() + Math.min(230000, (Number(result.expires_in) || 240) * 1000 - 10000);
+      return dataToken;
+    };
+    const dataClient = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey, {
+      accessToken: getDataToken,
+      auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false},
+    });
+    const authCompat = {
+      get currentUser() { return currentNativeUser; },
+      getUser: async () => ({data: {user: customerUser(await nativeUser())}, error: null}),
+      getSession: async () => {
+        const user = await nativeUser();
+        return {data: {session: user ? {user: customerUser(user), access_token: await nativeToken()} : null}, error: null};
+      },
+      onAuthStateChange: callback => {
+        let active = true;
+        const emit = async event => {
+          if (!active) return;
+          const user = event?.user || null;
+          currentNativeUser = user;
+          const token = user ? await nativeToken() : null;
+          callback(user ? "SIGNED_IN" : "SIGNED_OUT", user ? {
+            user: customerUser(user),
+            access_token: token,
+          } : null);
+        };
+        const listeners = [
+          nativeAuth.addListener("authStateChange", emit),
+          nativeAuth.addListener("idTokenChange", emit),
+        ];
+        return {unsubscribe: () => { active = false; Promise.all(listeners).then(handles => handles.forEach(handle => handle?.remove?.())); }};
+      },
+      updateUser: async payload => {
+        if (payload?.password) await nativeAuth.updatePassword({newPassword: payload.password});
+        if (payload?.email) await nativeAuth.verifyBeforeUpdateEmail({newEmail: payload.email});
+        if (payload?.data && Object.keys(payload.data).length) {
+          const token = await nativeToken();
+          const result = await request("profile/metadata", {
+            method: "PATCH",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({metadata: payload.data}),
+          }, token);
+          F.user = {...(F.user || {}), user_metadata: {...(F.user?.user_metadata || {}), ...(result.user_metadata || payload.data)}};
+          emitAuth();
+        }
+        return {data: {user: customerUser(await nativeUser())}, error: null};
+      },
+      resetPasswordForEmail: async email => { await nativeAuth.sendPasswordResetEmail({email}); return {data: {}, error: null}; },
+      signOut: async () => { dataToken = null; dataTokenUntil = 0; currentNativeUser = null; await nativeAuth.signOut(); return {error: null}; },
+    };
+    F.firebase = true;
+    return new Proxy(dataClient, {
+      get(target, property) {
+        if (property === "auth") return authCompat;
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  }
   function initialize() {
     if (booting) return booting;
     booting = (async () => {
@@ -230,7 +316,10 @@
       try {
         if (!F.client) {
           F.config = await request("/config");
-          if (!window.firebase || !window.FAMINA_FIREBASE_CONFIG) {
+          if (window.FaminaNativeFirebaseAuth && window.Capacitor?.isNativePlatform?.()) {
+            if (!window.supabase?.createClient || !F.config.configured) throw Error("Authentication setup is incomplete.");
+            F.client = nativeFirebaseClient(F.config, window.FaminaNativeFirebaseAuth);
+          } else if (!window.firebase || !window.FAMINA_FIREBASE_CONFIG) {
             // Test harnesses may inject the old SDK; deployed pages never load it.
             if (!window.supabase || !F.config.configured) throw Error("Authentication setup is incomplete.");
             F.client = window.supabase.createClient(F.config.supabaseUrl, F.config.supabaseAnonKey, {auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
