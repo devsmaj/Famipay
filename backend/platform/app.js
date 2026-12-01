@@ -386,7 +386,7 @@ function createApp({
     const phone = chadPhone(req.user.phone || req.user.phone_number || "");
     if (!phone) throw new ApiError(409, "Add a verified Chad mobile number to your profile first.");
     res.set("Cache-Control", "no-store").json({
-      account: { phone: "+" + phone, currency: "XAF", sandbox: true },
+      account_number: phone.replace(/^\+?235/, ""), account_holder_name: req.user.full_name || req.user.name || "", phone: "+" + phone.replace(/^\+/, ""), currency: "XAF", sandbox: true,
     });
   }));
   app.post("/api/receiving/requests", role("customer"), run(async (req, res) => {
@@ -395,13 +395,28 @@ function createApp({
     const request = await db.rpc("famipay_receive_request_create", {
       p_user: req.user.id, p_amount: amount, p_note: note || null,
     }, req.token);
-    res.status(201).set("Cache-Control", "no-store").json({ request, sandbox: true });
+    res.status(201).set("Cache-Control", "no-store").json(Array.isArray(request) ? request[0] : request);
   }));
   app.get("/api/receiving/requests", role("customer"), run(async (req, res) => {
     const rows = await db.rows("famipay_receive_requests",
       "select=id,amount,currency,note,status,created_at&user_id=eq." +
       encodeURIComponent(req.user.id) + "&order=created_at.desc&limit=100", req.token);
-    res.set("Cache-Control", "no-store").json({ requests: rows, sandbox: true });
+    res.set("Cache-Control", "no-store").json({ items: rows, sandbox: true });
+  }));
+
+  app.get("/api/receiving/requests/:id", role("customer"), run(async (req, res) => {
+    const id = uuid(req.params.id);
+    const rows = await db.rows("famipay_receive_requests", "select=id,amount,currency,note,status,created_at&id=eq." + id + "&user_id=eq." + encodeURIComponent(req.user.id), req.token);
+    if (!rows?.length) throw new ApiError(404, "Payment request not found.");
+    res.set("Cache-Control", "no-store").json(rows[0]);
+  }));
+  app.post("/api/receiving/requests/:id/cancel", role("customer"), run(async (req, res) => {
+    const id = uuid(req.params.id);
+    const rows = await db.call("/rest/v1/famipay_receive_requests?id=eq." + id + "&user_id=eq." + encodeURIComponent(req.user.id) + "&status=eq.open", {
+      method: "PATCH", service: true, body: { status: "cancelled" }, extraHeaders: { Prefer: "return=representation" },
+    });
+    if (!rows?.length) throw new ApiError(409, "Open payment request not found.");
+    res.set("Cache-Control", "no-store").json(rows[0]);
   }));
 
   app.get("/api/identity/status", run(async (req,res) => {
