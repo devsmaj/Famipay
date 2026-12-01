@@ -9,6 +9,7 @@
         {group:'Money',title:'Send Money',id:'send-money'},
         {group:'Money',title:'Bank Transfer',id:'bank-transfer'},
         {group:'Money',title:'Mobile Money',id:'mobile-money'},
+        {group:'Money',title:'Mobile Money History',id:'mobile-money-history'},
         {group:'Money',title:'Review Payment',id:'review-payment'},
         {group:'Money',title:'Transaction Receipt',id:'transaction-receipt'},
         {group:'Money',title:'Transaction History',id:'transaction-history'},
@@ -27,6 +28,8 @@
         {group:'Payments',title:'Airtime receipt',id:'airtime-receipt'},
         {group:'Payments',title:'Airtime history',id:'airtime-history'},
         {group:'Payments',title:'Mobile Data',id:'mobile-data'},
+        {group:'Payments',title:'Mobile Data review',id:'mobile-data-review'},
+        {group:'Payments',title:'Mobile Data history',id:'mobile-data-history'},
         {group:'Payments',title:'Pay Bills',id:'pay-bills'},
         {group:'Payments',title:'Bill Details',id:'bill-details'},
         {group:'Payments',title:'QR Payment',id:'qr-payment'},
@@ -962,18 +965,18 @@
         function home(){root.replaceChildren();const hero=card();hero.style.background='#e3f3eb';hero.append(svgIcon('help'),element('h2',tr('How can we help?')),element('p',tr('Find answers or contact FAMIPAY support.')));root.append(hero);const search=element('input');search.type='search';search.placeholder=tr('Search for help');search.setAttribute('aria-label',search.placeholder);search.style.cssText='width:100%;padding:14px;border:1px solid #dce5df;border-radius:12px;background:white;color:#172d25';root.append(search);heading('What do you need help with?');const grid=element('div');grid.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px';root.append(grid);const paint=()=>{grid.replaceChildren();const q=search.value.toLowerCase();topics.filter(t=>(tr(t[0])+' '+tr(t[2])).toLowerCase().includes(q)).forEach(t=>{const b=button(t[0],()=>article(t));b.style.cssText+=';min-height:88px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:12px;color:#172d25';const icon=dashboardServiceIcon(t[1]);if(icon)b.prepend(icon);grid.append(b);});if(!grid.children.length)grid.append(element('p',tr('No matching questions.')));};search.oninput=paint;paint();heading('Popular questions');const faq=card();topics.slice(0,3).forEach(t=>{const b=button(t[2],()=>article(t));b.style.width='100%';faq.append(b);});root.append(faq);heading('Contact us');const c=card();[['Chat with us',contact],['Submit a complaint',contact],['My support requests',history],['Report fraud',contact]].forEach(([label,fn])=>{const b=button(label,fn);b.style.width='100%';c.append(b);});root.append(c);const safe=card();safe.append(element('p',tr('FAMIPAY will never ask for your password, payment PIN or verification code.')));root.append(safe);}
         home();
     }
-    function renderRealTransactions(container){
+    function renderRealTransactions(container, serviceFilter=null){
         const root=element('section');root.style.cssText='background:#f5f6f8;padding:12px;min-height:75dvh';container.append(root);
         const card=()=>{const c=element('section');c.style.cssText='background:white;border-radius:16px;padding:18px;margin-bottom:12px';return c;};
         const button=(label,fn)=>{const b=element('button',translateText(label),'fp-native-primary');b.type='button';b.style.cssText='width:100%;border-radius:30px;margin-top:12px';b.onclick=fn;return b;};
         const money=n=>window.i18n?.formatCurrency(n,'XAF')||Number(n).toLocaleString('en')+' FCFA';
-        const status=t=>translateText(({successful:'Successful',pending:'Payment pending',processing:'Payment processing',requires_otp:'Complete authorization on your phone',failed:'Payment failed',expired:'Payment expired',cancelled:'Payment cancelled',reversed:'Payment reversed',reconciliation_required:'Payment status is being reconciled',initiated:'Awaiting authorization',authorized:'Awaiting authorization'})[t.status]||'Status unavailable');
+        const status=t=>translateText(({succeeded:'Successful',successful:'Successful',pending:'Payment pending',processing:'Payment processing',requires_otp:'Complete authorization on your phone',failed:'Payment failed',expired:'Payment expired',cancelled:'Payment cancelled',reversed:'Payment reversed',reconciliation_required:'Payment status is being reconciled',initiated:'Awaiting authorization',authorized:'Awaiting authorization'})[t.status]||'Status unavailable');
         const fields=t=>[['Recipient',t.recipient],['Transaction Type',t.direction==='deposit'?'Deposit':'Withdrawal'],['Payment Provider','Moov Money'],['Amount',money(t.amount)],['Fee',money(t.fee)],['Total debit',money(t.total_debit ?? (t.direction==='withdrawal'?t.amount+t.fee:t.amount))],['Transaction No.',t.id],['Transaction Date',t.created_at?(window.i18n?.formatDateTime(t.created_at)||t.created_at):translateText('Not available')],['Provider Reference',t.provider_reference||translateText('Not available')],['Environment',t.sandbox?'Sandbox':'Not available']];
         function detail(t,share=false){root.replaceChildren();const top=card();top.style.textAlign='center';top.append(element('h2',share?'FAMIPAY — Transaction Receipt':'Transaction Details'),element('h1',money(t.amount)),element('p',status(t)));top.lastChild.style.color=t.status==='successful'?'#008653':'#66736e';if(t.sandbox)top.append(element('p',translateText('SANDBOX — no real funds')));root.append(top);const body=card();fields(t).forEach(([k,v])=>{const row=element('div');row.style.cssText='display:flex;justify-content:space-between;gap:16px;padding:12px 0;overflow-wrap:anywhere';const label=element('span',translateText(k));label.style.color='#888';const value=element('span',String(v));value.style.textAlign='end';row.append(label,value);if(k==='Transaction No.'&&navigator.clipboard){const copy=element('button','Copy');copy.type='button';copy.onclick=()=>navigator.clipboard.writeText(String(v)).catch(()=>{});row.append(copy);}body.append(row);});root.append(body);
         if(!share){root.append(button('Share Receipt',()=>detail(t,true)));}else{root.append(button('Share as image',()=>exportReceipt(t,'png')),button('Share as PDF',()=>exportReceipt(t,'pdf')));}root.append(button('Back',()=>share?detail(t):load()));}
         async function exportReceipt(t,kind){try{const canvas=document.createElement('canvas');canvas.width=900;canvas.height=1100;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,900,1100);ctx.fillStyle='#008653';ctx.font='bold 42px sans-serif';ctx.fillText('FAMIPAY',48,80);ctx.font='bold 46px sans-serif';ctx.fillText(money(t.amount),48,165);ctx.font='30px sans-serif';ctx.fillStyle='#222';ctx.fillText(status(t),48,220);let y=300;for(const [k,v] of fields(t)){ctx.font='22px sans-serif';ctx.fillStyle='#777';ctx.fillText(k,48,y);ctx.fillStyle='#222';ctx.font='25px sans-serif';ctx.fillText(String(v),48,y+35,804);y+=95;}let blob;if(kind==='png'){blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));}else{const jpeg=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1]);let pdf='%PDF-1.4\n',offsets=[0];const add=(n,x)=>{offsets[n]=pdf.length;pdf+=n+' 0 obj\n'+x+'\nendobj\n';};add(1,'<< /Type /Catalog /Pages 2 0 R >>');add(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');add(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 450 550] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');add(4,'<< /Type /XObject /Subtype /Image /Width 900 /Height 1100 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n'+jpeg+'\nendstream');const stream='q 450 0 0 550 0 0 cm /Im0 Do Q';add(5,'<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');const xref=pdf.length;pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';blob=new Blob([Uint8Array.from(pdf,c=>c.charCodeAt(0))],{type:'application/pdf'});}const file=new File([blob],'FAMIPAY-receipt.'+kind,{type:blob.type});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});}else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}}catch(e){if(e.name!=='AbortError'){const sheet=openBottomSheet('Unable to share receipt',[]);sheet.append(element('p',translateText('Please try again.')));}}}
         let pollCount=0;
-        async function load(){root.replaceChildren(element('p',translateText('Loading transactions…')));try{const rows=await window.Famina.api('/transactions',{method:'GET'});if(!Array.isArray(rows))throw Error('Invalid response');root.replaceChildren();if(!rows.length)root.append(element('p',translateText('No transactions yet.')));rows.forEach(t=>{const c=card();c.append(element('h3',money(t.amount)),element('p',status(t)),element('p',String(t.recipient)));if(t.sandbox)c.append(element('p',translateText('SANDBOX — no real funds')));c.append(button('Transaction Details',()=>detail(t)));root.append(c);});if(rows.some(t=>['pending','processing','requires_otp','reconciliation_required'].includes(t.status))&&pollCount++<24&&root.isConnected)setTimeout(async()=>{await Promise.all(rows.filter(t=>['pending','processing','requires_otp','reconciliation_required'].includes(t.status)).map(t=>window.Famina.api(`/payments/${encodeURIComponent(t.id)}`,{method:'GET',background:true}).catch(()=>null)));if(root.isConnected)load();},7000);}catch(e){root.replaceChildren(button('Retry',load));const sheet=openBottomSheet('Transactions unavailable',[]);sheet.append(element('p',translateText('Unable to load transaction history.')));}}
+        async function load(){root.replaceChildren(element('p',translateText('Loading transactions…')));try{const allRows=await window.Famina.api('/transactions',{method:'GET'});if(!Array.isArray(allRows))throw Error('Invalid response');const rows=serviceFilter?allRows.filter(t=>t.service===serviceFilter):allRows;root.replaceChildren();if(!rows.length)root.append(element('p',translateText('No transactions yet.')));rows.forEach(t=>{const c=card();c.append(element('h3',money(t.amount)),element('p',status(t)),element('p',String(t.recipient)));if(t.sandbox)c.append(element('p',translateText('SANDBOX — no real funds')));c.append(button('Transaction Details',()=>detail(t)));root.append(c);});if(rows.some(t=>['pending','processing','requires_otp','reconciliation_required'].includes(t.status))&&pollCount++<24&&root.isConnected)setTimeout(async()=>{await Promise.all(rows.filter(t=>['pending','processing','requires_otp','reconciliation_required'].includes(t.status)).map(t=>window.Famina.api(`/payments/${encodeURIComponent(t.id)}`,{method:'GET',background:true}).catch(()=>null)));if(root.isConnected)load();},7000);}catch(e){root.replaceChildren(button('Retry',load));const sheet=openBottomSheet('Transactions unavailable',[]);sheet.append(element('p',translateText('Unable to load transaction history.')));}}
         load();
     }
 
@@ -3128,9 +3131,197 @@
         page.append(note);container.append(page);
     }
 
+
+    // Mobile Data: compact live-catalog UI. Offers are never seeded in the client.
+    function renderMobileMoneyHome(container) {
+        const page = element('section', null, 'fp-mobile-money-page');
+        const header = element('header', null, 'fp-mobile-money-header');
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'fp-mobile-money-back';
+        back.setAttribute('aria-label', translateText('Back'));
+        back.append(svgIcon('arrow-left'));
+        back.onclick = () => navigateBack();
+        const title = element('h1', translateText('Mobile Money'));
+        const history = document.createElement('button');
+        history.type = 'button';
+        history.className = 'fp-mobile-money-history';
+        history.textContent = translateText('History');
+        history.onclick = () => navigate('mobile-money-history');
+        header.append(back, title, history);
+        page.append(header);
+
+        const content = element('div', null, 'fp-mobile-money-content');
+        const illustration = document.createElement('div');
+        illustration.className = 'fp-mobile-money-illustration';
+        illustration.setAttribute('role', 'img');
+        illustration.setAttribute('aria-label', translateText('Mobile money transfers illustration'));
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 340 220');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.innerHTML = '<path d="M35 163c-18-39 9-111 55-128 39-15 71 15 111 8 48-8 91 10 103 53 14 48-19 99-69 111-60 15-177 7-200-44Z" fill="#E8F6EF"/><circle cx="263" cy="55" r="27" fill="#C9EBDD"/><circle cx="68" cy="65" r="12" fill="#B4E4D0"/><rect x="111" y="25" width="101" height="171" rx="19" fill="#075F48"/><rect x="119" y="35" width="85" height="146" rx="12" fill="#F9FFFC"/><rect x="145" y="187" width="34" height="4" rx="2" fill="#A9E2CC"/><rect x="132" y="57" width="59" height="12" rx="6" fill="#D8F0E5"/><rect x="132" y="79" width="59" height="46" rx="9" fill="#E8F6EF"/><path d="M145 111V101a16 16 0 0 1 32 0v10" fill="none" stroke="#00865F" stroke-width="5" stroke-linecap="round"/><rect x="140" y="103" width="42" height="30" rx="7" fill="#00865F"/><circle cx="161" cy="117" r="4" fill="#fff"/><circle cx="244" cy="145" r="42" fill="#00865F"/><circle cx="244" cy="145" r="31" fill="#16A878"/><path d="M244 121v48m-16-32 16-16 16 16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 157h27m-10-10 10 10-10 10" fill="none" stroke="#00865F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="278" cy="92" r="7" fill="#00865F"/>';
+        illustration.append(svg);
+        content.append(illustration);
+
+        const intro = element('div', null, 'fp-mobile-money-intro');
+        intro.append(element('h2', translateText('Move money with Moov Money')), element('p', translateText('Add money to your FAMIPAY wallet or withdraw securely through Moov Money.')));
+        content.append(intro);
+
+        const actions = element('div', null, 'fp-mobile-money-actions');
+        const makeAction = (id, heading, description, iconName) => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'fp-mobile-money-action';
+            card.setAttribute('aria-label', translateText(heading));
+            const icon = element('span', null, 'fp-mobile-money-action-icon');
+            icon.append(svgIcon(iconName));
+            const copy = element('span', null, 'fp-mobile-money-action-copy');
+            copy.append(element('strong', translateText(heading)), element('small', translateText(description)));
+            const arrow = element('span', null, 'fp-mobile-money-action-arrow');
+            arrow.append(svgIcon('chevron-right'));
+            card.append(icon, copy, arrow);
+            card.onclick = () => navigate(id);
+            return card;
+        };
+        actions.append(
+            makeAction('add-money', 'Add Money', 'Add money to your FAMIPAY wallet.', 'wallet'),
+            makeAction('withdraw', 'Withdraw', 'Withdraw securely to your Moov Money number.', 'arrow-up-right')
+        );
+        content.append(actions);
+
+        const provider = element('section', null, 'fp-mobile-money-provider');
+        const providerBrand = element('div', null, 'fp-mobile-money-provider-brand');
+        const logoWrap = element('span', null, 'fp-mobile-money-logo-wrap');
+        const logo = document.createElement('img');
+        logo.src = 'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg';
+        logo.alt = 'Moov Africa official logo';
+        logo.loading = 'eager';
+        logo.referrerPolicy = 'no-referrer';
+        const logoFallback = element('strong', 'moov', 'fp-mobile-money-logo-fallback');
+        logo.onerror = () => { logo.hidden = true; logoFallback.hidden = false; };
+        logoFallback.hidden = true;
+        logoWrap.append(logo, logoFallback);
+        const brandCopy = element('span', null, 'fp-mobile-money-provider-copy');
+        brandCopy.append(element('strong', translateText('Moov Money')), element('small', translateText('Chad · XAF / FCFA')));
+        providerBrand.append(logoWrap, brandCopy);
+        const availability = element('span', translateText('Checking availability…'), 'fp-mobile-money-availability');
+        availability.setAttribute('role', 'status');
+        availability.setAttribute('aria-live', 'polite');
+        provider.append(providerBrand, availability);
+        content.append(provider);
+
+        const note = element('p', translateText('Sandbox transactions only. Real-money payments remain disabled.'), 'fp-mobile-money-sandbox-note');
+        content.append(note);
+        page.append(content);
+        container.append(page);
+
+        if (window.Famina?.api) {
+            window.Famina.api('/config', {method:'GET', background:true}).then(config => {
+                if (!page.isConnected) return;
+                const moov = config?.payments?.find(item => item.id === 'moov_money');
+                availability.textContent = moov?.enabled && moov?.sandbox
+                    ? translateText('Moov Money sandbox available')
+                    : translateText('Moov Money sandbox unavailable');
+                availability.classList.toggle('is-available', Boolean(moov?.enabled && moov?.sandbox));
+            }).catch(() => {
+                if (page.isConnected) availability.textContent = translateText('Provider availability unavailable');
+            });
+        } else {
+            availability.textContent = translateText('Provider availability unavailable');
+        }
+    }
+
+    function renderMobileData(container) {
+        const page=element('section',null,'fp-mobile-data-page');
+        const state={provider:'airtel',phone:'',category:'Popular',view:'grid',bundles:[],loading:false};
+        const networks=[
+            {id:'airtel',name:'Airtel Chad',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg'},
+            {id:'moov',name:'Moov Africa',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg'}
+        ];
+        const header=element('header',null,'fp-mobile-data-header');
+        const back=element('button','‹','fp-mobile-data-back');back.type='button';back.setAttribute('aria-label','Back');back.onclick=()=>navigateBack();
+        const title=element('h1',translateText('Mobile Data'));
+        const history=element('button',translateText('History'),'fp-mobile-data-history');history.type='button';history.onclick=()=>navigate('mobile-data-history');
+        header.append(back,title,history);page.append(header);
+        const recipient=element('section',null,'fp-mobile-data-recipient');
+        const shell=element('div',null,'fp-mobile-data-number-shell');
+        const row=element('div',null,'fp-mobile-data-number-row');
+        const networkButton=document.createElement('button');networkButton.type='button';networkButton.className='fp-mobile-data-network';networkButton.setAttribute('aria-label',translateText('Choose mobile network'));networkButton.setAttribute('aria-expanded','false');
+        const logo=document.createElement('img');logo.className='fp-mobile-data-logo';logo.alt='Airtel Chad';logo.src=networks[0].logo;
+        const networkChevron=element('span','⌄','fp-mobile-data-chevron');networkButton.append(logo,networkChevron);
+        const prefix=element('span','+235','fp-mobile-data-prefix');
+        const phone=document.createElement('input');phone.type='tel';phone.inputMode='numeric';phone.autocomplete='tel-national';phone.maxLength=9;phone.placeholder='66 12 34 56';phone.setAttribute('aria-label',translateText('Chad mobile number'));
+        const savedButton=document.createElement('button');savedButton.type='button';savedButton.className='fp-mobile-data-saved';savedButton.setAttribute('aria-label',translateText('Registered and recent numbers'));savedButton.setAttribute('aria-expanded','false');savedButton.append(element('span','⌄','fp-mobile-data-chevron'));
+        const contactButton=document.createElement('button');contactButton.type='button';contactButton.className='fp-mobile-data-contact';contactButton.setAttribute('aria-label',translateText('Choose from contacts'));contactButton.append(svgIcon('profile'));
+        row.append(networkButton,prefix,phone,savedButton,contactButton);
+        const networkMenu=element('div',null,'fp-mobile-data-popover');networkMenu.hidden=true;
+        const savedMenu=element('div',null,'fp-mobile-data-popover fp-mobile-data-saved-menu');savedMenu.hidden=true;
+        shell.append(row,networkMenu,savedMenu);recipient.append(shell);
+        const phoneError=element('p','','fp-mobile-data-error');phoneError.setAttribute('role','alert');
+        const contactStatus=element('p','','fp-mobile-data-contact-status');contactStatus.setAttribute('role','status');
+        recipient.append(phoneError,contactStatus);page.append(recipient);
+        const banner=element('section',null,'fp-mobile-data-banner');
+        const bannerCopy=element('div',null,'fp-mobile-data-banner-copy');
+        bannerCopy.append(element('h2',translateText('Stay connected')),element('p',translateText('Internet bundles for every day.')),element('strong',translateText('Powered by FAMIPAY')));
+        const bannerMark=element('span','◉','fp-mobile-data-banner-mark');banner.append(bannerCopy,bannerMark);page.append(banner);
+        const plans=element('section',null,'fp-mobile-data-plans');
+        const plansHead=element('div',null,'fp-mobile-data-plans-head');plansHead.append(element('h2',translateText('Data Plans')));
+        const viewTools=element('div',null,'fp-mobile-data-view-tools');
+        const gridButton=element('button','▦','fp-mobile-data-view is-active');gridButton.type='button';gridButton.setAttribute('aria-label',translateText('Grid view'));
+        const listButton=element('button','☷','fp-mobile-data-view');listButton.type='button';listButton.setAttribute('aria-label',translateText('List view'));
+        viewTools.append(gridButton,listButton);plansHead.append(viewTools);plans.append(plansHead);
+        const categories=element('div',null,'fp-mobile-data-categories');
+        const categoryNames=['Popular','Daily','Weekly','Monthly','Night'];
+        const categoryButtons=new Map();
+        categoryNames.forEach(name=>{const button=element('button',translateText(name),'fp-mobile-data-category'+(name===state.category?' is-active':''));button.type='button';button.onclick=()=>{state.category=name;categoryButtons.forEach((b,k)=>b.classList.toggle('is-active',k===name));loadBundles();};categoryButtons.set(name,button);categories.append(button);});
+        plans.append(categories);
+        const status=element('div',translateText('Loading available data bundles…'),'fp-mobile-data-status');status.setAttribute('role','status');
+        const bundleGrid=element('div',null,'fp-mobile-data-grid');plans.append(status,bundleGrid);page.append(plans);container.append(page);
+        const digits=value=>String(value||'').replace(/\D/g,'');
+        const normalise=value=>{let n=digits(value);if(n.startsWith('00235')&&n.length===13)n=n.slice(5);else if(n.startsWith('235')&&n.length===11)n=n.slice(3);return /^\d{8}$/.test(n)?n:'';};
+        const format=value=>String(value||'').replace(/\D/g,'').slice(0,8).replace(/(\d{2})(?=\d)/g,'$1 ').trim();
+        const setPhone=value=>{state.phone=normalise(value);phone.value=format(state.phone);phoneError.textContent=state.phone?'':translateText('Enter a valid 8-digit Chad phone number (+235).');};
+        const closeMenus=()=>{networkMenu.hidden=true;savedMenu.hidden=true;networkButton.setAttribute('aria-expanded','false');savedButton.setAttribute('aria-expanded','false');};
+        const toggle=(menu,button)=>{const opening=menu.hidden;closeMenus();if(opening){menu.hidden=false;button.setAttribute('aria-expanded','true');}};
+        const renderNetworkMenu=()=>{networkMenu.replaceChildren();networks.forEach(item=>{const option=document.createElement('button');option.type='button';option.className='fp-mobile-data-option'+(state.provider===item.id?' is-selected':'');const img=document.createElement('img');img.src=item.logo;img.alt='';option.append(img,element('strong',translateText(item.name)));if(state.provider===item.id)option.append(element('span','✓'));option.onclick=()=>{state.provider=item.id;logo.src=item.logo;logo.alt=item.name;closeMenus();renderNetworkMenu();loadBundles();};networkMenu.append(option);});};
+        const recent=()=>{try{return JSON.parse(sessionStorage.getItem('famipay-airtime-recent-numbers')||'[]').filter(n=>/^\d{8}$/.test(n));}catch{return[];}};
+        const renderSaved=()=>{savedMenu.replaceChildren();const user=window.Famina?.user||{};const registered=normalise(user.phone||user.phone_number||'');const items=[];if(registered)items.push({number:registered,label:translateText('Me')});recent().filter(n=>n!==registered).slice(0,5).forEach(number=>items.push({number,label:translateText('Recent')}));if(!items.length)savedMenu.append(element('p',translateText('No registered or recent numbers available.')));items.forEach(item=>{const b=document.createElement('button');b.type='button';b.className='fp-mobile-data-option';b.append(element('small',item.label),element('strong','+235 '+format(item.number)));b.onclick=()=>{setPhone(item.number);closeMenus();};savedMenu.append(b);});};
+        renderNetworkMenu();networkButton.onclick=()=>toggle(networkMenu,networkButton);savedButton.onclick=()=>{renderSaved();toggle(savedMenu,savedButton);};
+        phone.oninput=()=>{let n=digits(phone.value);if(n.startsWith('00235')&&n.length===13)n=n.slice(5);else if(n.startsWith('235')&&n.length===11)n=n.slice(3);state.phone=n.slice(0,8);const shown=format(state.phone);if(phone.value!==shown)phone.value=shown;phoneError.textContent='';};
+        phone.addEventListener('blur',()=>{if(state.phone.length===8){try{sessionStorage.setItem('famipay-airtime-recent-numbers',JSON.stringify([state.phone,...recent().filter(n=>n!==state.phone)].slice(0,6)));}catch{}}});
+        page.addEventListener('click',event=>{if(!shell.contains(event.target))closeMenus();});
+        const fillContact=contact=>{const raw=Array.isArray(contact?.tel)?contact.tel[0]:contact?.tel||contact?.phoneNumber||'';const number=normalise(raw);if(!number){contactStatus.textContent=translateText('Select a valid 8-digit Chad phone number.');return;}setPhone(number);contactStatus.textContent=contact?.name||translateText('Contact number selected.');};
+        contactButton.onclick=async()=>{contactStatus.textContent='';try{if(window.FaminaNativeContacts?.pickPhoneNumber){const selected=await window.FaminaNativeContacts.pickPhoneNumber();if(selected?.phoneNumber)fillContact({tel:selected.phoneNumber,name:selected.name});return;}if(navigator.contacts?.select){const selected=await navigator.contacts.select(['name','tel'],{multiple:false});if(selected?.length)fillContact(selected[0]);return;}contactStatus.textContent=translateText('Contact picker unavailable here. Enter the number manually in the field.');phone.focus();}catch{contactStatus.textContent=translateText('Contact selection cancelled. You can enter the number manually.');}};
+        const valueOf=(item,...keys)=>{for(const key of keys)if(item?.[key]!==undefined&&item[key]!==null)return item[key];return null;};
+        const renderBundles=items=>{bundleGrid.replaceChildren();const filtered=items.filter(item=>{const cat=String(item.category||item.period_type||'Popular').toLowerCase();return state.category==='Popular'||cat===state.category.toLowerCase()||cat===state.category.toLowerCase().replace(/ly$/,'');});if(!filtered.length){status.textContent=translateText('No data bundles are currently available for this network and category.');return;}status.textContent='';filtered.forEach(item=>{const allowance=valueOf(item,'allowance','data_amount','volume');const unit=String(valueOf(item,'unit','data_unit')||'MB').toUpperCase();const validity=valueOf(item,'validity','validity_label','duration');const price=Number(valueOf(item,'price','amount','price_xaf'));if(!Number.isFinite(Number(allowance))||!['MB','GB'].includes(unit)||!validity||!Number.isSafeInteger(price)||price<=0||!item.id)return;const card=document.createElement('button');card.type='button';card.className='fp-mobile-data-card';const size=element('span',null,'fp-mobile-data-allowance');size.append(element('strong',Number(allowance).toLocaleString()),element('small',unit));card.append(size,element('span',String(validity),'fp-mobile-data-validity'),element('strong',price.toLocaleString()+' FCFA','fp-mobile-data-price'));card.onclick=()=>{if(!state.phone||state.phone.length!==8){phoneError.textContent=translateText('Enter a valid 8-digit Chad phone number (+235).');phone.focus();return;}try{sessionStorage.setItem('famipay-mobile-data-draft',JSON.stringify({provider:state.provider,phone:state.phone,bundle:{id:String(item.id),name:String(item.name||item.title||allowance+' '+unit),allowance:Number(allowance),unit,validity:String(validity),price}}));}catch{}navigate('mobile-data-review');};bundleGrid.append(card);});if(!bundleGrid.childElementCount)status.textContent=translateText('The provider returned no usable bundle offers.');};
+        const loadBundles=async()=>{state.loading=true;bundleGrid.replaceChildren();status.textContent=translateText('Loading available data bundles…');try{if(!window.Famina?.api)throw new Error('api_unavailable');const result=await window.Famina.api('/mobile-data/catalog?operator='+encodeURIComponent(state.provider)+'&category='+encodeURIComponent(state.category),{background:true});if(!page.isConnected)return;const items=Array.isArray(result)?result:(Array.isArray(result?.bundles)?result.bundles:[]);state.bundles=items;renderBundles(items);}catch(error){if(!page.isConnected)return;const message=error?.message||'';status.textContent=message.includes('not configured')||message.includes('not available')?translateText('Live data bundles are not available yet for this network. No sample offers are shown.'):translateText('Could not load live bundles. Check your connection and try again.');const retry=document.createElement('button');retry.type='button';retry.className='fp-mobile-data-retry';retry.textContent=translateText('Retry');retry.onclick=loadBundles;bundleGrid.append(retry);}finally{state.loading=false;}};
+        gridButton.onclick=()=>{state.view='grid';bundleGrid.classList.remove('is-list');gridButton.classList.add('is-active');listButton.classList.remove('is-active');};
+        listButton.onclick=()=>{state.view='list';bundleGrid.classList.add('is-list');listButton.classList.add('is-active');gridButton.classList.remove('is-active');};
+        loadBundles();
+    }
+
+    function renderMobileDataReview(container) {
+        const page=element('section',null,'fp-mobile-data-page fp-mobile-data-review');
+        const draft=(()=>{try{return JSON.parse(sessionStorage.getItem('famipay-mobile-data-draft')||'null');}catch{return null;}})();
+        const header=element('header',null,'fp-mobile-data-header');const back=element('button','‹','fp-mobile-data-back');back.type='button';back.onclick=()=>navigate('mobile-data');header.append(back,element('h1',translateText('Review data purchase')));page.append(header);
+        if(!draft?.bundle){page.append(element('p',translateText('No data bundle is ready for review.')));container.append(page);return;}
+        const card=element('section',null,'fp-mobile-data-review-card');
+        const rows=[['Network',draft.provider==='airtel'?'Airtel Chad':'Moov Africa'],['Recipient','+235 '+formatMobileDataPhone(draft.phone)],['Data allowance',draft.bundle.allowance+' '+draft.bundle.unit],['Validity',draft.bundle.validity],['Bundle price',Number(draft.bundle.price).toLocaleString()+' FCFA'],['Fees',translateText('Unavailable until an approved provider fee schedule is connected.')],['Total',translateText('Not available')]];
+        rows.forEach(([label,value])=>{const row=element('div',null,'fp-mobile-data-review-row');row.append(element('span',translateText(label)),element('strong',String(value)));card.append(row);});
+        card.append(element('p',translateText('Payment is disabled. FAMIPAY has no approved data-vend provider or server fee schedule configured. No wallet debit will occur.')));
+        page.append(card);
+        const disabled=element('button',translateText('Continue to payment'),'fp-mobile-data-disabled');disabled.type='button';disabled.disabled=true;disabled.setAttribute('aria-disabled','true');page.append(disabled);
+        container.append(page);
+    }
+    function formatMobileDataPhone(value){return String(value||'').replace(/\D/g,'').replace(/(\d{2})(?=\d)/g,'$1 ').trim();}
+
     // Purpose-built service screens. Preserve the existing visual language and route shell.
     function renderServiceContent(screen, container) {
         const id = screen.id;
+        if(id==='mobile-money-history'){profileBackHeader(container,'Mobile Money history');renderRealTransactions(container,'mobile_money');return;}
+        if(id==='mobile-data'){renderMobileData(container);return;}
+        if(id==='mobile-data-review'){renderMobileDataReview(container);return;}
+        if(id==='mobile-data-history'){profileBackHeader(container,'Mobile Data history');renderRealTransactions(container);return;}
         if(id==='qr-payment'){renderQrPayment(container);return;}
         if(id==='famipay-ussd'){renderUssdPage(container);return;}
         const section = (title, description) => {
@@ -3250,13 +3441,7 @@
             renderSandboxPayment(container);
             return;
         }
-        if (id === 'mobile-money') {
-            info('Moov Money Chad', 'Sandbox payments only. Provider approval and the server-side settlement configuration are required before testing is enabled.', [
-                ['Add Money','add-money'],
-                ['Withdraw','withdraw'],
-            ]);
-            return;
-        }
+        if (id === 'mobile-money') { renderMobileMoneyHome(container); return; }
         const listings = {
             restaurants: ['/restaurants', 'Restaurants', 'restaurant-menu'],
             'restaurant-menu': ['/restaurants', 'Restaurant menu', 'food-cart'],
@@ -4048,6 +4233,8 @@
 
         if (screenId === 'my-cards') {
             main.append(premiumCustomerPage(screenId));
+        } else if (screenId === 'mobile-money') {
+            renderMobileMoneyHome(main);
         } else if (screenId === 'qr-payment') {
             renderQrPayment(main);
         } else if (screenId === 'home' && role === 'customer') {
