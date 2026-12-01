@@ -44,6 +44,28 @@ test('provider stays disabled by default and refuses live keys', async () => {
   assert.equal(noKey.enabled, false);
 });
 
+test('provider accepts only the documented HTTPS Monerails API base URL', async () => {
+  for (const MONERAILS_API_URL of [
+    'http://api.monerails.com/v1',
+    'https://example.com/v1',
+    'https://api.monerails.com/v2',
+    'https://user:password@api.monerails.com/v1',
+    'https://api.monerails.com/v1?redirect=example.com',
+  ]) {
+    const client = createMonerailsMoovAdapter({ env: { ...env, MONERAILS_API_URL } });
+    assert.equal(client.enabled, false, MONERAILS_API_URL);
+    await assert.rejects(() => client.listOperators(), { status: 503 });
+  }
+
+  const calls = [];
+  const client = createMonerailsMoovAdapter({
+    env: { ...env, MONERAILS_API_URL: 'https://api.monerails.com/v1/' },
+    request: fakeRequest([{ body: { data: [] } }], calls),
+  });
+  await client.listOperators();
+  assert.equal(calls[0].url, 'https://api.monerails.com/v1/operators?currency=XAF&country=TD');
+});
+
 test('creates a Chad Moov collection with XAF, TD, MOOV and idempotency', async () => {
   const calls = [];
   const client = createMonerailsMoovAdapter({

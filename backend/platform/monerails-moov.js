@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const { ApiError } = require('./supabase');
 
-const API_BASE = 'https://api.monerails.com';
+const API_BASE = 'https://api.monerails.com/v1';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REF_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}$/;
 const PHONE_RE = /^235\d{8}$/;
@@ -22,6 +22,18 @@ function validAmount(amount) {
 
 function validateIdempotencyKey(key) {
   return typeof key === 'string' && key.length >= 8 && key.length <= 255 && /^[A-Za-z0-9._:-]+$/.test(key);
+}
+
+function apiBaseFrom(value) {
+  try {
+    const url = new URL(value || API_BASE);
+    if (url.protocol !== 'https:' || url.hostname !== 'api.monerails.com' ||
+        url.username || url.password || url.search || url.hash ||
+        !['/v1', '/v1/'].includes(url.pathname)) return null;
+    return API_BASE;
+  } catch {
+    return null;
+  }
 }
 
 function verifyMonerailsWebhook({ rawBody, signatureHeader, eventIdHeader, secret, now = Date.now() }) {
@@ -111,7 +123,8 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
   const mode = env.MONERAILS_MODE || 'disabled';
   const apiKey = env.MONERAILS_API_KEY || '';
   const webhookSecret = env.MONERAILS_WEBHOOK_SECRET || '';
-  const enabled = mode === 'test' && /^mr_test_[A-Za-z0-9_-]{8,}$/.test(apiKey);
+  const apiBase = apiBaseFrom(env.MONERAILS_API_URL);
+  const enabled = mode === 'test' && /^mr_test_[A-Za-z0-9_-]{8,}$/.test(apiKey) && Boolean(apiBase);
 
   function assertEnabled() {
     if (!enabled) throw new ApiError(503, 'Moov Money Chad test mode is not configured.');
@@ -124,7 +137,7 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
     if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
     let response;
     try {
-      response = await request(`${API_BASE}/v1${path}`, {
+      response = await request(`${apiBase}${path}`, {
         method, headers, body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(15000),
       });
