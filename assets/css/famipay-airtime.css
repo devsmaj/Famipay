@@ -239,3 +239,24 @@ body.fp-app .fp-airtime-contact-avatar{width:36px;height:36px;padding:0;}
 body.fp-app .fp-airtime-contact-avatar svg{width:24px;height:24px;}
 body.fp-app img.fp-airtime-wallet-icon{width:40px;height:40px;object-fit:contain;padding:0;background:transparent;}
 @media(max-width:360px){body.fp-app .fp-airtime-number-row{gap:4px;}body.fp-app .fp-airtime-number-row>input{font-size:14px;}body.fp-app .fp-airtime-country-code{font-size:13px;}}
+
+/* Mobile Data reference layout: one header, compact recipient and three-column cards. */
+.fp-mobile-data-page{gap:14px;padding-top:0;}
+.fp-mobile-data-recipient{padding:0 0 6px;border-radius:0 0 16px 16px;}
+.fp-mobile-data-number-row{min-height:70px;gap:5px;padding:0 6px;}
+.fp-mobile-data-network{gap:4px;padding:0;}
+.fp-mobile-data-logo,.fp-mobile-data-option img{object-fit:contain;border-radius:0;box-sizing:border-box;padding:3px;}
+.fp-mobile-data-chevron{font-size:0;display:grid;place-items:center;width:14px;height:18px;}
+.fp-mobile-data-chevron::after{content:"";width:7px;height:7px;border-right:2px solid #89968f;border-bottom:2px solid #89968f;transform:rotate(45deg);margin-top:-4px;}
+.fp-mobile-data-page [aria-expanded="true"]>.fp-mobile-data-chevron::after{transform:rotate(225deg);margin-top:4px;}
+.fp-mobile-data-number-row>input{min-width:0;padding:0!important;background:transparent!important;font-weight:600;}
+.fp-mobile-data-contact{width:36px;height:36px;padding:0;}
+.fp-mobile-data-view{display:grid;place-items:center;padding:4px;}
+.fp-mobile-data-view svg{width:23px;height:23px;display:block;}
+.fp-mobile-data-status:empty{display:none;}
+.fp-mobile-data-grid:empty{display:none;}
+.fp-mobile-data-grid:not(.is-list) .fp-mobile-data-card{align-items:center;justify-content:center;text-align:center;min-height:124px;gap:9px;padding:12px 4px;border-radius:10px;}
+.fp-mobile-data-allowance{justify-content:center;flex-wrap:wrap;gap:1px;}
+.fp-mobile-data-allowance strong{font-size:clamp(18px,5.5vw,25px);letter-spacing:-.4px;}
+.fp-mobile-data-allowance small{font-size:12px;color:inherit;}
+.fp-mobile-data-price{font-size:13px;font-weight:650;}
