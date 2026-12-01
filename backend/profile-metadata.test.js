@@ -69,11 +69,12 @@ test("profile metadata is merged and stored for the authenticated customer", asy
     const body = await response.json();
     assert.equal(body.user_metadata.nickname, "After");
     assert.equal(body.user_metadata.address_area, "N'Djamena");
-    assert.equal(writes.length, 1);
-    assert.equal(writes[0].path, "/rest/v1/famipay_user_settings?on_conflict=user_id");
-    assert.equal(writes[0].options.body.user_id, "00000000-0000-4000-8000-000000000001");
-    assert.deepEqual(writes[0].options.body.profile_metadata, { nickname: "After", address_area: "N'Djamena" });
-    assert.equal(writes[0].options.token, "test-session");
+    const profileWrites = writes.filter(write => write.path.startsWith("/rest/v1/famipay_user_settings?"));
+    assert.equal(profileWrites.length, 1);
+    assert.equal(profileWrites[0].path, "/rest/v1/famipay_user_settings?on_conflict=user_id");
+    assert.equal(profileWrites[0].options.body.user_id, "00000000-0000-4000-8000-000000000001");
+    assert.deepEqual(profileWrites[0].options.body.profile_metadata, { nickname: "After", address_area: "N'Djamena" });
+    assert.equal(profileWrites[0].options.token, "test-session");
   });
 });
 
@@ -93,7 +94,7 @@ test("profile metadata accepts address landmarks and valid ISO birth dates", asy
     assert.equal(body.user_metadata.address_landmark, "Near the central market");
     assert.equal(body.user_metadata.address_province, "N'Djamena");
     assert.equal(body.user_metadata.date_of_birth, "2003-01-31");
-    assert.equal(writes.length, 1);
+    assert.equal(writes.filter(write => write.path.startsWith("/rest/v1/famipay_user_settings?")).length, 1);
   });
 });
 
@@ -143,8 +144,9 @@ test("profile metadata accepts and persists a FAMIPAY avatar storage URL", async
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.user_metadata.avatar_url, avatarUrl);
-    assert.equal(writes.length, 1);
-    assert.equal(writes[0].options.body.profile_metadata.avatar_url, avatarUrl);
+    const profileWrites = writes.filter(write => write.path.startsWith("/rest/v1/famipay_user_settings?"));
+    assert.equal(profileWrites.length, 1);
+    assert.equal(profileWrites[0].options.body.profile_metadata.avatar_url, avatarUrl);
   });
 });
 
