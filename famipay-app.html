@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="assets/css/notifications.css">
     <link rel="stylesheet" href="assets/css/famipay-identity.css">
     <link rel="stylesheet" href="assets/css/famipay-card.css?v=20261129-premium">
+    <link rel="stylesheet" href="assets/css/famipay-receive.css?v=20261201-internal-transfer">
     <script src="assets/js/famipay-card.js?v=20261129-premium"></script>
 </head>
 <body class="fp-app">
@@ -79,8 +80,13 @@
                 app.hidden = false;
                 return new Promise((resolve, reject) => {
                     const script = document.createElement('script');
-                    script.src = 'assets/js/famipay-app.js?v=20261201-mobile-money';
-                    script.onload = resolve;
+                    script.src = 'assets/js/famipay-app.js?v=20261201-mobile-money-receive-transfer-mobile-data';
+                    script.onload = () => {
+                        resolve();
+                        const receive = document.createElement('script');
+                        receive.src = 'assets/js/famipay-receive.js?v=20261201-internal-transfer';
+                        document.body.append(receive);
+                    };
                     script.onerror = () => {
                         renderedRole = null;
                         reject(new Error('Unable to load your account.'));

@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const QRCode = require("qrcode");
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const { createSupabase, ApiError, apiErrorCode } = require("./supabase");
@@ -77,6 +78,11 @@ function createApp({
     /^whsec_[A-Za-z0-9_-]{26,}$/.test(env.MONERAILS_WEBHOOK_SECRET || "") &&
     paymentFee("deposit", 100) !== null && paymentFee("withdrawal", 100) !== null &&
     Boolean(env.SUPABASE_SERVICE_ROLE_KEY);
+  const sandboxWalletTransfersEnabled = env.FAMIPAY_SANDBOX_TRANSFERS === "true" &&
+    db.configured &&
+    Boolean(env.SUPABASE_SERVICE_ROLE_KEY) &&
+    typeof env.FAMINA_PIN_PEPPER === "string" &&
+    Buffer.byteLength(env.FAMINA_PIN_PEPPER) >= 32;
   if (env.FAMIPAY_SANDBOX_PAYMENTS === "true") {
     const missing = [];
     if (!monerails.enabled) missing.push("MONERAILS_MODE / MONERAILS_API_KEY / MONERAILS_API_URL");
@@ -322,6 +328,7 @@ function createApp({
       firebaseCustomerProvisioningReady: firebaseAdminConfigured && supabaseJwtConfigured && serviceRoleConfigured,
       paymentPinConfigured: typeof env.FAMINA_PIN_PEPPER === "string" && env.FAMINA_PIN_PEPPER.length >= 32,
       sandboxPaymentsEnabled,
+      sandboxWalletTransfersEnabled,
       paymentsLive: false,
       profileDetails: true,
     });
@@ -337,6 +344,7 @@ function createApp({
         { id: "moov_money", enabled: sandboxPaymentsEnabled, sandbox: true },
       ],
       paymentQuotesEnabled,
+      sandboxWalletTransfersEnabled,
     }),
   );
   app.get(
@@ -385,6 +393,166 @@ function createApp({
     res.json({ ok: true, customer_id: legacyUser.id });
   }));
   app.use("/api", authenticate);
+  // Receive Money endpoints. Requests are records only; they never credit a wallet.
+  app.get("/api/receiving/account", run(async (req, res) => {
+    const phone = chadPhone(req.user.phone || req.user.phone_number || "");
+    if (!phone) throw new ApiError(409, "Add a verified Chad mobile number to your profile first.");
+    res.set("Cache-Control", "no-store").json({
+      account_number: phone.replace(/^\+?235/, ""), account_holder_name: req.user.full_name || req.user.name || "", phone: "+" + phone.replace(/^\+/, ""), currency: "XAF", sandbox: true,
+    });
+  }));
+  async function receivingAccount(accountNumber, requesterId) {
+    if (typeof accountNumber !== "string" || !/^\d{8}$/.test(accountNumber))
+      throw new ApiError(400, "Enter a valid eight-digit FAMIPAY account number.");
+    const recipient = await db.rpc("famipay_sandbox_lookup_recipient", {
+      p_account_number: accountNumber,
+    }, null, true);
+    if (!recipient?.user_id || recipient.user_id === requesterId)
+      throw new ApiError(404, "Another active FAMIPAY customer was not found.");
+    return recipient;
+  }
+  app.get("/api/receiving/qr", role("customer"), run(async (req, res) => {
+    const phone = chadPhone(req.user.phone || req.user.phone_number || "");
+    if (!phone) throw new ApiError(409, "Add a verified Chad mobile number to your profile first.");
+    const accountNumber = phone.replace(/^235/, "");
+    const payload = `famipay://transfer?account=${accountNumber}`;
+    const image = await QRCode.toDataURL(payload, {
+      errorCorrectionLevel: "M",
+      margin: 2,
+      width: 320,
+      color: { dark: "#173B2D", light: "#FFFFFF" },
+    });
+    res.set("Cache-Control", "no-store").json({
+      payload,
+      image_data_url: image,
+      account_number: accountNumber,
+      sandbox: true,
+    });
+  }));
+  app.get("/api/receiving/lookup", role("customer"), run(async (req, res) => {
+    const recipient = await receivingAccount(req.query.account_number, req.user.id);
+    res.set("Cache-Control", "no-store").json({
+      account_number: recipient.account_number,
+      account_holder_name: recipient.account_holder_name,
+      currency: "XAF",
+      sandbox: true,
+    });
+  }));
+  app.post("/api/transfers/quote", role("customer"), run(async (req, res) => {
+    if (!sandboxWalletTransfersEnabled)
+      throw new ApiError(503, "Sandbox wallet transfers are not enabled.");
+    if (!req.user.onboarding_complete)
+      throw new ApiError(403, "Complete account setup before sending money.");
+    const amount = integer(req.body.amount, 1, 100000000);
+    const recipient = await receivingAccount(req.body.recipient_account_number, req.user.id);
+    const wallet = await db.rpc("famipay_sandbox_wallet_balance", {
+      p_user: req.user.id,
+    }, null, true);
+    res.set("Cache-Control", "no-store").json({
+      amount,
+      fee: 0,
+      total_debit: amount,
+      currency: "XAF",
+      available: Number(wallet?.available) || 0,
+      sufficient_balance: Number(wallet?.available) >= amount,
+      recipient: {
+        account_number: recipient.account_number,
+        account_holder_name: recipient.account_holder_name,
+      },
+      sandbox: true,
+    });
+  }));
+  app.post("/api/transfers", role("customer"), run(async (req, res) => {
+    if (!sandboxWalletTransfersEnabled)
+      throw new ApiError(503, "Sandbox wallet transfers are not enabled.");
+    if (!req.user.onboarding_complete)
+      throw new ApiError(403, "Complete account setup before sending money.");
+    const amount = integer(req.body.amount, 1, 100000000);
+    const recipient = await receivingAccount(req.body.recipient_account_number, req.user.id);
+    const idempotencyKey = req.get("Idempotency-Key");
+    if (typeof idempotencyKey !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey))
+      throw new ApiError(400, "A unique transfer key is required.");
+    const pinHash = await verifyPaymentPin(req.user.id, req.body.payment_pin);
+    let result;
+    try {
+      result = await db.rpc("famipay_sandbox_internal_transfer", {
+        p_sender: req.user.id,
+        p_recipient: recipient.user_id,
+        p_recipient_account_number: recipient.account_number,
+        p_amount: amount,
+        p_idempotency_key: idempotencyKey,
+        p_expected_pin_hash: pinHash,
+      }, null, true);
+    } catch (error) {
+      if (error?.code === "P0001" && /insufficient sandbox balance/i.test(error.message || ""))
+        throw new ApiError(409, "Your sandbox wallet does not have enough money.");
+      if (error?.code === "23505")
+        throw new ApiError(409, "This transfer key was already used for different details.");
+      throw error;
+    }
+    if (!result?.payment?.id || result.payment.status !== "successful")
+      throw new ApiError(503, "The transfer has not been confirmed by the sandbox ledger.");
+    const receipt = await db.rpc("famipay_sandbox_transfer_receipt", {
+      p_user: req.user.id, p_payment_id: result.payment.id,
+    }, null, true);
+    const wallet = await db.rpc("famipay_sandbox_wallet_balance", {
+      p_user: req.user.id,
+    }, null, true);
+    res.status(201).set("Cache-Control", "no-store").json({
+      transfer: paymentView(result.payment),
+      receipt,
+      wallet,
+      sandbox: true,
+    });
+  }));
+  app.get("/api/transfers/:id", role("customer"), run(async (req, res) => {
+    const receipt = await db.rpc("famipay_sandbox_transfer_receipt", {
+      p_user: req.user.id, p_payment_id: uuid(req.params.id),
+    }, null, true);
+    if (!receipt?.payment?.id)
+      throw new ApiError(404, "Transfer receipt was not found.");
+    res.set("Cache-Control", "no-store").json({ receipt, sandbox: true });
+  }));
+  app.get("/api/receiving/history", role("customer"), run(async (req, res) => {
+    const rows = await db.rpc("famipay_sandbox_transfer_history", {
+      p_user: req.user.id,
+    }, null, true);
+    res.set("Cache-Control", "no-store").json({
+      items: (Array.isArray(rows) ? rows : []).filter(row => row.direction === "received"),
+      sandbox: true,
+    });
+  }));
+  app.post("/api/receiving/requests", role("customer"), run(async (req, res) => {
+    const amount = integer(req.body.amount, 1, 100000000);
+    const note = typeof req.body.note === "string" ? req.body.note.trim().slice(0, 140) : "";
+    const request = await db.rpc("famipay_receive_request_create", {
+      p_user: req.user.id, p_amount: amount, p_note: note || null,
+    }, req.token);
+    res.status(201).set("Cache-Control", "no-store").json(Array.isArray(request) ? request[0] : request);
+  }));
+  app.get("/api/receiving/requests", role("customer"), run(async (req, res) => {
+    const rows = await db.rows("famipay_receive_requests",
+      "select=id,amount,currency,note,status,created_at&user_id=eq." +
+      encodeURIComponent(req.user.id) + "&order=created_at.desc&limit=100", req.token);
+    res.set("Cache-Control", "no-store").json({ items: rows, sandbox: true });
+  }));
+
+  app.get("/api/receiving/requests/:id", role("customer"), run(async (req, res) => {
+    const id = uuid(req.params.id);
+    const rows = await db.rows("famipay_receive_requests", "select=id,amount,currency,note,status,created_at&id=eq." + id + "&user_id=eq." + encodeURIComponent(req.user.id), req.token);
+    if (!rows?.length) throw new ApiError(404, "Payment request not found.");
+    res.set("Cache-Control", "no-store").json(rows[0]);
+  }));
+  app.post("/api/receiving/requests/:id/cancel", role("customer"), run(async (req, res) => {
+    const id = uuid(req.params.id);
+    const rows = await db.call("/rest/v1/famipay_receive_requests?id=eq." + id + "&user_id=eq." + encodeURIComponent(req.user.id) + "&status=eq.open", {
+      method: "PATCH", service: true, body: { status: "cancelled" }, extraHeaders: { Prefer: "return=representation" },
+    });
+    if (!rows?.length) throw new ApiError(409, "Open payment request not found.");
+    res.set("Cache-Control", "no-store").json(rows[0]);
+  }));
+
   // No airtime/data provider contract is configured yet. Keep the endpoint authenticated
   // and fail closed rather than returning demo bundles or accepting a client-supplied price.
   app.get("/api/mobile-data/catalog", run(async (req, res) => {
@@ -1162,16 +1330,25 @@ function createApp({
     });
   }));
   app.get("/api/transactions", role("customer"), run(async (req, res) => {
-    const rows = await db.rows("famipay_payment_intents",
-      "select=id,direction,service,recipient,amount,fee,currency,status,provider_reference,client_reference,environment,created_at&user_id=eq." +
-      uuid(req.user.id) + "&order=created_at.desc&limit=50", null, true);
-    res.set("Cache-Control", "no-store");
-    res.json(rows.map(row => ({
+    const [rows, transfers] = await Promise.all([
+      db.rows("famipay_payment_intents",
+        "select=id,direction,service,recipient,amount,fee,currency,status,provider_reference,client_reference,environment,created_at&user_id=eq." +
+        uuid(req.user.id) + "&direction=in.(deposit,withdrawal)&order=created_at.desc&limit=50", null, true),
+      db.rpc("famipay_sandbox_transfer_history", {
+        p_user: req.user.id,
+      }, null, true),
+    ]);
+    const payments = rows.map(row => ({
       ...row,
       recipient: String(row.recipient || "").length > 4 ? "••••" + String(row.recipient).slice(-4) : "••••",
       total_debit: row.direction === "withdrawal" ? row.amount + row.fee : row.amount,
       sandbox: row.environment === "test",
-    })));
+    }));
+    const items = [...payments, ...(Array.isArray(transfers) ? transfers : [])]
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, 50);
+    res.set("Cache-Control", "no-store");
+    res.json(items);
   }));
 
   async function ownedPayment(userId, paymentId) {

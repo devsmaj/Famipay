@@ -184,6 +184,7 @@
     const helpPath = byId['help-center'] ? 'help-center' : 'my-profile';
     const qrPath = byId['qr-payment'] ? 'qr-payment' : (byId['merchant-qr'] ? 'merchant-qr' : 'my-profile');
     let unreadCount = 0;
+    let refreshDashboardBalance = () => {};
     let avatarCacheKey = 'famipay-avatar:' + (window.Famina?.user?.id || window.Famina?.user?.user_id || 'unknown');
     function refreshAvatarCacheKey(){
         const id=window.Famina?.user?.id||window.Famina?.user?.user_id;
@@ -1481,9 +1482,12 @@
     }
     window.addEventListener('famina-signed-out',()=>{unreadCount=0;updateNotificationBadge();});
     window.addEventListener('famina-auth-updated',()=>{if(window.Famina?.user)loadUnreadNotifications();else{unreadCount=0;updateNotificationBadge();}});
+    window.addEventListener('famina-notifications-updated',loadUnreadNotifications);
+    window.addEventListener('famina-wallet-updated',()=>refreshDashboardBalance());
     window.addEventListener('focus',loadUnreadNotifications);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadUnreadNotifications();});
     setInterval(()=>{if(!document.hidden)loadUnreadNotifications();},30000);
+    setInterval(()=>{if(!document.hidden&&location.hash==='#home')refreshDashboardBalance();},15000);
 
     function renderOrders(container) {
         const shell = element('section', null, 'fp-orders-page');
@@ -4318,7 +4322,7 @@
             balanceBottom.append(addMoney);
             balance.append(balanceTop, balanceBottom);
             dashboard.append(masthead, balance);
-            window.Famina?.api?.('/wallet', {method:'GET', background:true}).then(wallet => {
+            const refreshBalance = () => window.Famina?.api?.('/wallet', {method:'GET', background:true}).then(wallet => {
                 if (!balance.isConnected || wallet?.sandbox !== true ||
                     !Number.isSafeInteger(Number(wallet.available))) return;
                 availableBalance = Number(wallet.available);
@@ -4327,6 +4331,8 @@
             }).catch(() => {
                 if (balance.isConnected) balanceStatus.textContent = translateText('Sandbox balance is unavailable. Try again.');
             });
+            refreshDashboardBalance = refreshBalance;
+            refreshBalance();
             main.append(dashboard);
             const available = ["send-money","receive-money","mobile-money","bank-transfer","withdraw","qr-payment","airtime","mobile-data","pay-bills","restaurants","online-shop","agriculture"].filter(id=>byId[id]);
             const labels = {'send-money':'Send','receive-money':'Receive','mobile-data':'Data','qr-payment':'QR Pay','online-shop':'Shop'};
