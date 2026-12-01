@@ -2169,3 +2169,18 @@ body.fp-app .fp-notifications-redesign{--fp-notif-green:#08795c;--fp-notif-ink:#
   .fp-service-scroll.fp-service-bleed .fp-notifications-redesign{padding:12px 10px 22px;}
   .fp-service-scroll.fp-service-bleed .fp-transfer-page{padding-top:10px;}
 }
+
+
+/* Keep the compact, balanced header limited to the two requested screens */
+.fp-service-header.fp-service-header-compact{
+  box-sizing:border-box;height:54px;min-height:54px;padding:4px 12px;gap:8px;align-items:center;
+}
+.fp-service-header.fp-service-header-compact .fp-service-header-title{line-height:1.15;font-size:17px;}
+.fp-service-header.fp-service-header-compact .fp-service-back,
+.fp-service-header.fp-service-header-compact .fp-service-history{height:42px;min-height:42px;max-height:42px;}
+@media(max-width:600px){
+ .fp-service-header.fp-service-header-compact{height:52px;min-height:52px;padding:4px 10px;}
+ .fp-service-header.fp-service-header-compact .fp-service-header-title{font-size:16px;}
+ .fp-service-header.fp-service-header-compact .fp-service-back,
+ .fp-service-header.fp-service-header-compact .fp-service-history{height:40px;min-height:40px;max-height:40px;}
+}
