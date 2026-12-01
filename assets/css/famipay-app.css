@@ -1925,3 +1925,5 @@ body.fp-app .fp-notifications-redesign{--fp-notif-green:#08795c;--fp-notif-ink:#
 .fp-notif-load-more{display:block;margin:14px auto;padding:10px 18px;border:1px solid #dce9e1;border-radius:999px;background:#fff;color:#08795c;font-size:13px;font-weight:700;cursor:pointer;}
 .fp-notifications-redesign .fp-empty-state{padding:34px 14px;text-align:center;border:1px dashed #dce8e1;border-radius:16px;background:#fff;color:#73847b;font-size:14px;}
 @media(min-width:600px){body.fp-app .fp-notifications-redesign{max-width:760px;margin:0 auto;padding:20px 22px 34px}.fp-notif-card{padding:16px}.fp-notif-card-title{font-size:15px;}}
+
+.fp-notif-toolbar-actions,.fp-notif-card-actions{position:relative;}
