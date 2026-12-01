@@ -36,6 +36,11 @@ const server=http.createServer((request,response)=>{
   await page.addInitScript(()=>{
    window.__identityUploads=[];
    window.__identityApiCalls=[];
+   window.__apiCalls=[];
+   window.__clipboardWrites=[];
+   try{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+    writeText:async value=>window.__clipboardWrites.push(String(value)),
+   }});}catch{}
    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
     getUserMedia:async()=>({getTracks:()=>[{stop(){}}]}),
    }});
@@ -57,12 +62,51 @@ const server=http.createServer((request,response)=>{
    body:`window.__platformMockLoaded=true;
     const role=new URL(location.href).searchParams.get('role')||'customer';
     const user={id:'browser-test',role,name:'Test User',email:'test@example.invalid',
-      email_verified:true,phone_verified:false,onboarding_complete:true};
+      phone:'23500000001',email_verified:true,phone_verified:true,onboarding_complete:true};
+    window.__paymentStatus='pending';
+    window.__paymentCount=0;
+    window.__currentPayment=null;
+    window.__payments=[];
+    window.__paymentBalance=0;
     window.Famina={user,authState:'authenticated',ready:Promise.resolve(),config:{},
       escape:value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),
       money:value=>String(value),notify:()=>{},refreshUser:async()=>{},
       api:async (route,options={})=>{
+        window.__apiCalls.push({route,options});
         window.__identityApiCalls.push({route,options});
+        if(route==='/config')
+          return {paymentQuotesEnabled:true,payments:[{id:'moov_money',enabled:true,sandbox:true}]};
+        if(route==='/wallet')
+          return {sandbox:true,available:window.__paymentBalance,currency:'XAF'};
+        if(route==='/transactions')
+          return window.__payments;
+        if(route==='/payments/moov_money'){
+          const amount=Number(options.body?.amount);
+          const fee=Math.ceil(amount*50/10000);
+          window.__paymentStatus='pending';
+          window.__currentPayment={id:'browser-payment-'+(++window.__paymentCount),
+            status:'initiated',amount,fee,recipient:options.body?.phone,
+            client_reference:'fp_browser_'+window.__paymentCount,currency:'XAF',
+            direction:'deposit',total_debit:amount,environment:'test',sandbox:true};
+          return {payment:window.__currentPayment,
+            quote:{amount,fee,currency:'XAF',wallet_credit:amount-fee},
+            provider_enabled:true,sandbox:true};
+        }
+        if(route.endsWith('/authorize')){
+          if(options.body?.payment_pin!=='123456')throw Error('Incorrect payment PIN.');
+          window.__currentPayment={...window.__currentPayment,status:'pending'};
+          return {payment:window.__currentPayment,sandbox:true};
+        }
+        if(route.startsWith('/payments/')){
+          window.__currentPayment={...window.__currentPayment,status:window.__paymentStatus};
+          if(['successful','failed','expired','cancelled'].includes(window.__paymentStatus)){
+            const alreadyRecorded=window.__payments.some(item=>item.id===window.__currentPayment.id);
+            if(!alreadyRecorded&&window.__paymentStatus==='successful')
+              window.__paymentBalance+=window.__currentPayment.amount-window.__currentPayment.fee;
+            window.__payments=[window.__currentPayment,...window.__payments.filter(item=>item.id!==window.__currentPayment.id)];
+          }
+          return {payment:window.__currentPayment,sandbox:true};
+        }
         if(route==='/identity-verifications/config')
           return {providerConfigured:new URL(location.href).searchParams.get('idv')==='1'};
         if(route==='/identity-verifications/drafts')
@@ -120,14 +164,143 @@ const server=http.createServer((request,response)=>{
     await page.evaluate(()=>window.navigationLoaderObserver.disconnect());
     await page.evaluate(()=>{location.hash='home';});
     await page.locator('.fp-classic-dashboard').waitFor();
-    for(const [label,hash] of [['Send','send-money'],['Receive','receive-money'],['Mobile Money','mobile-money'],['Airtime','airtime'],['Pay Bills','pay-bills'],['QR Pay','qr-payment'],['Food Delivery','restaurants'],['Shop','online-shop'],['Agriculture','agriculture']]){
+    for(const [label,hash] of [['Send','send-money'],['Receive','receive-money'],['Mobile Money','mobile-money'],['Airtime','airtime'],['Data','mobile-data'],['Pay Bills','pay-bills'],['QR Pay','qr-payment']]){
      await page.locator('.fp-shortcut-area .fp-premium-service').filter({hasText:label}).click();
      await page.waitForFunction(hash=>location.hash==='#'+hash,hash);
      await page.evaluate(()=>{location.hash='home';});
      await page.locator('.fp-classic-dashboard').waitFor();
     }
+    await page.locator('.fp-shortcut-area .fp-premium-service').filter({hasText:'More'}).click();
+    await page.waitForFunction(()=>location.hash==='#express-home');
+    for(const [label,hash] of [['Food Delivery','restaurants'],['Online Shop','online-shop'],['Agriculture','agriculture']]){
+     await page.locator('.fp-all-services .fp-premium-service').filter({hasText:label}).click();
+     await page.waitForFunction(hash=>location.hash==='#'+hash,hash);
+     await page.evaluate(()=>{location.hash='express-home';});
+     await page.locator('.fp-all-services').waitFor();
+    }
+    await page.evaluate(()=>{location.hash='home';});
+    await page.locator('.fp-classic-dashboard').waitFor();
    }
    if(role==='customer'){
+    const screenshotDir=path.resolve(__dirname,'../dist/add-money-screenshots');
+    fs.mkdirSync(screenshotDir,{recursive:true});
+    const capture=async name=>page.screenshot({path:path.join(screenshotDir,name),fullPage:true});
+    const paymentPage=screen=>page.locator(`.fp-add-money-flow[data-screen="${screen}"]`);
+    const openAddMoney=async()=>{
+     await page.locator('.fp-classic-add-money').click();
+     await paymentPage('add-money').waitFor();
+    };
+    const chooseMoov=async()=>{
+     await page.locator('.fp-add-money-method').filter({hasText:'Moov Money'}).click();
+     await paymentPage('moov-money-deposit').waitFor();
+    };
+    const enterPin=async pin=>{
+     for(const digit of pin)await page.getByRole('button',{name:`Digit ${digit}`,exact:true}).click();
+    };
+    await openAddMoney();
+    assert.equal(await page.locator('.fp-add-money-flow').count(),1);
+    assert.equal(await page.locator('.bottom').count(),0,'payment steps must not show dashboard navigation');
+    await capture('01-add-money.png');
+    assert.equal(await page.locator('.fp-add-money-account-number').innerText(),'00 00 00 01');
+    await page.getByRole('button',{name:'Copy',exact:true}).click();
+    await page.getByText('Account number copied.',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.__clipboardWrites.at(-1)),'00000001');
+    await page.locator('.fp-add-money-method').filter({hasText:'Receive from FAMIPAY'}).click();
+    await paymentPage('funding-account-details').waitFor();
+    await capture('02-account-details.png');
+    assert.equal(await page.locator('.fp-add-money-account-holder').innerText(),'Test User');
+    await page.getByRole('button',{name:'Copy account number',exact:true}).click();
+    await page.getByText('Account number copied.',{exact:true}).waitFor();
+    await page.locator('.fp-add-money-back').click();
+    await chooseMoov();
+    await capture('03-moov-money.png');
+    const registeredPhone=page.getByLabel('Eight-digit Chad mobile number');
+    assert.equal(await registeredPhone.inputValue(),'00000001');
+    assert.equal(await page.getByRole('radio',{name:'Use my registered phone number'}).isChecked(),true);
+    const quickAmounts=page.locator('.fp-add-money-quick-amount');
+    assert.equal(await quickAmounts.count(),4);
+    for(let index=0;index<4;index++){
+     await quickAmounts.nth(index).click();
+     assert.equal(await page.locator('input[aria-label="Amount to deposit"]').inputValue(),
+      ['1000','2500','5000','10000'][index]);
+     assert.equal(await quickAmounts.nth(index).getAttribute('aria-pressed'),'true');
+    }
+    await page.getByRole('radio',{name:'Use another Moov Money number'}).click();
+    await registeredPhone.fill('0000000');
+    await quickAmounts.nth(0).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByText('Enter a valid eight-digit Chad mobile number.',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.__paymentCount),0);
+    await registeredPhone.fill('00000001');
+    await page.locator('input[aria-label="Amount to deposit"]').fill('0');
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByText('Enter an amount between 100 and 1,000,000 FCFA.',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.__paymentCount),0);
+    await quickAmounts.nth(0).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await paymentPage('review-deposit').waitFor();
+    assert.equal(await page.evaluate(()=>window.__currentPayment.recipient),'23500000001');
+    const reviewText=await page.locator('.fp-add-money-summary').innerText();
+    assert.match(reviewText,/Transaction fee[\s\S]*5/);
+    assert.match(reviewText,/You receive[\s\S]*995/);
+    await capture('04-review-payment.png');
+    await page.getByRole('button',{name:'Confirm deposit',exact:true}).click();
+    await paymentPage('authorize-deposit').waitFor();
+    await capture('05-authorize-payment.png');
+    const authorize=page.getByRole('button',{name:'Authorize payment',exact:true});
+    assert.equal(await authorize.isDisabled(),true);
+    await enterPin('111111');
+    assert.equal(await page.locator('.fp-add-money-pin-box').nth(0).innerText(),'●');
+    assert.equal(await authorize.isEnabled(),true);
+    await authorize.click();
+    await page.getByText('Incorrect payment PIN.',{exact:true}).waitFor();
+    await enterPin('123456');
+    await authorize.click();
+    await paymentPage('process-deposit').waitFor();
+    await page.getByText('Awaiting confirmation',{exact:true}).waitFor();
+    assert.equal(await page.locator('.fp-add-money-progress-row').count(),3);
+    await page.getByRole('button',{name:'Check status',exact:true}).click();
+    await page.getByText('Payment status: Payment pending',{exact:true}).waitFor();
+    await capture('06-payment-processing.png');
+    await page.evaluate(()=>window.__paymentStatus='successful');
+    await page.getByRole('button',{name:'Check status',exact:true}).click();
+    await page.getByRole('heading',{name:'Money added successfully',exact:true}).waitFor();
+    await capture('07-success-receipt.png');
+    const receiptText=await page.locator('.fp-add-money-receipt').innerText();
+    assert.match(receiptText,/Successful[\s\S]*Moov Money[\s\S]*00 00 00 01[\s\S]*fp_browser_1[\s\S]*Sandbox/);
+    await page.getByRole('button',{name:'Copy receipt',exact:true}).click();
+    await page.getByText('Receipt copied.',{exact:true}).waitFor();
+    assert(await page.evaluate(()=>window.__clipboardWrites.at(-1).includes('fp_browser_1')));
+    assert.equal(await page.evaluate(()=>window.__paymentBalance),995);
+    assert(await page.evaluate(()=>window.__apiCalls.filter(call=>call.route==='/wallet').length>=2));
+    assert(await page.evaluate(()=>window.__apiCalls.filter(call=>call.route==='/transactions').length>=2));
+    await page.getByRole('button',{name:'Back to home',exact:true}).click();
+    await page.locator('.fp-classic-dashboard').waitFor();
+    await page.evaluate(()=>{location.hash='transaction-history';});
+    await page.getByRole('button',{name:'Transaction Details',exact:true}).waitFor();
+    await page.getByText('SANDBOX — no real funds',{exact:true}).waitFor();
+    await page.getByText('Successful',{exact:true}).waitFor();
+    await page.evaluate(()=>{location.hash='home';});
+    await page.locator('.fp-classic-dashboard').waitFor();
+    await openAddMoney();
+    await chooseMoov();
+    await page.locator('.fp-add-money-quick-amount').nth(1).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await paymentPage('review-deposit').waitFor();
+    await page.getByRole('button',{name:'Confirm deposit',exact:true}).click();
+    await paymentPage('authorize-deposit').waitFor();
+    await enterPin('123456');
+    await page.getByRole('button',{name:'Authorize payment',exact:true}).click();
+    await paymentPage('process-deposit').waitFor();
+    await page.evaluate(()=>window.__paymentStatus='failed');
+    await page.getByRole('button',{name:'Check status',exact:true}).click();
+    await page.getByRole('heading',{name:'Deposit unsuccessful',exact:true}).waitFor();
+    assert(await page.getByText('Your FAMIPAY balance has not changed.',{exact:true}).count());
+    await capture('08-failed-receipt.png');
+    assert.equal(await page.evaluate(()=>window.__paymentBalance),995);
+    assert(await page.evaluate(()=>window.__payments.some(payment=>payment.status==='failed')));
+    await page.getByRole('button',{name:'Back to home',exact:true}).click();
+    await page.locator('.fp-classic-dashboard').waitFor();
     await page.evaluate(()=>{location.hash='settings-log-in-with-fingerprint';});
     await page.getByText('App Lock is available in the FAMIPAY Android app.',{exact:false}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Enable app lock',exact:true}).count(),0);
