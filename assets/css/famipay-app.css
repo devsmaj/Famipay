@@ -2728,5 +2728,7 @@ body.fp-app #app.fp-bootstrap-shell:has(.app.fp-service-focused .fp-service-head
 body.fp-app .app.fp-service-focused .main > .fp-service-header{box-sizing:border-box;height:49px!important;min-height:49px!important;max-height:49px!important;grid-template-rows:44px;align-items:center;align-content:center;padding:2px 12px!important;margin:0!important;}
 
 /* Sticky white customer dashboard masthead only. */
-body.fp-app .app.fp-dashboard-home .main > .fp-classic-masthead{position:sticky!important;top:0;z-index:40;flex:0 0 auto;align-self:stretch;background:#fff!important;box-sizing:border-box;min-height:72px;padding-top:calc(12px + env(safe-area-inset-top,0px))!important;border-bottom:1px solid #edf1ef;}
+body.fp-app .app.fp-dashboard-home .main{--fp-home-header-height:calc(72px + env(safe-area-inset-top,0px));}
+body.fp-app .app.fp-dashboard-home .main > .fp-classic-masthead{position:fixed!important;inset-block-start:0!important;inset-inline:0!important;width:100%!important;max-width:1200px!important;margin-inline:auto!important;z-index:40;box-sizing:border-box;height:var(--fp-home-header-height)!important;min-height:var(--fp-home-header-height)!important;max-height:var(--fp-home-header-height)!important;background:#fff!important;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 12px!important;border-bottom:1px solid #edf1ef;}
+body.fp-app .app.fp-dashboard-home .main:has(> .fp-classic-masthead)::before{content:"";display:block;flex:0 0 var(--fp-home-header-height);height:var(--fp-home-header-height);pointer-events:none;}
 body.fp-app .app.fp-dashboard-home,body.fp-app .app.fp-dashboard-home .main,body.fp-app #app:has(.fp-dashboard-home){overflow:visible!important;}
