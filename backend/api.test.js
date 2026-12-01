@@ -31,6 +31,36 @@ test("trusted frontend can preflight PATCH profile updates", async () => {
   }
 });
 
+test("Monerails webhook bypasses customer authentication but stays disabled without sandbox secrets", async () => {
+  const db = {
+    configured: false,
+    authenticate: async () => {
+      throw new ApiError(401, "Please sign in.");
+    },
+  };
+  const server = createApp({ env: { MONERAILS_MODE: "disabled" }, db }).listen(
+    0,
+    "127.0.0.1",
+  );
+  await new Promise((resolve) => server.once("listening", resolve));
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/webhooks/monerails`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      },
+    );
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      message: "Sandbox webhook is not configured.",
+    });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test("unapproved cart items remain visible and removable without inventing a price", async () => {
   const calls = [];
   const db = {
