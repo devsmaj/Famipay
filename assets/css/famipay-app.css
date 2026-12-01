@@ -1777,7 +1777,7 @@ body.fp-app .app.fp-service-focused .fp-me-photo-page .fp-me-photo-center { marg
 
 /* Global form surface: remove grey-filled fields throughout the private app.
    Preserve checkboxes, radios, file pickers, sliders, and button controls. */
-body.fp-app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]),
+body.fp-app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]):not(.fp-transfer-input-wrap input):not(.fp-transfer-search-wrap input),
 body.fp-app textarea,
 body.fp-app select {
   background:#fff!important;
