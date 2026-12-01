@@ -2738,3 +2738,10 @@ body.fp-app .app.fp-dashboard-home .main .fp-classic-grid .card,
 body.fp-app .app.fp-dashboard-home .main .fp-shortcut-area .fp-premium-service {
   box-shadow: inset 0 0 0 1.5px #00865F !important;
 }
+
+/* Apply the same emerald outline to every tile in the Services catalog and search. */
+body.fp-app .fp-premium-catalog .fp-premium-service,
+body.fp-app .fp-all-services .fp-premium-service,
+body.fp-app .fp-service-search-page .fp-premium-service {
+  box-shadow: inset 0 0 0 1.5px #00865F !important;
+}
