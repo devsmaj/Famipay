@@ -3188,24 +3188,24 @@
                 savedMenu.replaceChildren();
                 const user=window.Famina?.user||{};const registered=normaliseChadNumber(user.phone||user.phone_number||'');
                 const entries=[];
-                if(registered)entries.push({phone:registered,label:'Me',description:'Registered number'});
+                if(registered)entries.push({phone:registered,label:translateText('Me'),description:translateText('Registered number')});
                 getRecentNumbers().filter(n=>n!==registered).slice(0,5).forEach(n=>entries.push({phone:n,label:'Recent',description:'Recently used'}));
-                if(!entries.length)savedMenu.append(element('p','No registered or recent numbers available.','fp-airtime-menu-empty'));
+                if(!entries.length)savedMenu.append(element('p',translateText('No registered or recent numbers available.'),'fp-airtime-menu-empty'));
                 entries.forEach(item=>{const option=document.createElement('button');option.type='button';option.className='fp-airtime-menu-option fp-airtime-number-option';option.append(element('span',item.label,'fp-airtime-number-tag'),element('strong','+235 '+formatChadNumber(item.phone)),element('small',item.description));option.onclick=()=>{setPhone(item.phone);closeMenus();};savedMenu.append(option);});
             };
             renderNetworkMenu();
             phone.oninput=()=>{state.phone=phone.value.replace(/\D/g,'').slice(0,8);const formatted=formatChadNumber(state.phone);if(phone.value!==formatted)phone.value=formatted;phoneError.textContent='';};
             phone.addEventListener('blur',()=>{if(state.phone.length===8){try{const recent=getRecentNumbers().filter(n=>n!==state.phone);sessionStorage.setItem('famipay-airtime-recent-numbers',JSON.stringify([state.phone,...recent].slice(0,6)));}catch{}}});
             document.addEventListener('click',event=>{if(!rowShell.contains(event.target))closeMenus();},{once:false});
-            const fillFromContact=contact=>{const raw=Array.isArray(contact?.tel)?contact.tel[0]:contact?.tel||contact?.phoneNumber||'';const digits=String(raw).replace(/\D/g,'');const number=normaliseChadNumber(digits);if(!number){contactNote.textContent='Select a valid 8-digit Chad phone number.';return;}setPhone(number);contactNote.textContent=contact?.name?String(contact.name):'Contact number selected.';};
+            const fillFromContact=contact=>{const raw=Array.isArray(contact?.tel)?contact.tel[0]:contact?.tel||contact?.phoneNumber||'';const digits=String(raw).replace(/\D/g,'');const number=normaliseChadNumber(digits);if(!number){contactNote.textContent=translateText('Select a valid 8-digit Chad phone number.');return;}setPhone(number);contactNote.textContent=contact?.name?String(contact.name):translateText('Contact number selected.');};
             contactTrigger.onclick=async()=>{
                 contactNote.textContent='';
                 try{
                     if(window.FaminaNativeContacts?.pickPhoneNumber){const picked=await window.FaminaNativeContacts.pickPhoneNumber();if(picked?.phoneNumber)fillFromContact({tel:picked.phoneNumber,name:picked.name});return;}
                     if(navigator.contacts?.select){const found=await navigator.contacts.select(['name','tel'],{multiple:false});if(found?.length)fillFromContact(found[0]);return;}
-                    contactNote.textContent='Contact picker unavailable here. Enter the number manually in the field.';
+                    contactNote.textContent=translateText('Contact picker unavailable here. Enter the number manually in the field.');
                     phone.focus();
-                }catch(error){if(error?.message)contactNote.textContent='Contact selection cancelled. You can enter the number manually.';}
+                }catch(error){if(error?.message)contactNote.textContent=translateText('Contact selection cancelled. You can enter the number manually.');}
             };
             const amountBlock=element('section',null,'fp-airtime-section');amountBlock.append(element('h3','Recharge amount'));
             const amountWrap=element('div',null,'fp-airtime-amount');
