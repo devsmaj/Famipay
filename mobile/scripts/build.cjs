@@ -124,7 +124,7 @@ build({
     bundle: true,
     // Android WebViews on older devices may not parse optional chaining or
     // nullish coalescing. Keep the native bootstrap broadly compatible.
-    target: 'chrome80',
+    target: 'es2017',
     format: 'iife',
 }).catch(error => {
     console.error(error);
