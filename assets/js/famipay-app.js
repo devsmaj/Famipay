@@ -3587,8 +3587,8 @@
         const accountNumber = registeredPhone ? registeredPhone.slice(3) : '';
         const accountHolder = profileDisplayName();
         const titleByScreen = {
-            'add-money': 'Add money',
-            'funding-account-details': 'Account details',
+            'add-money': 'Add Money',
+            'funding-account-details': 'Account Details',
             'moov-money-deposit': 'Moov Money',
             'review-deposit': 'Review payment',
             'authorize-deposit': 'Authorize payment',
@@ -3687,47 +3687,27 @@
         };
         const messageArea = element('div', null, 'fp-add-money-message');
 
+        const compactStyle=element('style');
+        compactStyle.textContent='.fp-add-money-flow .fp-add-money-header{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;height:56px!important;min-height:56px!important;padding:0 16px!important;margin:0!important;background:#fff!important;box-sizing:border-box}.fp-add-money-flow .fp-add-money-header h1{margin:0!important;text-align:start!important;font-size:20px!important;line-height:24px!important;flex:1}.fp-add-money-flow .fp-add-money-back{border:0!important;background:transparent!important;box-shadow:none!important;width:32px!important;height:44px!important;min-width:32px!important;padding:0!important;display:grid!important;place-items:center}.fp-add-money-back svg{width:20px!important;height:20px!important}.fp-add-money-header-spacer{display:none!important}.fp-add-money-flow[data-screen="add-money"],.fp-add-money-flow[data-screen="funding-account-details"]{background:#f5f7f6!important}.fp-add-money-flow[data-screen="add-money"] .fp-add-money-content,.fp-add-money-flow[data-screen="funding-account-details"] .fp-add-money-content{padding:16px!important;gap:12px!important;background:#f5f7f6!important}.fp-funding-card{background:#fff;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:14px;color:#173b2d}.fp-funding-row{display:flex;align-items:center;gap:12px;text-align:start;width:100%;border:0;background:transparent;color:#173b2d;padding:0;font:inherit}.fp-funding-row:disabled{opacity:1}.fp-funding-copy{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}.fp-funding-copy strong{font-size:15px}.fp-funding-copy small,.fp-funding-label{font-size:13px;color:#65766e}.fp-funding-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;background:#e8f5ee;border-radius:10px;color:#00865f}.fp-funding-icon svg{width:24px;height:24px}.fp-funding-icon img{width:34px;height:34px;object-fit:contain}.fp-funding-rule{border:0;border-top:1px solid #e1e8e4;width:100%;margin:0}.fp-funding-number{font-size:28px;letter-spacing:1px;line-height:1.2}.fp-funding-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fp-funding-actions button,.fp-funding-share{border:0;border-radius:24px;min-height:44px;padding:8px 12px;font:inherit;font-size:14px;font-weight:600;background:#00865f;color:white}.fp-funding-actions button:first-child{background:#e0f3e9;color:#00865f}.fp-funding-card p{margin:0;font-size:14px;line-height:1.5}.fp-funding-row>svg{width:18px;height:18px;flex-shrink:0}.fp-funding-card .fp-add-money-coming{font-size:11px;color:#65766e}';
+        page.append(compactStyle);
+        const fundingIcon=(name,logo)=>{const wrap=element('span',null,'fp-funding-icon');const fallback=addMoneyIcon(name);wrap.append(fallback);if(logo){const img=element('img');img.alt='';img.src=logo;img.onload=()=>wrap.replaceChildren(img);img.onerror=()=>{};}return wrap;};
+        const fundingRow=(title,description,icon,handler,logo)=>{const row=element('button',null,'fp-funding-row');row.type='button';row.append(fundingIcon(icon,logo));const copy=element('span',null,'fp-funding-copy');copy.append(element('strong',t(title)),element('small',t(description)));if(!handler)copy.append(element('small',t('Coming soon'),'fp-add-money-coming'));row.append(copy,addMoneyIcon('chevron'));row.disabled=!handler;if(handler)row.onclick=handler;return row;};
+        const detailsText=()=> 'FAMIPAY · '+accountNumber+' · '+accountHolder+' · Chad · XAF';
+        const copyFunding=async(value,button)=>{if(await copyText(value)){button.textContent=t('Copied');}else messageArea.replaceChildren(notice('Unable to copy the account number.','error'));};
         if (screenId === 'add-money') {
-            content.append(element('p', t('Choose how you want to fund your FAMIPAY wallet.'), 'fp-add-money-intro'));
-            content.append(accountCard(false));
-            const methodTitle = element('h2', t('Funding methods'), 'fp-add-money-section-title');
-            content.append(methodTitle);
-            const methods = element('div', null, 'fp-add-money-methods');
-            const method = (title, description, icon, {enabled = false, onClick} = {}) => {
-                const button = element('button', null, `fp-add-money-method${enabled ? '' : ' unavailable'}`);
-                button.type = 'button';
-                button.disabled = !enabled;
-                button.append(addMoneyIcon(icon));
-                const copy = element('span', null, 'fp-add-money-method-copy');
-                copy.append(element('strong', t(title)), element('small', t(description)));
-                button.append(copy);
-                if (enabled) button.append(addMoneyIcon('chevron'));
-                else button.append(element('span', t('Coming soon'), 'fp-add-money-coming'));
-                if (enabled) button.onclick = onClick;
-                methods.append(button);
-            };
-            method('Moov Money', 'Deposit from a mobile money wallet.', 'phone', {
-                enabled: true,
-                onClick: () => navigate('moov-money-deposit'),
-            });
-            method('Receive from FAMIPAY', 'Share your account number.', 'receive-money', {
-                enabled: true,
-                onClick: () => navigate('funding-account-details'),
-            });
-            method('Airtel Money', 'Mobile money deposits.', 'phone-muted');
-            method('Bank transfer', 'Fund your wallet from a bank.', 'bank-muted');
-            method('Debit or credit card', 'Fund your wallet by card.', 'card-muted');
-            content.append(methods);
+            const card=element('section',null,'fp-funding-card');
+            card.append(fundingRow('Receive from FAMIPAY','Receive money from another FAMIPAY customer.','wallet',()=>navigate('funding-account-details')),element('hr',null,'fp-funding-rule'),element('span',t('FAMIPAY Account Number'),'fp-funding-label'),element('strong',displayAccount,'fp-funding-number'));
+            const actions=element('div',null,'fp-funding-actions');
+            const copy=actionButton('Copy Number',()=>copyFunding(accountNumber,copy));copy.disabled=!accountNumber;
+            const share=actionButton('Share Details',async()=>{if(!accountNumber)return;if(navigator.share){try{await navigator.share({title:'FAMIPAY',text:detailsText()});return;}catch(e){if(e.name==='AbortError')return;}}navigate('funding-account-details');});share.disabled=!accountNumber;
+            actions.append(copy,share);card.append(actions,element('hr',null,'fp-funding-rule'),element('span',t('Personal account · Chad · XAF'),'fp-funding-label'));content.append(card);
+            [['Moov Money','Add money from your mobile wallet.','phone',()=>navigate('moov-money-deposit'),'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg'],['Airtel Money','Fund your FAMIPAY wallet.','phone',null,'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg'],['Bank Transfer','Add money from your bank account.','bank-muted'],['Cash Deposit','Fund your wallet through nearby agents.','wallet'],['Debit or Credit Card','Top up directly from your bank card.','card-muted']].forEach(args=>{const c=element('section',null,'fp-funding-card');c.append(fundingRow(...args));content.append(c);});
             content.append(messageArea);
         } else if (screenId === 'funding-account-details') {
-            content.append(element('p', t('Share your account number with another FAMIPAY customer.'), 'fp-add-money-intro'));
-            content.append(accountCard(true));
-            content.append(actionButton('Copy account number', async () => {
-                const copied = accountNumber ? await copyText(accountNumber) : false;
-                messageArea.replaceChildren(notice(copied ? 'Account number copied.' : 'Unable to copy the account number.', copied ? 'success' : 'error'));
-            }, true));
-            content.append(notice('For internal FAMIPAY transfers only. Not an external bank account.'));
-            content.append(messageArea);
+            const card=element('section',null,'fp-funding-card');
+            [[ 'FAMIPAY Account Number',displayAccount,'wallet'],['Wallet provider','FAMIPAY','wallet'],['Account holder',accountHolder,'wallet']].forEach(([label,value,icon],i)=>{if(i)card.append(element('hr',null,'fp-funding-rule'));const row=element('div',null,'fp-funding-row'),copy=element('div',null,'fp-funding-copy');copy.append(element('small',t(label)),element('strong',value,i===0?'fp-funding-number':''));row.append(fundingIcon(icon),copy);card.append(row);});
+            const copy=actionButton('Copy Account Details',()=>copyFunding(detailsText(),copy));copy.classList.add('fp-funding-share');copy.disabled=!accountNumber;card.append(element('hr',null,'fp-funding-rule'),copy);content.append(card);
+            const steps=element('section',null,'fp-funding-card');steps.append(element('strong',t('Receive money in three steps')));['Copy your FAMIPAY account number.','Ask the sender to open FAMIPAY and select Send Money.','The sender verifies your details and authorizes the transfer.'].forEach((step,i)=>steps.append(element('p',(i+1)+'. '+t(step))));content.append(steps,notice('For internal FAMIPAY transfers only. Not an external bank account.'),actionButton('Back to Add Money',()=>navigate('add-money'),true),messageArea);
         } else if (screenId === 'moov-money-deposit') {
             content.append(notice('Sandbox testing — no real funds used.', 'sandbox'));
             const form = element('form', null, 'fp-add-money-form');
