@@ -9,9 +9,7 @@ alter table public.notifications
   add column if not exists dedupe_key text,
   add column if not exists read_at timestamptz;
 
-update public.notifications
-set read_at = coalesce(read_at, now())
-where read_at is null and coalesce(is_read, false) = true;
+update public.notifications set read_at = created_at where read_at is null;
 
 create unique index if not exists notifications_dedupe_key_uidx
   on public.notifications(dedupe_key) where dedupe_key is not null;

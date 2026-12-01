@@ -1034,9 +1034,9 @@
                     const heading=day===today?'Today':day===yesterday?'Yesterday':'Earlier';
                     if(!groups.has(heading)){groups.set(heading,element('div'));groups.get(heading).append(element('h3',translateText(heading)));root.append(groups.get(heading));}
                     const row=element('article',null,'fp-list-row');row.style.cssText='background:white;border-radius:12px;padding:13px;margin:7px 0;display:grid;gap:6px;border:1px solid #e8eeeb';
-                    const unread=item.read_at==null;const title=element('strong',translateText(item.translation_key||item.message||'Notification'));
+                    const unread=item.read_at==null;const title=element('strong',window.i18n?.t(item.translation_key||'',item.message||translateText('Notification'))||translateText(item.message||'Notification'));
                     if(unread){title.style.borderInlineStart='3px solid #dc2626';title.style.paddingInlineStart='8px';row.style.background='#fbfefc';}
-                    row.append(title,element('span',translateText(item.message||'')));
+                    row.append(title);
                     if(item.created_at)row.append(element('small',d.toLocaleString(document.documentElement.lang||'en')));
                     if(unread){const mark=element('button',translateText('Mark as read'));mark.type='button';mark.onclick=async()=>{mark.disabled=true;try{await window.Famina.api('/notifications/'+encodeURIComponent(item.id)+'/read',{method:'PATCH',background:true});row.remove();loadUnreadNotifications();}catch(_){mark.disabled=false;}};row.append(mark);}
                     groups.get(heading).append(row);
@@ -1048,6 +1048,8 @@
         };
         draw();
     }
+    window.addEventListener('famina-signed-out',()=>{unreadCount=0;updateNotificationBadge();});
+    window.addEventListener('famina-auth-updated',()=>{if(window.Famina?.user)loadUnreadNotifications();else{unreadCount=0;updateNotificationBadge();}});
     window.addEventListener('focus',loadUnreadNotifications);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadUnreadNotifications();});
     setInterval(()=>{if(!document.hidden)loadUnreadNotifications();},30000);
