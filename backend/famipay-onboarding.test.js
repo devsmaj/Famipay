@@ -387,6 +387,14 @@ test('a verification timeout reports an error without an inline retry box', asyn
   assert.equal(app.notifications.at(-1).type, 'error');
 });
 
+test('onboarding loads the Supabase SDK before platform authentication bootstrap', () => {
+  const supabaseSdk = markup.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>');
+  const platformBootstrap = markup.indexOf('<script src="assets/js/platform.js"></script>');
+  assert.notEqual(supabaseSdk, -1, 'the onboarding page must load the Supabase SDK');
+  assert.notEqual(platformBootstrap, -1, 'the onboarding page must load the platform bootstrap');
+  assert.ok(supabaseSdk < platformBootstrap, 'Supabase must be available before platform.js initializes Firebase-backed data access');
+});
+
 test('onboarding keeps the official logo, compact progress, and Android safe-area spacing', () => {
   assert.match(markup, /id="onboarding-back"/);
   assert.match(markup, /assets\/branding\/famipay-logo\.svg/);
