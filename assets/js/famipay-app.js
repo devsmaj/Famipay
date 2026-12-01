@@ -3301,7 +3301,7 @@
         } else {
             const screen = byId[screenId];
             main.append(buildServiceHeader(screen));
-            const scroll = element('div', null, 'fp-service-scroll');
+            const scroll = element('div', null, 'fp-service-scroll' + (['send-money','bank-transfer','notifications'].includes(screenId) ? ' fp-service-bleed' : ''));
             if (screenId === 'notifications') {
                 renderNotifications(scroll);
             } else if (screenId === 'my-orders' || screenId === 'merchant-orders') {
