@@ -2704,3 +2704,8 @@ body.fp-app .app.fp-service-focused .fp-service-header :is(.fp-service-back,.fp-
 body.fp-app .app.fp-service-focused .fp-service-header .fp-service-back svg {display:block;width:20px;height:20px;margin:0;}
 body.fp-app .app.fp-service-focused .fp-service-header .fp-service-history {font-size:13px;line-height:20px;}
 @media(max-width:360px){body.fp-app .app.fp-service-focused .fp-service-header{gap:4px;}}
+
+/* Remove inherited dashboard shell spacing above service headers. */
+body.fp-app .app.fp-service-focused:has(.fp-service-header) { padding-block:0!important; margin-block:0!important; }
+body.fp-app .app.fp-service-focused:has(.fp-service-header) .main { padding-block-start:0!important; margin-block-start:0!important; }
+body.fp-app .app.fp-service-focused .fp-service-header { margin-block:0!important; padding-block:0!important; grid-template-rows:44px; align-items:center; }
