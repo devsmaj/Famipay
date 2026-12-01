@@ -5,7 +5,7 @@ const { promisify } = require("node:util");
 const { createSupabase, ApiError, apiErrorCode } = require("./supabase");
 const { authenticateFirebase, verifyFirebaseToken } = require("./firebase-auth");
 const { roadRoute, validPoint } = require("./routing");
-const { verifyMonerailsWebhook } = require("./monerails-moov");
+const { verifyMonerailsWebhook, normalizeCollection, normalizePayout } = require("./monerails-moov");
 const scrypt = promisify(crypto.scrypt);
 const uuid = (value) => {
   if (
@@ -63,8 +63,8 @@ function createApp({
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
-  // Sandbox webhook diagnostic only. No wallet mutation or settlement occurs.
-  app.post("/api/webhooks/monerails", express.raw({ type: "application/json", limit: "64kb", inflate: false }), (req, res) => {
+  // Durable sandbox event inbox; never modifies customer wallets.
+  app.post("/api/webhooks/monerails", express.raw({ type: "application/json", limit: "64kb", inflate: false }), async (req, res) => {
     if (env.MONERAILS_MODE !== "test" || !/^whsec_[A-Za-z0-9_-]{26,}$/.test(env.MONERAILS_WEBHOOK_SECRET || ""))
       return res.status(503).json({ message: "Sandbox webhook is not configured." });
     const event = verifyMonerailsWebhook({
@@ -75,8 +75,24 @@ function createApp({
     });
     if (!event || req.get("Monerail-Event-Type") !== event.type)
       return res.status(400).json({ message: "Invalid or unsupported sandbox event." });
-    // Do not acknowledge delivery as processed until durable settlement exists.
-    return res.status(503).json({ message: "Signature verified; settlement handler is disabled." });
+    let operation;
+    try {
+      operation = event.type.startsWith("collection.") ? normalizeCollection(event.data.object) : normalizePayout(event.data.object);
+      if (event.type.split(".")[1] !== operation.status) throw new Error("status mismatch");
+    } catch {
+      return res.status(400).json({ message: "Invalid sandbox operation." });
+    }
+    try {
+      await db.call("/rest/v1/famipay_monerails_sandbox_events?on_conflict=event_id", {
+        method: "POST", service: true,
+        extraHeaders: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+        body: { event_id: event.id, event_type: event.type, provider_id: operation.id,
+          client_reference: operation.clientReference, amount: operation.amount },
+      });
+      return res.status(200).json({ received: true, sandbox: true });
+    } catch {
+      return res.status(503).json({ message: "Sandbox event storage unavailable." });
+    }
   });
   app.use(express.json({ limit: "64kb", strict: true }));
   const hits = new Map();
