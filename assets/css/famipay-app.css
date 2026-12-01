@@ -2236,6 +2236,7 @@ body.fp-app .fp-shortcut-area .fp-dashboard-service-icon, body.fp-app .fp-premiu
 body.fp-app .fp-premium-catalog .fp-premium-service-icon {width:28px;height:28px;background:transparent;display:grid;place-items:center;}
 body.fp-app .fp-shortcut-mark {position:absolute;inset-inline-end:2px;top:2px;background:#e5f3eb;color:#087957;border-radius:5px;padding:1px 5px;}
 body.fp-app .fp-shortcut-rewards {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+body.fp-app .fp-shortcut-rewards > .fp-shortcut-reward {border:1.5px solid #00865F;}
 body.fp-app .fp-shortcut-reward {background:#fff;border-radius:14px;padding:15px;display:grid;gap:8px;min-width:0;}
 body.fp-app .fp-shortcut-reward .fp-shortcut-heading {margin:4px 0;padding:8px 0;border-bottom:1px solid #edf1ee;overflow-wrap:anywhere;}
 
