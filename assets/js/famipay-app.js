@@ -703,6 +703,19 @@
         return formCard;
     }
 
+    function renderHelpCenter(container) {
+        const root=element('section');root.style.cssText='background:#f5f7f6;padding:16px;min-height:70dvh;color:#172d25';container.append(root);
+        const tr=translateText;
+        const card=()=>{const c=element('section');c.style.cssText='background:white;border-radius:14px;padding:14px;margin-bottom:12px';return c;};
+        const button=(label,fn)=>{const b=element('button',tr(label));b.type='button';b.style.cssText='background:white;border:0;border-radius:12px;padding:14px;color:#087957;font:inherit;font-weight:600;cursor:pointer;text-align:start';b.onclick=fn;return b;};
+        const heading=t=>{const h=element('h3',tr(t));h.style.cssText='font-size:15px;margin:22px 0 12px';root.append(h);};
+        const topics=[['Transfers','send-money','Check transaction history before repeating a pending payment.'],['Add & Withdraw','withdraw','Check your wallet and payment status before retrying.'],['Mobile Money','mobile-money','Check the recipient number and transaction status.'],['Account & KYC','my-profile','Use the official identity verification screen to verify your account.'],['Cards','my-cards','Review your card activity and report unauthorized payments.'],['PIN & Security','settings','Never share your payment PIN, password or verification code.']];
+        function article(t){root.replaceChildren(button('Back to Help Center',home));const c=card();c.append(element('h2',tr(t[0])),element('p',tr(t[2])),button('Open related service',()=>navigate(t[1])),button('Contact support',contact));root.append(c);}
+        function contact(){root.replaceChildren(button('Back to Help Center',home));const c=card();c.append(element('h2',tr('Contact support')),element('p',tr('In-app support is not connected yet. Do not send passwords, PINs, OTPs or identity documents.')));root.append(c);}
+        function history(){root.replaceChildren(button('Back to Help Center',home));const c=card();c.append(element('h2',tr('Support history')),element('p',tr('Support history is not connected yet.')));root.append(c);}
+        function home(){root.replaceChildren();const hero=card();hero.style.background='#e3f3eb';hero.append(svgIcon('help'),element('h2',tr('How can we help?')),element('p',tr('Find answers or contact FAMIPAY support.')));root.append(hero);const search=element('input');search.type='search';search.placeholder=tr('Search for help');search.setAttribute('aria-label',search.placeholder);search.style.cssText='width:100%;padding:14px;border:1px solid #dce5df;border-radius:12px;background:white;color:#172d25';root.append(search);heading('What do you need help with?');const grid=element('div');grid.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px';root.append(grid);const paint=()=>{grid.replaceChildren();const q=search.value.toLowerCase();topics.filter(t=>(tr(t[0])+' '+tr(t[2])).toLowerCase().includes(q)).forEach(t=>{const b=button(t[0],()=>article(t));b.style.cssText+=';min-height:88px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:12px;color:#172d25';const icon=dashboardServiceIcon(t[1]);if(icon)b.prepend(icon);grid.append(b);});if(!grid.children.length)grid.append(element('p',tr('No matching questions.')));};search.oninput=paint;paint();heading('Popular questions');const faq=card();topics.slice(0,3).forEach(t=>{const b=button(t[2],()=>article(t));b.style.width='100%';faq.append(b);});root.append(faq);heading('Contact us');const c=card();[['Chat with us',contact],['Submit a complaint',contact],['My support requests',history],['Report fraud',contact]].forEach(([label,fn])=>{const b=button(label,fn);b.style.width='100%';c.append(b);});root.append(c);const safe=card();safe.append(element('p',tr('FAMIPAY will never ask for your password, payment PIN or verification code.')));root.append(safe);}
+        home();
+    }
     function renderRealTransactions(container){
         const root=element('section');root.style.cssText='background:#f5f6f8;padding:12px;min-height:75dvh';container.append(root);
         const card=()=>{const c=element('section');c.style.cssText='background:white;border-radius:16px;padding:18px;margin-bottom:12px';return c;};
@@ -2754,7 +2767,7 @@
             return;
         }
         if (id === 'help-center') {
-            info('Help Center', 'For assistance with your account, orders or payments, use the official FAMIPAY support contact. Never share your password or verification code.');
+            renderHelpCenter(container);
             return;
         }
         if (id === 'my-profile') {
