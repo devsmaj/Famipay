@@ -1016,37 +1016,106 @@
         } finally {clearTimeout(timer);}
     }
     function renderNotifications(container) {
-        const root=element('section');root.style.cssText='background:#f5f7f6;padding:12px;min-height:65dvh';container.append(root);
-        let offset=0, category='', read='', busy=false;
+        const root=element('section',null,'fp-notifications-redesign');
+        container.append(root);
+        let offset=0, category='', busy=false, selected=new Set(), activeMenu=null;
+        let currentItems=[];
+        const categories=[['All',''],['Unread','unread'],['Security','security'],['Account','account'],['Transactions','transaction'],['Support','support']];
+        const iconFor=kind=>({security:'shield',account:'user',transaction:'wallet',support:'help',system:'bell'}[kind]||'bell');
+        const api=async(path,options={})=>{await window.Famina?.ready;if(!window.Famina?.api)throw Error('Unavailable');return window.Famina.api(path,{background:true,...options});};
+        const actionButton=(label,icon,handler,danger=false)=>{
+            const b=element('button',null,'fp-notif-menu-action'+(danger?' is-danger':''));
+            b.type='button';b.append(svgIcon(icon),element('span',translateText(label)));b.addEventListener('click',handler);return b;
+        };
+        const closeMenus=()=>{activeMenu=null;root.querySelectorAll('.fp-notif-menu').forEach(n=>n.remove());};
+        const showMenu=(anchor,actions)=>{
+            closeMenus();activeMenu=anchor;
+            const menu=element('div',null,'fp-notif-menu');menu.setAttribute('role','menu');
+            actions.forEach(action=>menu.append(action));
+            anchor.parentElement.append(menu);
+            const close=e=>{if(!menu.contains(e.target)&&!anchor.contains(e.target)){menu.remove();document.removeEventListener('pointerdown',close);}};
+            setTimeout(()=>document.addEventListener('pointerdown',close),0);
+        };
+        const refresh=()=>draw(true);
+        const deleteItems=async ids=>{
+            for(const id of ids) await api('/notifications/'+encodeURIComponent(id),{method:'DELETE'});
+            selected.clear();closeMenus();loadUnreadNotifications();await draw(true);
+        };
+        const confirmDelete=async ids=>{
+            const count=ids.length;
+            if(!window.confirm(translateText(count===1?'Delete this notification?':'Delete these notifications?')))return;
+            try{await deleteItems(ids);}catch(_){window.FaminaNotifications?.show(translateText('Notifications could not be deleted.'),'error');}
+        };
         const draw=async(reset=true)=>{
             if(busy)return;busy=true;if(reset)offset=0;
             root.replaceChildren(element('div',translateText('Loading notifications…'),'fp-empty-state'));
             try{
-                const items=await fetchNotificationItems({limit:30,offset,category,read});
-                if(!root.isConnected)return;root.replaceChildren();
-                const toolbar=element('div',null,'fp-notification-toolbar');
-                const refresh=element('button',translateText('Refresh'),'fp-native-primary');refresh.type='button';refresh.onclick=()=>draw(true);toolbar.append(refresh);
-                const markAll=element('button',translateText('Mark all as read'),'fp-native-primary');markAll.type='button';markAll.onclick=async()=>{markAll.disabled=true;try{await window.Famina.api('/notifications/read-all',{method:'POST',background:true});loadUnreadNotifications();await draw(true);}catch(_){markAll.disabled=false;window.FaminaNotifications?.show(translateText('Notifications could not be loaded.'),'error');}};toolbar.append(markAll);root.append(toolbar);
-                const filters=element('div',null,'fp-notification-filters');
-                [['All',''],['Security','security'],['Account','account'],['Transactions','transaction'],['Support','support']].forEach(([label,value])=>{const b=element('button',translateText(label));b.type='button';b.setAttribute('aria-pressed',String(category===value));b.onclick=()=>{category=value;draw(true);};filters.append(b);});
-                root.append(filters);
-                if(!items.length&&offset===0)root.append(element('div',translateText('No notifications'),'fp-empty-state'));
+                const query=new URLSearchParams({limit:'30',offset:String(offset)});
+                if(category&&category!=='unread')query.set('category',category);
+                if(category==='unread')query.set('read','false');
+                const response=await api('/notifications?'+query.toString());
+                const items=Array.isArray(response)?response:response?.notifications;
+                if(!Array.isArray(items))throw Error('Invalid notification response');
+                if(!root.isConnected)return;
+                currentItems=items;
+                root.replaceChildren();
+                const toolbar=element('div',null,'fp-notif-toolbar');
+                const left=element('div',null,'fp-notif-toolbar-label');
+                left.append(element('span',translateText('Notifications'),'fp-notif-eyebrow'));
+                const tools=element('div',null,'fp-notif-toolbar-actions');
+                const refreshButton=element('button',null,'fp-notif-icon-button');refreshButton.type='button';refreshButton.title=translateText('Refresh');refreshButton.setAttribute('aria-label',translateText('Refresh'));refreshButton.append(svgIcon('refresh-cw'));refreshButton.onclick=refresh;
+                const markAll=element('button',translateText('Mark all read'),'fp-notif-text-action');markAll.type='button';markAll.onclick=async()=>{markAll.disabled=true;try{await api('/notifications/read-all',{method:'POST'});loadUnreadNotifications();await draw(true);}catch(_){markAll.disabled=false;window.FaminaNotifications?.show(translateText('Notifications could not be updated.'),'error');}};
+                const more=element('button',null,'fp-notif-icon-button');more.type='button';more.title=translateText('More actions');more.setAttribute('aria-label',translateText('More actions'));more.append(svgIcon('more-horizontal'));
+                more.onclick=()=>showMenu(more,[
+                    actionButton('Select notifications','list-check',()=>{items.forEach(item=>selected.add(item.id));draw(false);}),
+                    actionButton('Mark all as read','mail-check',async()=>{try{await api('/notifications/read-all',{method:'POST'});loadUnreadNotifications();await draw(true);}catch(_){window.FaminaNotifications?.show(translateText('Notifications could not be updated.'),'error');}}),
+                    actionButton('Delete all notifications','trash-2',()=>confirmDelete(items.map(item=>item.id)),true)
+                ]);
+                tools.append(refreshButton,markAll,more);toolbar.append(left,tools);root.append(toolbar);
+                const filterRail=element('div',null,'fp-notif-filter-rail');filterRail.setAttribute('aria-label',translateText('Notification categories'));
+                categories.forEach(([label,value])=>{
+                    const b=element('button',translateText(label),'fp-notif-filter'+(category===value?' is-active':''));b.type='button';b.setAttribute('aria-pressed',String(category===value));b.onclick=()=>{category=value;selected.clear();draw(true);};filterRail.append(b);
+                });
+                root.append(filterRail);
+                const section=element('div',null,'fp-notif-list-section');
+                const listHeading=element('div',null,'fp-notif-list-heading');
+                listHeading.append(element('div',translateText(selected.size?selected.size+' selected':'Recent activity'),'fp-notif-section-title'));
+                const select=element('button',translateText(selected.size?'Cancel':'Select'),'fp-notif-select-action');select.type='button';select.onclick=()=>{if(selected.size)selected.clear();else items.forEach(item=>selected.add(item.id));draw(false);};
+                listHeading.append(select);section.append(listHeading);
+                if(selected.size){
+                    const bulk=element('div',null,'fp-notif-bulk-bar');
+                    const read=element('button',translateText('Mark read'),'fp-notif-bulk-action');read.type='button';read.append(svgIcon('mail-check'));read.onclick=async()=>{try{for(const id of selected)await api('/notifications/'+encodeURIComponent(id)+'/read',{method:'PATCH'});selected.clear();loadUnreadNotifications();await draw(true);}catch(_){window.FaminaNotifications?.show(translateText('Selected notifications could not be updated.'),'error');}};
+                    const del=element('button',translateText('Delete selected'),'fp-notif-bulk-action is-danger');del.type='button';del.append(svgIcon('trash-2'));del.onclick=()=>confirmDelete([...selected]);bulk.append(read,del);section.append(bulk);
+                }
+                if(!items.length&&offset===0)section.append(element('div',translateText('No notifications'),'fp-empty-state'));
                 const groups=new Map(),now=new Date(),today=now.toLocaleDateString(document.documentElement.lang||'en'),yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1).toLocaleDateString(document.documentElement.lang||'en');
                 items.forEach(item=>{
                     const d=new Date(item.created_at),day=Number.isNaN(d.getTime())?'':d.toLocaleDateString(document.documentElement.lang||'en');
                     const heading=day===today?'Today':day===yesterday?'Yesterday':'Earlier';
-                    if(!groups.has(heading)){groups.set(heading,element('div'));groups.get(heading).append(element('h3',translateText(heading)));root.append(groups.get(heading));}
-                    const row=element('article',null,'fp-list-row');row.style.cssText='background:white;border-radius:12px;padding:13px;margin:7px 0;display:grid;gap:6px;border:1px solid #e8eeeb';
-                    const unread=item.read_at==null;const title=element('strong',window.i18n?.t(item.translation_key||'',item.message||translateText('Notification'))||translateText(item.message||'Notification'));
-                    if(unread){title.style.borderInlineStart='3px solid #dc2626';title.style.paddingInlineStart='8px';row.style.background='#fbfefc';}
-                    row.append(title);
-                    if(item.created_at)row.append(element('small',d.toLocaleString(document.documentElement.lang||'en')));
-                    if(unread){const mark=element('button',translateText('Mark as read'));mark.type='button';mark.onclick=async()=>{mark.disabled=true;try{await window.Famina.api('/notifications/'+encodeURIComponent(item.id)+'/read',{method:'PATCH',background:true});row.remove();loadUnreadNotifications();}catch(_){mark.disabled=false;}};row.append(mark);}
-                    groups.get(heading).append(row);
+                    if(!groups.has(heading)){groups.set(heading,element('div',null,'fp-notif-day-group'));groups.get(heading).append(element('h3',translateText(heading),'fp-notif-day-title'));section.append(groups.get(heading));}
+                    const unread=item.read_at==null;
+                    const card=element('article',null,'fp-notif-card'+(unread?' is-unread':''));
+                    const glyph=element('div',null,'fp-notif-card-icon');glyph.append(svgIcon(iconFor(item.category)));
+                    const body=element('div',null,'fp-notif-card-body');
+                    const title=element('strong',window.i18n?.t(item.translation_key||'',item.message||translateText('Notification'))||translateText(item.message||'Notification'),'fp-notif-card-title');
+                    const meta=element('div',null,'fp-notif-card-meta');
+                    if(item.created_at)meta.append(element('span',d.toLocaleString(document.documentElement.lang||'en')));
+                    if(item.category)meta.append(element('span',translateText(item.category),'fp-notif-category-label'));
+                    if(unread)meta.append(element('span',translateText('New'),'fp-notif-new'));
+                    body.append(title,meta);
+                    const actions=element('div',null,'fp-notif-card-actions');
+                    const check=element('button',null,'fp-notif-select-dot');check.type='button';check.setAttribute('aria-label',translateText('Select notification'));check.setAttribute('aria-pressed',String(selected.has(item.id)));check.append(svgIcon(selected.has(item.id)?'check-circle-2':'circle'));check.onclick=()=>{selected.has(item.id)?selected.delete(item.id):selected.add(item.id);draw(false);};
+                    const dots=element('button',null,'fp-notif-icon-button fp-notif-card-more');dots.type='button';dots.setAttribute('aria-label',translateText('Notification actions'));dots.append(svgIcon('more-vertical'));
+                    dots.onclick=()=>showMenu(dots,[
+                        ...(unread?[actionButton('Mark as read','mail-check',async()=>{try{await api('/notifications/'+encodeURIComponent(item.id)+'/read',{method:'PATCH'});loadUnreadNotifications();await draw(true);}catch(_){window.FaminaNotifications?.show(translateText('Notification could not be updated.'),'error');}})]:[]),
+                        actionButton('Select','check-square',()=>{selected.add(item.id);draw(false);}),
+                        actionButton('Delete notification','trash-2',()=>confirmDelete([item.id]),true)
+                    ]);
+                    actions.append(check,dots);card.append(glyph,body,actions);groups.get(heading).append(card);
                 });
-                if(items.length===30){const more=element('button',translateText('Load more'),'fp-native-primary');more.type='button';more.onclick=()=>{offset+=30;draw(false);};root.append(more);}
-                loadUnreadNotifications();
-            }catch(_){if(!root.isConnected)return;root.replaceChildren(element('div',translateText('Notifications could not be loaded.'),'fp-empty-state'));const retry=element('button',translateText('Try again'),'fp-native-primary');retry.type='button';retry.onclick=()=>draw(true);root.append(retry);}
+                if(items.length===30){const moreItems=element('button',translateText('Load more'),'fp-notif-load-more');moreItems.type='button';moreItems.onclick=()=>{offset+=30;draw(false);};section.append(moreItems);}
+                root.append(section);loadUnreadNotifications();
+            }catch(_){if(!root.isConnected)return;root.replaceChildren(element('div',translateText('Notifications could not be loaded.'),'fp-empty-state'));const retry=element('button',translateText('Try again'),'fp-notif-load-more');retry.type='button';retry.onclick=()=>draw(true);root.append(retry);}
             finally{busy=false;}
         };
         draw();
