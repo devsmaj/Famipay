@@ -1676,7 +1676,22 @@
         "Sandbox withdrawal failed": "Sandbox withdrawal failed",
         "Sandbox withdrawal expired": "Sandbox withdrawal expired",
         "Payment authorization required": "Payment authorization required",
-        "Sandbox wallet": "Sandbox wallet"
+        "Sandbox wallet": "Sandbox wallet",
+        "Services": "Services",
+        "Rewards": "Rewards",
+        "Cashback": "Cashback",
+        "Referrals": "Referrals",
+        "Recent transactions": "Recent transactions",
+        "View All": "View All",
+        "Manage shortcuts": "Manage shortcuts",
+        "Remove some items to add new ones to shortcuts": "Remove some items to add new ones to shortcuts",
+        "Available services": "Available services",
+        "More": "More",
+        "Send": "Send",
+        "Receive": "Receive",
+        "Data": "Data",
+        "QR Pay": "QR Pay",
+        "Shop": "Shop"
     },
     "preserved": [
         "FA-MINNA Express",

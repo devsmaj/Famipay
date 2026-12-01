@@ -1676,7 +1676,22 @@
         "Sandbox withdrawal failed": "فشل السحب التجريبي",
         "Sandbox withdrawal expired": "انتهت صلاحية السحب التجريبي",
         "Payment authorization required": "تفويض الدفع مطلوب",
-        "Sandbox wallet": "محفظة تجريبية"
+        "Sandbox wallet": "محفظة تجريبية",
+        "Services": "الخدمات",
+        "Rewards": "المكافآت",
+        "Cashback": "استرداد نقدي",
+        "Referrals": "الإحالات",
+        "Recent transactions": "المعاملات الأخيرة",
+        "View All": "عرض الكل",
+        "Manage shortcuts": "إدارة الاختصارات",
+        "Remove some items to add new ones to shortcuts": "أزل بعض العناصر لإضافة عناصر إلى الاختصارات",
+        "Available services": "الخدمات المتاحة",
+        "More": "المزيد",
+        "Send": "إرسال",
+        "Receive": "استلام",
+        "Data": "البيانات",
+        "QR Pay": "الدفع عبر QR",
+        "Shop": "المتجر"
     },
     "preserved": [
         "FA-MINNA Express",

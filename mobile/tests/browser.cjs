@@ -87,12 +87,12 @@ const server=http.createServer((request,response)=>{
      await page.setViewportSize(size);
      const layout=await page.evaluate(()=>{
       const nav=document.querySelector('.bottom').getBoundingClientRect();
-      const cards=[...document.querySelectorAll('.fp-classic-grid .card')];
+      const cards=[...document.querySelectorAll('.fp-shortcut-area .fp-premium-service')];
       return {count:cards.length,width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,
        top:document.querySelector('.fp-classic-dashboard').getBoundingClientRect().top,navBottom:nav.bottom,
        fits:cards.every(card=>{const r=card.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&card.scrollHeight<=card.clientHeight+1;})};
      });
-     assert.equal(layout.count,9);assert(layout.fits,JSON.stringify({size,layout}));
+     assert.equal(layout.count,8);assert(layout.fits,JSON.stringify({size,layout}));
      // Home is intentionally vertically scrollable; the bottom navigation remains fixed.
      assert(layout.width<=size.width,JSON.stringify({size,layout}));
      assert(layout.height>=size.height,JSON.stringify({size,layout}));
@@ -101,7 +101,7 @@ const server=http.createServer((request,response)=>{
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.locator('.fp-classic-balance-value').textContent(),'******');
     await page.getByRole('button',{name:'Show balance',exact:true}).click();
-    assert.equal(await page.locator('.fp-classic-balance-value').textContent(),'Wallet not connected');
+    assert.equal(await page.locator('.fp-classic-balance-value').textContent(),'—');
     await page.getByRole('button',{name:'Hide balance',exact:true}).click();
     assert.equal(await page.locator('.fp-classic-balance-value').textContent(),'******');
     // Exercise a real private navigation click, not a manually forced loader.
@@ -113,15 +113,15 @@ const server=http.createServer((request,response)=>{
      });
      window.navigationLoaderObserver.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
     });
-    await page.locator('.fp-classic-grid .card').filter({hasText:'Send Money'}).click();
+    await page.locator('.fp-shortcut-area .fp-premium-service').filter({hasText:'Send'}).click();
     await page.waitForFunction(()=>location.hash==='#send-money');
     await page.waitForFunction(()=>window.navigationLoaderWidths.includes('48px'));
     await page.locator('.fp-global-loader').waitFor({state:'hidden'});
     await page.evaluate(()=>window.navigationLoaderObserver.disconnect());
     await page.evaluate(()=>{location.hash='home';});
     await page.locator('.fp-classic-dashboard').waitFor();
-    for(const [label,hash] of [['Send Money','send-money'],['Receive Money','receive-money'],['Mobile Money','mobile-money'],['Airtime','airtime'],['Pay Bills','pay-bills'],['QR Payment','qr-payment'],['Restaurants','restaurants'],['Online Shop','online-shop'],['Agriculture','agriculture']]){
-     await page.locator('.fp-classic-grid .card').filter({hasText:label}).click();
+    for(const [label,hash] of [['Send','send-money'],['Receive','receive-money'],['Mobile Money','mobile-money'],['Airtime','airtime'],['Pay Bills','pay-bills'],['QR Pay','qr-payment'],['Food Delivery','restaurants'],['Shop','online-shop'],['Agriculture','agriculture']]){
+     await page.locator('.fp-shortcut-area .fp-premium-service').filter({hasText:label}).click();
      await page.waitForFunction(hash=>location.hash==='#'+hash,hash);
      await page.evaluate(()=>{location.hash='home';});
      await page.locator('.fp-classic-dashboard').waitFor();

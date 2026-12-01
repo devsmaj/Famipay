@@ -1676,7 +1676,22 @@
         "Sandbox withdrawal failed": "Échec du retrait de test",
         "Sandbox withdrawal expired": "Retrait de test expiré",
         "Payment authorization required": "Autorisation de paiement requise",
-        "Sandbox wallet": "Portefeuille de test"
+        "Sandbox wallet": "Portefeuille de test",
+        "Services": "Les services",
+        "Rewards": "Récompenses",
+        "Cashback": "Remboursement",
+        "Referrals": "Parrainage",
+        "Recent transactions": "Transactions récentes",
+        "View All": "Tout voir",
+        "Manage shortcuts": "Gérer les raccourcis",
+        "Remove some items to add new ones to shortcuts": "Supprimez certains éléments pour en ajouter aux raccourcis",
+        "Available services": "Services disponibles",
+        "More": "Plus",
+        "Send": "Envoyer",
+        "Receive": "Recevoir",
+        "Data": "Données",
+        "QR Pay": "Payer par QR",
+        "Shop": "Boutique"
     },
     "preserved": [
         "FA-MINNA Express",
