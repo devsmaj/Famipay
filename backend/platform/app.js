@@ -441,7 +441,8 @@ function createApp({
     } catch (error) {
       console.warn("Logout notification could not be persisted:", apiErrorCode(error?.status || 503));
     }
-    await db.call("/auth/v1/logout", { token: req.token, method: "POST" });
+    // Firebase sign-out is completed by the native/web client after this audit write.
+    // The short-lived Supabase RLS JWT is not a Supabase Auth session token.
     res.json({ ok: true });
   }));
   app.get("/api/auth/session", (req, res) => {
@@ -494,6 +495,7 @@ function createApp({
       body: { user_id: req.user.id, profile_metadata: metadata, updated_at: new Date().toISOString() },
       extraHeaders: { Prefer: "resolution=merge-duplicates,return=minimal" },
     });
+    notificationService.create({ customerId: req.user.id, category: "account", eventType: "profile_updated", translationKey: "notifications.profile.updated", dedupeKey: "profile-metadata:" + req.user.id + ":" + crypto.randomUUID() }).catch(() => {});
     res.set("Cache-Control", "no-store").json({ user_metadata: metadata });
   }));
   app.get("/api/identity-verifications/config", (req, res) =>
