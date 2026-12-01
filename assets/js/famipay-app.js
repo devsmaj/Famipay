@@ -1061,6 +1061,23 @@
             option.onclick = () => { amount.value = String(value); amount.dispatchEvent(new Event('input')); [...quickAmounts.children].forEach(b => { b.style.background = b === option ? '#e6f5ec' : ''; b.style.borderColor = b === option ? '#00865f' : ''; }); };
             quickAmounts.append(option);
         });
+        if (direction === 'withdrawal') {
+            root.style.maxWidth = '480px';
+            root.style.padding = '16px';
+            const provider = element('div');
+            provider.style.cssText = 'display:flex;align-items:center;gap:12px;background:#e8f5ee;border-radius:16px;padding:16px;margin:12px 0;color:#173b2d';
+            const providerText = element('div');
+            providerText.append(element('strong', 'Moov Money'), element('p', 'Chad · FCFA'));
+            provider.append(providerText);
+            form.prepend(provider);
+            phone.style.cssText = 'font-size:18px;min-height:48px;border-radius:12px';
+            phone.placeholder = '+235 XX XX XX XX';
+            amount.placeholder = '0';
+            amount.style.cssText = 'font-size:28px;font-weight:700;text-align:start;min-height:58px;border-radius:12px;color:#00694c';
+            quickAmounts.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0';
+            [...quickAmounts.children].forEach(b => { b.style.cssText = 'min-height:44px;padding:8px;font-size:14px;border-radius:12px;white-space:normal'; });
+            recipientName.style.cssText = 'min-height:48px;border-radius:12px';
+        }
         form.append(quickAmounts);
         const submit = element('button', translateText('Review payment'), 'fp-native-primary');
         submit.type = 'submit';
