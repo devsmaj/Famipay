@@ -5,6 +5,7 @@ const { promisify } = require("node:util");
 const { createSupabase, ApiError, apiErrorCode } = require("./supabase");
 const { authenticateFirebase, verifyFirebaseToken } = require("./firebase-auth");
 const { roadRoute, validPoint } = require("./routing");
+const { verifyMonerailsWebhook } = require("./monerails-moov");
 const scrypt = promisify(crypto.scrypt);
 const uuid = (value) => {
   if (
@@ -62,6 +63,21 @@ function createApp({
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
+  // Sandbox webhook diagnostic only. No wallet mutation or settlement occurs.
+  app.post("/api/webhooks/monerails", express.raw({ type: "application/json", limit: "64kb", inflate: false }), (req, res) => {
+    if (env.MONERAILS_MODE !== "test" || !/^whsec_[A-Za-z0-9_-]{26,}$/.test(env.MONERAILS_WEBHOOK_SECRET || ""))
+      return res.status(503).json({ message: "Sandbox webhook is not configured." });
+    const event = verifyMonerailsWebhook({
+      rawBody: req.body,
+      signatureHeader: req.get("Monerail-Signature"),
+      eventIdHeader: req.get("Monerail-Event-Id"),
+      secret: env.MONERAILS_WEBHOOK_SECRET,
+    });
+    if (!event || req.get("Monerail-Event-Type") !== event.type)
+      return res.status(400).json({ message: "Invalid or unsupported sandbox event." });
+    // Do not acknowledge delivery as processed until durable settlement exists.
+    return res.status(503).json({ message: "Signature verified; settlement handler is disabled." });
+  });
   app.use(express.json({ limit: "64kb", strict: true }));
   const hits = new Map();
   app.use("/api", (req, res, next) => {
