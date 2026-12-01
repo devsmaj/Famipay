@@ -1010,7 +1010,7 @@
         const styleSecondary = button => { button.style.cssText = secondaryStyle; return button; };
         const sandbox = element('p', translateText('Sandbox testing only — no real funds are used.'), 'fp-inline-status');
         sandbox.dataset.kind = 'sandbox';
-        root.append(element('h2', translateText(direction === 'deposit' ? 'Add Money' : 'Withdraw')), sandbox);
+        const stageHeading = element('h2', ''); stageHeading.hidden = true; root.append(stageHeading, sandbox);
         const status = element('p', '', 'fp-inline-status');
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
@@ -1054,6 +1054,7 @@
         const heading = root.querySelector('h2');
         const showStep = (title, panel) => {
             heading.textContent = translateText(title);
+            heading.hidden = false;
             form.style.display = 'none';
             if (direction === 'deposit') chooser.style.display = 'none';
             root.querySelectorAll('.fp-payment-review, .fp-payment-status-card').forEach(node => node.remove());
@@ -1062,7 +1063,7 @@
             root.scrollIntoView({block:'start'});
         };
         const showForm = () => {
-            heading.textContent = translateText(direction === 'deposit' ? 'Add Money' : 'Withdraw');
+            heading.hidden = true;
             form.style.display = '';
             root.querySelectorAll('.fp-payment-review, .fp-payment-status-card').forEach(node => node.remove());
             form.append(status, submit, cancel);
@@ -1303,21 +1304,30 @@
                 }
             };
         };
-        submit.disabled = true;
-        setStatus('Checking Moov Money sandbox availability…');
+        let providerEnabled = false;
+        submit.disabled = false;
         window.Famina.api('/config', {method:'GET', background:true}).then(config => {
-            const enabled = config?.payments?.some(item => item.id === 'moov_money' && item.enabled && item.sandbox);
-            if (!enabled) {
-                setStatus('Moov Money sandbox is not enabled for this account.', 'warning');
-                return;
-            }
-            submit.disabled = false;
-            setStatus('Sandbox payments are enabled. Review the fee before authorizing.');
-        }).catch(() => setStatus('Payment configuration could not be loaded.', 'error'));
+            providerEnabled = config?.payments?.some(item => item.id === 'moov_money' && item.enabled && item.sandbox) === true;
+        }).catch(() => { providerEnabled = false; });
+        const previewWithdrawal = parsedAmount => {
+            const panel = element('section', null, 'fp-payment-review fp-native-card');
+            panel.append(element('p', translateText('Recipient phone number') + ': ' + phone.value));
+            panel.append(element('p', translateText('Recipient name') + ': ' + recipientName.value.trim()));
+            panel.append(element('p', translateText('Withdrawal amount') + ': ' + money(parsedAmount)));
+            panel.append(element('p', translateText('Withdrawal fee') + ': ' + translateText('Not available')));
+            panel.append(element('p', translateText('Total debit') + ': ' + translateText('Not available')));
+            panel.append(element('p', translateText('Moov Money sandbox is not enabled for this account.')));
+            const back = styleSecondary(element('button', translateText('Back'), 'fp-native-secondary'));
+            back.type = 'button'; back.onclick = () => { showForm(); setStatus(''); };
+            panel.append(back);
+            setStatus('');
+            showStep('Review payment', panel);
+        };
 
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (busy || submit.disabled) return;
+            phone.value = normalizeFundingPhone();
             const parsedAmount = Number(amount.value);
             if (!/^\+?235\d{8}$/.test(phone.value.replace(/[\s().-]/g, '')) ||
                 !Number.isSafeInteger(parsedAmount) || parsedAmount < 100 || parsedAmount > 1000000 ||
@@ -1325,6 +1335,7 @@
                 setStatus('Enter a valid Chad phone number, recipient name and amount.', 'error');
                 return;
             }
+            if (!providerEnabled) { previewWithdrawal(parsedAmount); return; }
             busy = true;
             submit.disabled = true;
             submissionKey ||= makeKey();
