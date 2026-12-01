@@ -3478,6 +3478,50 @@
             return;
         }
         if (id === 'mobile-money') { renderMobileMoneyHome(container); return; }
+        if (id === 'online-shop') {
+            const shop = element('section', null, 'fp-shop-market');
+            container.append(shop);
+            let items = [], cart = [], category = 'All', query = '', view = 'catalog', selected = null, state = 'loading';
+            const btn = (label, fn, cls) => { const b = element('button', translateText(label), cls); b.type='button'; b.onclick=fn; return b; };
+            const price = p => Number(p.price).toLocaleString() + ' FCFA';
+            const photo = p => {
+                const raw = p.image_url || p.photo_url || p.image;
+                if (typeof raw === 'string') { try { const u = new URL(raw); if(u.protocol === 'https:') { const img=element('img',null,'fp-shop-photo'); img.src=u.href; img.alt=String(p.name||p.title||''); img.loading='lazy'; img.onerror=()=>img.replaceWith(element('div',translateText('No photo'),'fp-shop-photo')); return img; } } catch {} }
+                return element('div',translateText('No photo'),'fp-shop-photo');
+            };
+            const content=element('div'), toolbar=element('div',null,'fp-shop-toolbar');
+            const cartButton=btn('Cart',()=>{view='cart';draw();});
+            toolbar.append(btn('Shop',()=>{view='catalog';draw();}),cartButton,btn('My Orders',()=>navigate('my-orders')));
+            shop.append(toolbar,content);
+            function draw(){
+                cartButton.textContent=translateText('Cart')+' ('+cart.length+')';
+                content.replaceChildren();
+                if(view==='detail' && selected){
+                    const p=selected, tile=element('article',null,'fp-shop-tile');
+                    tile.append(photo(p),element('h2',String(p.name||p.title)),element('strong',price(p)),element('p',String(p.description||'')),btn('Add to cart',()=>{cart.push(p);view='cart';draw();},'fp-native-primary'));
+                    content.append(tile);return;
+                }
+                if(view==='cart'){
+                    content.append(element('h2',translateText('Shopping cart')));
+                    if(!cart.length)content.append(element('p',translateText('Your cart is empty.')));
+                    cart.forEach((p,i)=>{const row=element('article',null,'fp-shop-tile');row.append(element('strong',String(p.name||p.title)),element('span',price(p)),btn('Remove',()=>{cart.splice(i,1);draw();}));content.append(row);});
+                    if(cart.length){content.append(element('h3',translateText('Subtotal')+': '+price({price:cart.reduce((s,p)=>s+Number(p.price),0)})));const checkout=btn('Proceed to checkout',()=>{},'fp-native-primary');checkout.disabled=true;content.append(checkout,element('p',translateText('Checkout is not available yet.')));}
+                    return;
+                }
+                const banner=element('div',null,'fp-shop-banner');banner.append(element('strong',translateText('Shop with FAMIPAY')),element('span',translateText('Discover products from local sellers.')));
+                const search=element('input');search.type='search';search.placeholder=translateText('Search products');search.value=query;
+                const cats=element('div',null,'fp-shop-categories'), grid=element('div',null,'fp-shop-grid');
+                function filter(){grid.replaceChildren();const filtered=items.filter(p=>(category==='All'||String(p.category)===category)&&String(p.name||p.title).toLowerCase().includes(query.toLowerCase()));filtered.forEach(p=>{const tile=element('article',null,'fp-shop-tile');tile.append(photo(p),element('strong',String(p.name||p.title)),element('strong',price(p)),btn('View details',()=>{selected=p;view='detail';draw();}),btn('Add to cart',()=>{cart.push(p);cartButton.textContent=translateText('Cart')+' ('+cart.length+')';},'fp-native-primary'));grid.append(tile);});if(!filtered.length&&state==='ready')grid.append(element('p',translateText('No published items available.')));}
+                search.oninput=()=>{query=search.value;filter();};
+                ['All',...new Set(items.map(p=>p.category).filter(x=>typeof x==='string'&&x))].forEach(cat=>{const b=btn(cat,()=>{category=cat;Array.from(cats.children).forEach(x=>x.setAttribute('aria-pressed',String(x===b)));filter();});b.setAttribute('aria-pressed',String(cat===category));cats.append(b);});
+                content.append(search,banner,cats,element('h2',translateText('Products')),grid);
+                if(state==='loading')content.append(element('p',translateText('Loading available items…')));
+                if(state==='error')content.append(element('p',translateText('Could not load available items. Please try again.')),btn('Try again',load));
+                filter();
+            }
+            async function load(){state='loading';draw();try{const result=await window.Famina.api('/products',{background:true});if(!shop.isConnected)return;const rows=Array.isArray(result)?result:result?.items||result?.products;if(!Array.isArray(rows))throw Error('Invalid catalog');items=rows.filter(p=>p.id&&(p.name||p.title)&&p.price!=null&&Number.isFinite(Number(p.price))&&Number(p.price)>=0);state='ready';}catch{state='error';}if(shop.isConnected)draw();}
+            draw();load();return;
+        }
         const listings = {
             restaurants: ['/restaurants', 'Restaurants', 'restaurant-menu'],
             'restaurant-menu': ['/restaurants', 'Restaurant menu', 'food-cart'],
