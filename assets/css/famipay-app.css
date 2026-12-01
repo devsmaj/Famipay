@@ -2722,3 +2722,7 @@ body.fp-app #app.fp-bootstrap-shell:has(> .app.fp-service-focused > .main > .fp-
   padding-block-start:0!important;
   margin-block-start:0!important;
 }
+
+/* Remove the outer bootstrap inset on rendered service screens only. */
+body.fp-app #app.fp-bootstrap-shell:has(.app.fp-service-focused .fp-service-header){padding:0!important;margin:0 auto!important;width:100%!important;min-height:100dvh;}
+body.fp-app .app.fp-service-focused .main > .fp-service-header{box-sizing:border-box;height:49px!important;min-height:49px!important;max-height:49px!important;grid-template-rows:44px;align-items:center;align-content:center;padding:2px 12px!important;margin:0!important;}
