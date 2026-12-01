@@ -9,6 +9,7 @@
         {group:'Money',title:'Send Money',id:'send-money'},
         {group:'Money',title:'Bank Transfer',id:'bank-transfer'},
         {group:'Money',title:'Mobile Money',id:'mobile-money'},
+        {group:'Money',title:'Mobile Money History',id:'mobile-money-history'},
         {group:'Money',title:'Review Payment',id:'review-payment'},
         {group:'Money',title:'Transaction Receipt',id:'transaction-receipt'},
         {group:'Money',title:'Transaction History',id:'transaction-history'},
@@ -968,7 +969,7 @@
         const card=()=>{const c=element('section');c.style.cssText='background:white;border-radius:16px;padding:18px;margin-bottom:12px';return c;};
         const button=(label,fn)=>{const b=element('button',translateText(label),'fp-native-primary');b.type='button';b.style.cssText='width:100%;border-radius:30px;margin-top:12px';b.onclick=fn;return b;};
         const money=n=>window.i18n?.formatCurrency(n,'XAF')||Number(n).toLocaleString('en')+' FCFA';
-        const status=t=>translateText(({successful:'Successful',pending:'Payment pending',processing:'Payment processing',requires_otp:'Complete authorization on your phone',failed:'Payment failed',expired:'Payment expired',cancelled:'Payment cancelled',reversed:'Payment reversed',reconciliation_required:'Payment status is being reconciled',initiated:'Awaiting authorization',authorized:'Awaiting authorization'})[t.status]||'Status unavailable');
+        const status=t=>translateText(({succeeded:'Successful',successful:'Successful',pending:'Payment pending',processing:'Payment processing',requires_otp:'Complete authorization on your phone',failed:'Payment failed',expired:'Payment expired',cancelled:'Payment cancelled',reversed:'Payment reversed',reconciliation_required:'Payment status is being reconciled',initiated:'Awaiting authorization',authorized:'Awaiting authorization'})[t.status]||'Status unavailable');
         const fields=t=>[['Recipient',t.recipient],['Transaction Type',t.direction==='deposit'?'Deposit':'Withdrawal'],['Payment Provider','Moov Money'],['Amount',money(t.amount)],['Fee',money(t.fee)],['Total debit',money(t.total_debit ?? (t.direction==='withdrawal'?t.amount+t.fee:t.amount))],['Transaction No.',t.id],['Transaction Date',t.created_at?(window.i18n?.formatDateTime(t.created_at)||t.created_at):translateText('Not available')],['Provider Reference',t.provider_reference||translateText('Not available')],['Environment',t.sandbox?'Sandbox':'Not available']];
         function detail(t,share=false){root.replaceChildren();const top=card();top.style.textAlign='center';top.append(element('h2',share?'FAMIPAY — Transaction Receipt':'Transaction Details'),element('h1',money(t.amount)),element('p',status(t)));top.lastChild.style.color=t.status==='successful'?'#008653':'#66736e';if(t.sandbox)top.append(element('p',translateText('SANDBOX — no real funds')));root.append(top);const body=card();fields(t).forEach(([k,v])=>{const row=element('div');row.style.cssText='display:flex;justify-content:space-between;gap:16px;padding:12px 0;overflow-wrap:anywhere';const label=element('span',translateText(k));label.style.color='#888';const value=element('span',String(v));value.style.textAlign='end';row.append(label,value);if(k==='Transaction No.'&&navigator.clipboard){const copy=element('button','Copy');copy.type='button';copy.onclick=()=>navigator.clipboard.writeText(String(v)).catch(()=>{});row.append(copy);}body.append(row);});root.append(body);
         if(!share){root.append(button('Share Receipt',()=>detail(t,true)));}else{root.append(button('Share as image',()=>exportReceipt(t,'png')),button('Share as PDF',()=>exportReceipt(t,'pdf')));}root.append(button('Back',()=>share?detail(t):load()));}
@@ -3128,6 +3129,104 @@
 
 
     // Mobile Data: compact live-catalog UI. Offers are never seeded in the client.
+    function renderMobileMoneyHome(container) {
+        const page = element('section', null, 'fp-mobile-money-page');
+        const header = element('header', null, 'fp-mobile-money-header');
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'fp-mobile-money-back';
+        back.setAttribute('aria-label', translateText('Back'));
+        back.append(svgIcon('arrow-left'));
+        back.onclick = () => navigateBack();
+        const title = element('h1', translateText('Mobile Money'));
+        const history = document.createElement('button');
+        history.type = 'button';
+        history.className = 'fp-mobile-money-history';
+        history.textContent = translateText('History');
+        history.onclick = () => navigate('mobile-money-history');
+        header.append(back, title, history);
+        page.append(header);
+
+        const content = element('div', null, 'fp-mobile-money-content');
+        const illustration = document.createElement('div');
+        illustration.className = 'fp-mobile-money-illustration';
+        illustration.setAttribute('role', 'img');
+        illustration.setAttribute('aria-label', translateText('Mobile money transfers illustration'));
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 340 220');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.innerHTML = '<path d="M35 163c-18-39 9-111 55-128 39-15 71 15 111 8 48-8 91 10 103 53 14 48-19 99-69 111-60 15-177 7-200-44Z" fill="#E8F6EF"/><circle cx="263" cy="55" r="27" fill="#C9EBDD"/><circle cx="68" cy="65" r="12" fill="#B4E4D0"/><rect x="111" y="25" width="101" height="171" rx="19" fill="#075F48"/><rect x="119" y="35" width="85" height="146" rx="12" fill="#F9FFFC"/><rect x="145" y="187" width="34" height="4" rx="2" fill="#A9E2CC"/><rect x="132" y="57" width="59" height="12" rx="6" fill="#D8F0E5"/><rect x="132" y="79" width="59" height="46" rx="9" fill="#E8F6EF"/><path d="M145 111V101a16 16 0 0 1 32 0v10" fill="none" stroke="#00865F" stroke-width="5" stroke-linecap="round"/><rect x="140" y="103" width="42" height="30" rx="7" fill="#00865F"/><circle cx="161" cy="117" r="4" fill="#fff"/><circle cx="244" cy="145" r="42" fill="#00865F"/><circle cx="244" cy="145" r="31" fill="#16A878"/><path d="M244 121v48m-16-32 16-16 16 16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 157h27m-10-10 10 10-10 10" fill="none" stroke="#00865F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="278" cy="92" r="7" fill="#00865F"/>';
+        illustration.append(svg);
+        content.append(illustration);
+
+        const intro = element('div', null, 'fp-mobile-money-intro');
+        intro.append(element('h2', translateText('Move money with Moov Money')), element('p', translateText('Add money to your FAMIPAY wallet or withdraw securely through Moov Money.')));
+        content.append(intro);
+
+        const actions = element('div', null, 'fp-mobile-money-actions');
+        const makeAction = (id, heading, description, iconName) => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'fp-mobile-money-action';
+            card.setAttribute('aria-label', translateText(heading));
+            const icon = element('span', null, 'fp-mobile-money-action-icon');
+            icon.append(svgIcon(iconName));
+            const copy = element('span', null, 'fp-mobile-money-action-copy');
+            copy.append(element('strong', translateText(heading)), element('small', translateText(description)));
+            const arrow = element('span', null, 'fp-mobile-money-action-arrow');
+            arrow.append(svgIcon('chevron-right'));
+            card.append(icon, copy, arrow);
+            card.onclick = () => navigate(id);
+            return card;
+        };
+        actions.append(
+            makeAction('add-money', 'Add Money', 'Add money to your FAMIPAY wallet.', 'wallet'),
+            makeAction('withdraw', 'Withdraw', 'Withdraw securely to your Moov Money number.', 'arrow-up-right')
+        );
+        content.append(actions);
+
+        const provider = element('section', null, 'fp-mobile-money-provider');
+        const providerBrand = element('div', null, 'fp-mobile-money-provider-brand');
+        const logoWrap = element('span', null, 'fp-mobile-money-logo-wrap');
+        const logo = document.createElement('img');
+        logo.src = 'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg';
+        logo.alt = 'Moov Africa official logo';
+        logo.loading = 'eager';
+        logo.referrerPolicy = 'no-referrer';
+        const logoFallback = element('strong', 'moov', 'fp-mobile-money-logo-fallback');
+        logo.onerror = () => { logo.hidden = true; logoFallback.hidden = false; };
+        logoFallback.hidden = true;
+        logoWrap.append(logo, logoFallback);
+        const brandCopy = element('span', null, 'fp-mobile-money-provider-copy');
+        brandCopy.append(element('strong', translateText('Moov Money')), element('small', translateText('Chad · XAF / FCFA')));
+        providerBrand.append(logoWrap, brandCopy);
+        const availability = element('span', translateText('Checking availability…'), 'fp-mobile-money-availability');
+        availability.setAttribute('role', 'status');
+        availability.setAttribute('aria-live', 'polite');
+        provider.append(providerBrand, availability);
+        content.append(provider);
+
+        const note = element('p', translateText('Sandbox transactions only. Real-money payments remain disabled.'), 'fp-mobile-money-sandbox-note');
+        content.append(note);
+        page.append(content);
+        container.append(page);
+
+        if (window.Famina?.api) {
+            window.Famina.api('/config', {method:'GET', background:true}).then(config => {
+                if (!page.isConnected) return;
+                const moov = config?.payments?.find(item => item.id === 'moov_money');
+                availability.textContent = moov?.enabled && moov?.sandbox
+                    ? translateText('Moov Money sandbox available')
+                    : translateText('Moov Money sandbox unavailable');
+                availability.classList.toggle('is-available', Boolean(moov?.enabled && moov?.sandbox));
+            }).catch(() => {
+                if (page.isConnected) availability.textContent = translateText('Provider availability unavailable');
+            });
+        } else {
+            availability.textContent = translateText('Provider availability unavailable');
+        }
+    }
+
     function renderMobileData(container) {
         const page=element('section',null,'fp-mobile-data-page');
         const state={provider:'airtel',phone:'',category:'Popular',view:'grid',bundles:[],loading:false};
@@ -3215,6 +3314,7 @@
     // Purpose-built service screens. Preserve the existing visual language and route shell.
     function renderServiceContent(screen, container) {
         const id = screen.id;
+        if(id==='mobile-money-history'){profileBackHeader(container,'Mobile Money history');renderRealTransactions(container,'mobile_money');return;}
         if(id==='mobile-data'){renderMobileData(container);return;}
         if(id==='mobile-data-review'){renderMobileDataReview(container);return;}
         if(id==='mobile-data-history'){profileBackHeader(container,'Mobile Data history');renderRealTransactions(container);return;}
@@ -3337,13 +3437,7 @@
             renderSandboxPayment(container);
             return;
         }
-        if (id === 'mobile-money') {
-            info('Moov Money Chad', 'Sandbox payments only. Provider approval and the server-side settlement configuration are required before testing is enabled.', [
-                ['Add Money','add-money'],
-                ['Withdraw','withdraw'],
-            ]);
-            return;
-        }
+        if (id === 'mobile-money') { renderMobileMoneyHome(container); return; }
         const listings = {
             restaurants: ['/restaurants', 'Restaurants', 'restaurant-menu'],
             'restaurant-menu': ['/restaurants', 'Restaurant menu', 'food-cart'],
@@ -4135,6 +4229,8 @@
 
         if (screenId === 'my-cards') {
             main.append(premiumCustomerPage(screenId));
+        } else if (screenId === 'mobile-money') {
+            renderMobileMoneyHome(main);
         } else if (screenId === 'qr-payment') {
             renderQrPayment(main);
         } else if (screenId === 'home' && role === 'customer') {
