@@ -8,6 +8,36 @@ const { promisify } = require("node:util");
 const crypto = require("node:crypto");
 const scrypt = promisify(crypto.scrypt);
 const id = "00000000-0000-4000-8000-000000000001";
+
+test("Mobile Data catalog requires authentication and fails closed without an approved provider", async () => {
+  const db = {
+    configured: true,
+    authenticate: async token => token === "valid"
+      ? ({ id, role: "customer", onboarding_complete: true })
+      : (() => { throw new ApiError(401, "Please sign in."); })(),
+  };
+  const server = createApp({ env: {}, db }).listen(0, "127.0.0.1");
+  await new Promise(resolve => server.once("listening", resolve));
+  const base = "http://127.0.0.1:" + server.address().port;
+  try {
+    const unauthenticated = await fetch(base + "/api/mobile-data/catalog?operator=airtel&category=Popular");
+    assert.equal(unauthenticated.status, 401);
+    const unsupported = await fetch(base + "/api/mobile-data/catalog?operator=other&category=Popular", {
+      headers: { Authorization: "Bearer valid" },
+    });
+    assert.equal(unsupported.status, 400);
+    const unconfigured = await fetch(base + "/api/mobile-data/catalog?operator=airtel&category=Daily", {
+      headers: { Authorization: "Bearer valid" },
+    });
+    assert.equal(unconfigured.status, 503);
+    assert.deepEqual(await unconfigured.json(), {
+      code: "service_unavailable",
+      message: "Mobile data bundle provider is not configured.",
+    });
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
 test("trusted frontend can preflight PATCH profile updates", async () => {
   const server = createApp({
     env: { FRONTEND_ORIGINS: "https://devsmaj.github.io" },
