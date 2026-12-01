@@ -18,7 +18,16 @@ const pinSecurityMigration = fs.readFileSync(
   path.join(__dirname, '../supabase/migrations/20261129000100_famipay_pin_change_security.sql'),
   'utf8',
 );
+const notificationMigration = fs.readFileSync(
+  path.join(__dirname, '../supabase/migrations/202612010002_famipay_notification_center.sql'),
+  'utf8',
+);
+const transferMigration = fs.readFileSync(
+  path.join(__dirname, '../supabase/migrations/20261201160000_sandbox_internal_transfers.sql'),
+  'utf8',
+);
 const userId = '00000000-0000-4000-8000-000000000001';
+const recipientId = '00000000-0000-4000-8000-000000000002';
 const depositId = '10000000-0000-4000-8000-000000000001';
 const withdrawalId = '10000000-0000-4000-8000-000000000002';
 const depositProviderId = '20000000-0000-4000-8000-000000000001';
@@ -33,6 +42,7 @@ async function fixture(t) {
     create role service_role;
     create schema auth;
     create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
     create schema private;
     create table private.account_pins(
       user_id uuid primary key,
@@ -41,17 +51,34 @@ async function fixture(t) {
     );
     create table public.profiles(
       id uuid primary key,
+      name text not null default '',
+      phone text,
       role text not null,
       active boolean not null,
       onboarding_complete boolean not null
     );
-    insert into auth.users values ('${userId}');
-    insert into public.profiles values ('${userId}', 'customer', true, true);
-    insert into private.account_pins values ('${userId}', '${pinHash}', '${'b'.repeat(32)}');
+    insert into auth.users values ('${userId}'), ('${recipientId}');
+    insert into public.profiles(id,name,phone,role,active,onboarding_complete) values
+      ('${userId}','Sender','+23500000001','customer',true,true),
+      ('${recipientId}','Receiver','+23500000002','customer',true,true);
+    insert into private.account_pins values
+      ('${userId}', '${pinHash}', '${'b'.repeat(32)}'),
+      ('${recipientId}', '${'e'.repeat(128)}', '${'f'.repeat(32)}');
   `);
   await db.exec(legacySchema);
   await db.exec(pinSecurityMigration);
   await db.exec(migration);
+  await db.exec(`
+    create table public.notifications(
+      id uuid primary key default gen_random_uuid(),
+      user_id uuid not null references auth.users(id),
+      order_id uuid not null,
+      message text not null,
+      created_at timestamptz not null default now()
+    );
+  `);
+  await db.exec(notificationMigration);
+  await db.exec(transferMigration);
   return db;
 }
 
@@ -356,9 +383,115 @@ test('idempotency conflicts and provider amount mismatches cannot settle a walle
 test('migration can be applied repeatedly without changing production balances', async (t) => {
   const db = await fixture(t);
   await db.exec(migration);
+  await db.exec(notificationMigration);
+  await db.exec(transferMigration);
   const balance = await db.query(
     'select available, reserved, sandbox_available, sandbox_reserved from public.famipay_wallet_accounts where user_id = $1::uuid',
     [userId],
   );
   assert.equal(balance.rows.length, 0);
+});
+
+test('sandbox transfer atomically debits sender, credits receiver, and creates shared receipt and notifications', async (t) => {
+  const db = await fixture(t);
+  await db.query(
+    `insert into public.famipay_wallet_accounts(user_id, available, sandbox_available)
+     values ($1::uuid, 0, 12000), ($2::uuid, 0, 1000)`,
+    [userId, recipientId],
+  );
+  const idempotencyKey = '30000000-0000-4000-8000-000000000009';
+  const transfer = async (amount = 5000, pin = pinHash) => {
+    const result = await db.query(
+      `select public.famipay_sandbox_internal_transfer(
+        $1::uuid, $2::uuid, '00000002', $3::bigint, $4::uuid, $5::text
+      ) as transfer`,
+      [userId, recipientId, amount, idempotencyKey, pin],
+    );
+    return result.rows[0].transfer;
+  };
+
+  const result = await transfer();
+  assert.equal(result.payment.direction, 'internal_transfer');
+  assert.equal(result.payment.status, 'successful');
+  assert.equal(result.payment.environment, 'test');
+  assert.equal(result.payment.amount, 5000);
+  assert.equal(result.payment.fee, 0);
+  assert.match(result.payment.client_reference, /^fp_[0-9a-f]{32}$/);
+
+  const balances = await db.query(
+    `select user_id, available, sandbox_available
+     from public.famipay_wallet_accounts where user_id in ($1::uuid,$2::uuid)
+     order by user_id`,
+    [userId, recipientId],
+  );
+  assert.deepEqual(balances.rows.map(row => String(row.sandbox_available)), ['7000', '6000']);
+  assert.deepEqual(balances.rows.map(row => String(row.available)), ['0', '0']);
+
+  const receipt = await db.query(
+    `select public.famipay_sandbox_transfer_receipt($1::uuid, $2::uuid) as receipt`,
+    [recipientId, result.payment.id],
+  );
+  assert.equal(receipt.rows[0].receipt.payment.client_reference, result.payment.client_reference);
+  assert.equal(receipt.rows[0].receipt.sender.name, 'Sender');
+  assert.equal(receipt.rows[0].receipt.recipient.name, 'Receiver');
+  assert.equal(receipt.rows[0].receipt.sandbox, true);
+
+  const history = await db.query(
+    `select public.famipay_sandbox_transfer_history($1::uuid) as item`,
+    [recipientId],
+  );
+  assert.equal(history.rows[0].item.direction, 'received');
+  assert.equal(history.rows[0].item.counterparty_name, 'Sender');
+
+  const journal = await db.query(
+    `select user_id, available_delta + reserved_delta + clearing_delta as imbalance
+     from public.famipay_sandbox_wallet_journal where payment_id = $1::uuid order by user_id`,
+    [result.payment.id],
+  );
+  assert.equal(journal.rows.length, 2);
+  assert.deepEqual(journal.rows.map(row => String(row.imbalance)), ['0', '0']);
+
+  const notices = await db.query(
+    `select user_id, event_type, read_at from public.notifications
+     where related_reference = $1 order by event_type`,
+    [result.payment.client_reference],
+  );
+  assert.deepEqual(notices.rows.map(row => [row.user_id, row.event_type, row.read_at]), [
+    [recipientId, 'transfer_received', null],
+    [userId, 'transfer_sent', null],
+  ]);
+
+  const retry = await transfer();
+  assert.equal(retry.payment.id, result.payment.id);
+  const retryBalance = await db.query(
+    `select sandbox_available from public.famipay_wallet_accounts
+     where user_id = $1::uuid`,
+    [recipientId],
+  );
+  assert.equal(String(retryBalance.rows[0].sandbox_available), '6000');
+});
+
+test('sandbox transfer rejects wrong PIN, self-transfer, and insufficient balance without changing either wallet', async (t) => {
+  const db = await fixture(t);
+  await db.query(
+    `insert into public.famipay_wallet_accounts(user_id, sandbox_available)
+     values ($1::uuid, 1000), ($2::uuid, 0)`,
+    [userId, recipientId],
+  );
+  const transfer = (amount, recipient = recipientId, pin = pinHash) => db.query(
+    `select public.famipay_sandbox_internal_transfer(
+      $1::uuid, $2::uuid, '00000002', $3::bigint, $4::uuid, $5::text
+    )`,
+    [userId, recipient, amount, '30000000-0000-4000-8000-000000000010', pin],
+  );
+  await assert.rejects(() => transfer(5000), /Insufficient sandbox balance/);
+  await assert.rejects(() => transfer(500, recipientId, 'c'.repeat(128)), /PIN changed or is unavailable/);
+  await assert.rejects(() => transfer(500, userId), /Choose another FAMIPAY account/);
+  const wallets = await db.query(
+    `select available, sandbox_available from public.famipay_wallet_accounts
+     where user_id in ($1::uuid, $2::uuid) order by user_id`,
+    [userId, recipientId],
+  );
+  assert.deepEqual(wallets.rows.map(row => String(row.sandbox_available)), ['1000', '0']);
+  assert.deepEqual(wallets.rows.map(row => String(row.available)), ['0', '0']);
 });

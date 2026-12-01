@@ -144,6 +144,136 @@ test("customers can review server-priced deposit quotes while provider authoriza
   }
 });
 
+test("sandbox receive QR is genuine and internal transfers require PIN and return the committed receipt", async () => {
+  const pepper = "internal-transfer-test-pepper-0123456789";
+  const salt = Buffer.from("0123456789abcdef");
+  const pin = "123456";
+  const hash = await scrypt(
+    crypto.createHmac("sha256", pepper).update(pin).digest(),
+    salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
+  );
+  const receiverId = "00000000-0000-4000-8000-000000000002";
+  const paymentId = "10000000-0000-4000-8000-000000000093";
+  const calls = [];
+  const payment = {
+    id: paymentId, user_id: id, counterparty_user_id: receiverId,
+    direction: "internal_transfer", service: "internal_transfer",
+    recipient: "00000002", amount: 5000, fee: 0, currency: "XAF",
+    status: "successful", client_reference: "fp_" + "c".repeat(32),
+    environment: "test", created_at: new Date().toISOString(),
+  };
+  const receipt = {
+    payment,
+    sender: { name: "Ada Customer", account_number: "00000001" },
+    recipient: { name: "Bea Receiver", account_number: "00000002" },
+    sandbox: true,
+  };
+  const db = {
+    configured: true,
+    authenticate: async () => ({
+      id, role: "customer", name: "Ada Customer", phone: "+23500000001",
+      onboarding_complete: true,
+    }),
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      if (name === "famipay_sandbox_lookup_recipient") return {
+        user_id: receiverId, account_number: "00000002",
+        account_holder_name: "Bea Receiver",
+      };
+      if (name === "famipay_pin_attempt") return {
+        allowed: true, pin_hash: hash.toString("hex"), pin_salt: salt.toString("hex"),
+      };
+      if (name === "famipay_sandbox_wallet_balance") return {
+        available: 12000, reserved: 0, currency: "XAF", sandbox: true,
+      };
+      if (name === "famipay_sandbox_internal_transfer") return {
+        payment, sender_name: "Ada Customer", recipient_name: "Bea Receiver", sandbox: true,
+      };
+      if (name === "famipay_sandbox_transfer_receipt") return receipt;
+      return null;
+    },
+  };
+  const server = createApp({
+    env: {
+      SUPABASE_SERVICE_ROLE_KEY: "server-only",
+      FAMINA_PIN_PEPPER: pepper,
+      FAMIPAY_SANDBOX_TRANSFERS: "true",
+    },
+    db,
+  }).listen(0, "127.0.0.1");
+  await new Promise(resolve => server.once("listening", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: "Bearer valid",
+    "Idempotency-Key": "30000000-0000-4000-8000-000000000093",
+  };
+  try {
+    const config = await (await fetch(base + "/api/config")).json();
+    assert.equal(config.sandboxWalletTransfersEnabled, true);
+
+    const qrResponse = await fetch(base + "/api/receiving/qr", { headers });
+    assert.equal(qrResponse.status, 200);
+    const qr = await qrResponse.json();
+    assert.equal(qr.payload, "famipay://transfer?account=00000001");
+    assert.match(qr.image_data_url, /^data:image\/png;base64,/);
+
+    const quoteResponse = await fetch(base + "/api/transfers/quote", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ recipient_account_number: "00000002", amount: 5000 }),
+    });
+    assert.equal(quoteResponse.status, 200);
+    const quote = await quoteResponse.json();
+    assert.equal(quote.total_debit, 5000);
+    assert.equal(quote.sufficient_balance, true);
+    assert.equal(quote.recipient.account_holder_name, "Bea Receiver");
+
+    const wrongPin = await fetch(base + "/api/transfers", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        recipient_account_number: "00000002", amount: 5000, payment_pin: "000000",
+      }),
+    });
+    assert.equal(wrongPin.status, 403);
+    assert.equal(calls.some(call => call.name === "famipay_sandbox_internal_transfer"), false);
+
+    const transferResponse = await fetch(base + "/api/transfers", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        recipient_account_number: "00000002", amount: 5000, payment_pin: pin,
+      }),
+    });
+    assert.equal(transferResponse.status, 201);
+    const result = await transferResponse.json();
+    assert.equal(result.transfer.status, "successful");
+    assert.equal(result.transfer.client_reference, payment.client_reference);
+    assert.equal(result.receipt.recipient.name, "Bea Receiver");
+    assert.equal(result.sandbox, true);
+    assert.deepEqual(calls.map(call => call.name), [
+      "famipay_sandbox_lookup_recipient",
+      "famipay_sandbox_wallet_balance",
+      "famipay_sandbox_lookup_recipient",
+      "famipay_pin_attempt",
+      "famipay_sandbox_lookup_recipient",
+      "famipay_pin_attempt",
+      "famipay_sandbox_internal_transfer",
+      "famipay_sandbox_transfer_receipt",
+      "famipay_sandbox_wallet_balance",
+    ]);
+
+    const receiptResponse = await fetch(base + `/api/transfers/${paymentId}`, { headers });
+    assert.equal(receiptResponse.status, 200);
+    assert.equal((await receiptResponse.json()).receipt.payment.client_reference,
+      payment.client_reference);
+    assert.equal(calls.at(-1).name, "famipay_sandbox_transfer_receipt");
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test("sandbox Moov payment intents use server fees, PIN authorization, and provider idempotency", async () => {
       const pepper = "payment-test-pepper-0123456789abcdef";
       const salt = Buffer.from("0123456789abcdef");

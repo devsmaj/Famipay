@@ -28,7 +28,11 @@ const server=http.createServer((request,response)=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  let browser;
  try{
-  browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
+  browser=await chromium.launch({
+   channel:process.env.BROWSER_CHANNEL||'chrome',
+   headless:true,
+   args:process.env.FAMIPAY_BROWSER_NO_GPU==='1'?['--disable-gpu']:[]
+  });
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.addInitScript(()=>localStorage.setItem('language','en'));
   const errors=[];
@@ -36,6 +40,10 @@ const server=http.createServer((request,response)=>{
   await page.addInitScript(()=>{
    window.__identityUploads=[];
    window.__identityApiCalls=[];
+   window.__transferApiCalls=[];
+   window.BarcodeDetector=class{
+    async detect(){return [{rawValue:'famipay://transfer?account=00000002'}];}
+   };
    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
     getUserMedia:async()=>({getTracks:()=>[{stop(){}}]}),
    }});
@@ -58,11 +66,41 @@ const server=http.createServer((request,response)=>{
     const role=new URL(location.href).searchParams.get('role')||'customer';
     const user={id:'browser-test',role,name:'Test User',email:'test@example.invalid',
       email_verified:true,phone_verified:false,onboarding_complete:true};
+    let testBalance=12000,transferUnread=0;
     window.Famina={user,authState:'authenticated',ready:Promise.resolve(),config:{},
       escape:value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),
       money:value=>String(value),notify:()=>{},refreshUser:async()=>{},
       api:async (route,options={})=>{
         window.__identityApiCalls.push({route,options});
+        window.__transferApiCalls.push({route,options});
+        const transferId='10000000-0000-4000-8000-000000000093';
+        const reference='fp_'+'c'.repeat(32);
+        const receipt={payment:{id:transferId,user_id:'browser-test',
+          counterparty_user_id:'receiver-test',direction:'internal_transfer',
+          service:'internal_transfer',recipient:'00000002',amount:5000,fee:0,
+          currency:'XAF',status:'successful',client_reference:reference,environment:'test'},
+          sender:{name:'Test User',account_number:'00000001'},
+          recipient:{name:'Bea Receiver',account_number:'00000002'},sandbox:true};
+        if(route==='/receiving/account')
+          return {account_number:'00000001',account_holder_name:'Test User',currency:'XAF',sandbox:true};
+        if(route==='/receiving/qr')
+          return {payload:'famipay://transfer?account=00000001',
+            image_data_url:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=',
+            account_number:'00000001',sandbox:true};
+        if(route==='/transfers/quote')
+          return {amount:5000,fee:0,total_debit:5000,currency:'XAF',available:12000,
+            sufficient_balance:true,recipient:{account_number:'00000002',
+            account_holder_name:'Bea Receiver'},sandbox:true};
+        if(route==='/transfers'&&options.method==='POST'){
+          const submitted=JSON.parse(options.body);
+          if(submitted.payment_pin!=='123456')throw Error('Incorrect payment PIN.');
+          testBalance=7000;transferUnread=1;
+          return {transfer:receipt.payment,receipt,wallet:{available:7000,reserved:0,currency:'XAF',sandbox:true},sandbox:true};
+        }
+        if(route==='/transfers/'+transferId)return {receipt,sandbox:true};
+        if(route==='/wallet')return {available:testBalance,reserved:0,currency:'XAF',sandbox:true};
+        if(route==='/notifications/unread-count')return {unread_count:transferUnread};
+        if(route==='/transactions')return [];
         if(route==='/identity-verifications/config')
           return {providerConfigured:new URL(location.href).searchParams.get('idv')==='1'};
         if(route==='/identity-verifications/drafts')
@@ -126,6 +164,39 @@ const server=http.createServer((request,response)=>{
      await page.evaluate(()=>{location.hash='home';});
      await page.locator('.fp-classic-dashboard').waitFor();
     }
+    await page.evaluate(()=>{location.hash='receive-money';});
+    await page.getByText('Receive with QR',{exact:true}).click();
+    const qrImage=page.getByRole('img',{name:'FAMIPAY account receiving QR code'});
+    await qrImage.waitFor();
+    assert.match(await qrImage.getAttribute('src'),/^data:image\/png;base64,/);
+    await page.getByRole('button',{name:'Done',exact:true}).click();
+    await page.getByText('Scan a FAMIPAY QR',{exact:true}).click();
+    await page.getByRole('button',{name:'Start camera',exact:true}).click();
+    await page.waitForFunction(()=>location.hash==='#receive-send');
+    const recipient=page.getByLabel('Recipient account number');
+    await recipient.waitFor();
+    assert.equal(await recipient.inputValue(),'00000002');
+    await page.getByLabel('Amount to send').fill('5000');
+    await page.getByRole('button',{name:'Review transfer',exact:true}).click();
+    await page.getByRole('heading',{name:'Review transfer',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Authorize transfer',exact:true}).click();
+    await page.getByLabel('Six-digit payment PIN').fill('000000');
+    await page.getByRole('button',{name:'Confirm transfer',exact:true}).click();
+    await page.getByText('Incorrect payment PIN.',{exact:true}).waitFor();
+    assert.equal(await page.locator('.fp-receive-root').getByRole('heading',{name:'Money received successfully.',exact:true}).count(),0);
+    await page.getByLabel('Six-digit payment PIN').fill('123456');
+    await page.getByRole('button',{name:'Confirm transfer',exact:true}).click();
+    await page.getByRole('heading',{name:'Transfer sent successfully.',exact:true}).waitFor();
+    await page.getByText('Sandbox · test funds only',{exact:true}).waitFor();
+    assert.equal(await page.getByText('fp_cccccccccccccccccccccccccccccccc',{exact:true}).count(),1);
+    assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(key=>/pin|transfer/i.test(key))),false);
+    assert.deepEqual(await page.evaluate(()=>window.__transferApiCalls.filter(call=>call.route==='/transfers').map(call=>JSON.parse(call.options.body).amount)),[5000,5000]);
+    await page.evaluate(()=>{location.hash='home';});
+    await page.locator('.fp-classic-dashboard').waitFor();
+    await page.getByRole('button',{name:'Show balance',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('.fp-classic-balance-value')?.textContent.replace(/\D/g,'')==='7000');
+    assert.equal((await page.locator('.fp-classic-balance-value').textContent()).replace(/\D/g,''),'7000');
+    await page.getByRole('button',{name:/Notifications, 1 unread/}).waitFor();
    }
    if(role==='customer'){
     await page.evaluate(()=>{location.hash='settings-log-in-with-fingerprint';});
