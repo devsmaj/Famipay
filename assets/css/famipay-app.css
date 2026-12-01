@@ -2716,3 +2716,9 @@ body.fp-app .app .fp-transfer-page :is(.fp-transfer-input-wrap,.fp-transfer-sear
 body.fp-app .app .fp-transfer-page :is(.fp-transfer-input-wrap,.fp-transfer-search-wrap) input::placeholder{color:#65766e!important;-webkit-text-fill-color:#65766e;opacity:1;}
 body.fp-app .app .fp-transfer-page :is(.fp-transfer-input-wrap,.fp-transfer-search-wrap):focus-within{outline:2px solid #00865f;outline-offset:2px;}
 body.fp-app .app .fp-transfer-page :is(.fp-transfer-banner-icon,.fp-transfer-search-wrap)>svg{display:block;color:#00865f;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+/* Service routes must not inherit the bootstrap/loading shell's 18px top inset. */
+body.fp-app #app.fp-bootstrap-shell:has(> .app.fp-service-focused > .main > .fp-service-header) {
+  padding-block-start:0!important;
+  margin-block-start:0!important;
+}
