@@ -2072,3 +2072,41 @@ body.fp-app .fp-notifications-redesign{--fp-notif-green:#08795c;--fp-notif-ink:#
 .fp-transfer-preview-notice span{line-height:1.45}
 @media(min-width:600px){.fp-transfer-page{padding:16px}.fp-transfer-entry,.fp-transfer-recipients,.fp-transfer-wallet,.fp-transfer-summary-card,.fp-transfer-narration{padding:17px}}
 @media(max-width:380px){.fp-transfer-page{padding:9px;gap:11px}.fp-transfer-dual-actions{gap:8px}.fp-transfer-primary,.fp-transfer-secondary{min-height:45px;padding:9px}}
+
+
+/* Send Money: compact service header and true edge-to-edge mobile canvas */
+.app.fp-service-focused:has(.fp-transfer-page) .fp-service-header{
+  min-height:44px;
+  padding:3px 10px;
+  gap:5px;
+  grid-template-columns:36px minmax(0,1fr) auto;
+}
+.app.fp-service-focused:has(.fp-transfer-page) .fp-service-back,
+.app.fp-service-focused:has(.fp-transfer-page) .fp-service-history{
+  min-width:36px;
+  min-height:36px;
+  height:36px;
+  border-radius:9px;
+}
+.app.fp-service-focused:has(.fp-transfer-page) .fp-service-back svg{width:19px;height:19px}
+.app.fp-service-focused:has(.fp-transfer-page) .fp-service-header-title{font-size:15px;line-height:1.1}
+.app.fp-service-focused:has(.fp-transfer-page) .fp-service-history{font-size:11px}
+.app.fp-service-focused .fp-service-scroll:has(>.fp-transfer-page){
+  padding:0 0 calc(14px + env(safe-area-inset-bottom));
+}
+.app.fp-service-focused .fp-service-scroll:has(>.fp-transfer-page)>.fp-transfer-page{
+  width:100%;
+  max-width:none;
+  min-height:calc(100dvh - 44px - env(safe-area-inset-top));
+  margin:0;
+  padding:12px clamp(12px,3.5vw,20px) calc(18px + env(safe-area-inset-bottom));
+  border-radius:0;
+  box-sizing:border-box;
+}
+.fp-transfer-source-mark{overflow:hidden;position:relative}
+.fp-transfer-source-mark img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.fp-transfer-source-mark:has(img){background:#e4f4eb}
+@media(min-width:721px){
+  .app.fp-service-focused .fp-service-scroll:has(>.fp-transfer-page){padding:0}
+  .app.fp-service-focused .fp-service-scroll:has(>.fp-transfer-page)>.fp-transfer-page{padding:18px 24px 24px}
+}
