@@ -19,6 +19,14 @@ const markup = fs.readFileSync(
   path.join(__dirname, '../famipay-onboarding.html'),
   'utf8',
 );
+const registerMarkup = fs.readFileSync(
+  path.join(__dirname, '../register.html'),
+  'utf8',
+);
+const verificationMarkup = fs.readFileSync(
+  path.join(__dirname, '../verify-email.html'),
+  'utf8',
+);
 const styles = fs.readFileSync(
   path.join(__dirname, '../assets/css/famipay-onboarding.css'),
   'utf8',
@@ -387,12 +395,18 @@ test('a verification timeout reports an error without an inline retry box', asyn
   assert.equal(app.notifications.at(-1).type, 'error');
 });
 
-test('onboarding loads the Supabase SDK before platform authentication bootstrap', () => {
-  const supabaseSdk = markup.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>');
-  const platformBootstrap = markup.indexOf('<script src="assets/js/platform.js"></script>');
-  assert.notEqual(supabaseSdk, -1, 'the onboarding page must load the Supabase SDK');
-  assert.notEqual(platformBootstrap, -1, 'the onboarding page must load the platform bootstrap');
-  assert.ok(supabaseSdk < platformBootstrap, 'Supabase must be available before platform.js initializes Firebase-backed data access');
+test('registration, email verification, and onboarding load Supabase before platform authentication bootstrap', () => {
+  for (const [page, html] of [
+    ['registration', registerMarkup],
+    ['email verification', verificationMarkup],
+    ['onboarding', markup],
+  ]) {
+    const supabaseSdk = html.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>');
+    const platformBootstrap = html.indexOf('<script src="assets/js/platform.js"></script>');
+    assert.notEqual(supabaseSdk, -1, page + ' must load the Supabase SDK');
+    assert.notEqual(platformBootstrap, -1, page + ' must load the platform bootstrap');
+    assert.ok(supabaseSdk < platformBootstrap, page + ' must load Supabase before platform.js initializes Firebase-backed data access');
+  }
 });
 
 test('onboarding keeps the official logo, compact progress, and Android safe-area spacing', () => {
