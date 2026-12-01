@@ -950,6 +950,8 @@
         const root = element('section', null, 'fp-native-card');
         root.style.cssText = 'width:100%;max-width:640px;min-height:calc(100dvh - 100px);border:0;box-shadow:none;background:white;box-sizing:border-box';
         root.style.marginInline = 'auto';
+        const secondaryStyle = 'appearance:none;background:white;color:#00694c;border:1px solid #c8ddd1;border-radius:14px;padding:14px 18px;font:inherit;font-weight:600;cursor:pointer;width:100%;box-sizing:border-box';
+        const styleSecondary = button => { button.style.cssText = secondaryStyle; return button; };
         const sandbox = element('p', translateText('Sandbox testing only — no real funds are used.'), 'fp-inline-status');
         sandbox.dataset.kind = 'sandbox';
         root.append(element('h2', translateText(direction === 'deposit' ? 'Add Money' : 'Withdraw')), sandbox);
@@ -989,7 +991,7 @@
             const number = element('strong', local.replace(/(\d{2})(?=\d)/g,'$1 '));
             number.style.cssText = 'font-size:28px;letter-spacing:1px';
             const copy = element('button', translateText('Copy'), 'fp-native-secondary');
-            copy.type = 'button'; copy.onclick = async () => { try { await navigator.clipboard.writeText(local); copy.textContent = translateText('Copied'); } catch { copy.textContent = translateText('Copy unavailable'); } };
+            styleSecondary(copy); copy.type = 'button'; copy.onclick = async () => { try { await navigator.clipboard.writeText(local); copy.textContent = translateText('Copied'); } catch { copy.textContent = translateText('Copy unavailable'); } };
             account.append(label, number, copy); root.append(account);
             phone.value = '+235' + local;
         }
@@ -1028,7 +1030,7 @@
         const submit = element('button', translateText('Review payment'), 'fp-native-primary');
         submit.type = 'submit';
         const cancel = element('button', translateText('Cancel'), 'fp-native-secondary');
-        cancel.type = 'button';
+        styleSecondary(cancel); cancel.type = 'button';
         cancel.hidden = true;
         form.append(status, submit, cancel);
         root.append(form);
@@ -1036,14 +1038,18 @@
         const chooser = element('section');
         const stepButton = (label, action, secondary = false) => {
             const b = element('button', translateText(label), secondary ? 'fp-native-secondary' : 'fp-native-primary');
-            b.type = 'button'; b.onclick = action; return b;
+            b.type = 'button'; if (secondary) styleSecondary(b); b.onclick = action; return b;
         };
         const phoneLabel = phone.parentElement, amountLabel = amount.parentElement;
+        const testHelp = element('p', translateText('For sandbox testing, enter the full +235 number with eight digits after the country code.'));
+        testHelp.style.cssText = 'font-size:14px;color:#526c60;line-height:1.5';
+        const normalizeFundingPhone = () => { const raw = phone.value.replace(/[\s().-]/g,''); return /^\d{8}$/.test(raw) ? '+235'+raw : /^235\d{8}$/.test(raw) ? '+'+raw : raw; };
         const fundingNext = stepButton('Continue', () => {
-            if (!/^\+?235\d{8}$/.test(phone.value.replace(/[\s().-]/g,''))) {
-                setStatus('Enter a valid Chad phone number.', 'error'); return;
+            phone.value = normalizeFundingPhone();
+            if (!/^\+235\d{8}$/.test(phone.value)) {
+                setStatus('Enter eight digits after +235. Check for missing digits.', 'error'); phone.focus(); return;
             }
-            depositPage(2);
+            setStatus(''); depositPage(2);
         });
         const previous = stepButton('Back', () => depositPage(depositStage - 1), true);
         const depositPage = stage => {
@@ -1051,7 +1057,7 @@
             heading.textContent = translateText(['Add Money','Funding phone number','Enter amount'][stage]);
             chooser.style.display = stage === 0 ? 'grid' : 'none';
             form.style.display = stage === 0 ? 'none' : '';
-            phoneLabel.style.display = stage === 1 ? '' : 'none';
+            phoneLabel.style.display = testHelp.style.display = stage === 1 ? '' : 'none';
             amountLabel.style.display = quickAmounts.style.display = submit.style.display = stage === 2 ? '' : 'none';
             fundingNext.style.display = stage === 1 ? '' : 'none';
             previous.style.display = stage === 0 ? 'none' : '';
@@ -1078,6 +1084,7 @@
             methodRow('Bank transfer','Coming soon','bank-transfer');
             methodRow('Debit or credit card','Coming soon','cards');
             root.insertBefore(chooser, form);
+            form.insertBefore(testHelp, amountLabel);
             form.append(fundingNext, previous);
             depositPage(0);
         }
@@ -1173,7 +1180,7 @@
             panel.append(pin);
             const authorize = element('button', translateText('Authorize payment'), 'fp-native-primary');
             authorize.type = 'button';
-            const back = element('button', translateText('Back'), 'fp-native-secondary');
+            const back = styleSecondary(element('button', translateText('Back'), 'fp-native-secondary'));
             back.type = 'button';
             authorize.style.display = 'none';
             const next = element('button', translateText('Continue'), 'fp-native-primary');
