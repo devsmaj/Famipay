@@ -3176,8 +3176,8 @@
                 {id:'moov',name:'Moov Africa',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa.jpg'}
             ];
             const formatChadNumber=value=>String(value||'').replace(/\D/g,'').slice(0,8).replace(/(\d{2})(?=\d)/g,'$1 ').trim();
-            const normaliseChadNumber=value=>{let digits=String(value||'').replace(/\D/g,'');if(digits.startsWith('235'))digits=digits.slice(3);return digits.length===8?digits:'';};
-            const setPhone=value=>{state.phone=normaliseChadNumber(value)||String(value||'').replace(/\D/g,'').slice(-8);phone.value=formatChadNumber(state.phone);phoneError.textContent='';};
+            const normaliseChadNumber=value=>{let digits=String(value||'').replace(/\D/g,'');if(digits.startsWith('00235')&&digits.length===13)digits=digits.slice(5);else if(digits.startsWith('235')&&digits.length===11)digits=digits.slice(3);return /^\d{8}$/.test(digits)?digits:'';};
+            const setPhone=value=>{const valid=normaliseChadNumber(value);state.phone=valid;phone.value=formatChadNumber(valid);phoneError.textContent=valid?'':translateText('Enter a valid 8-digit Chad phone number (+235).');};
             const closeMenus=()=>{networkMenu.hidden=true;savedMenu.hidden=true;networkTrigger.setAttribute('aria-expanded','false');savedTrigger.setAttribute('aria-expanded','false');};
             const toggleMenu=(which)=>{const open=which==='network'?networkMenu:savedMenu;const other=which==='network'?savedMenu:networkMenu;const trigger=which==='network'?networkTrigger:savedTrigger;const wasOpen=!open.hidden;closeMenus();if(!wasOpen){open.hidden=false;trigger.setAttribute('aria-expanded','true');}};
             const renderNetworkMenu=()=>{networkMenu.replaceChildren();networks.forEach(item=>{const option=document.createElement('button');option.type='button';option.className='fp-airtime-menu-option'+(state.provider===item.id?' is-selected':'');const logo=document.createElement('img');logo.src=item.logo;logo.alt='';logo.loading='eager';option.append(logo,element('strong',item.name));if(state.provider===item.id)option.append(svgIcon('check'));option.onclick=()=>{state.provider=item.id;networkLogo.src=item.logo;networkLogo.alt=item.name;closeMenus();renderNetworkMenu();};networkMenu.append(option);});};
@@ -3189,12 +3189,12 @@
                 const user=window.Famina?.user||{};const registered=normaliseChadNumber(user.phone||user.phone_number||'');
                 const entries=[];
                 if(registered)entries.push({phone:registered,label:translateText('Me'),description:translateText('Registered number')});
-                getRecentNumbers().filter(n=>n!==registered).slice(0,5).forEach(n=>entries.push({phone:n,label:'Recent',description:'Recently used'}));
+                getRecentNumbers().filter(n=>n!==registered).slice(0,5).forEach(n=>entries.push({phone:n,label:translateText('Recent'),description:translateText('Recently used')}));
                 if(!entries.length)savedMenu.append(element('p',translateText('No registered or recent numbers available.'),'fp-airtime-menu-empty'));
                 entries.forEach(item=>{const option=document.createElement('button');option.type='button';option.className='fp-airtime-menu-option fp-airtime-number-option';option.append(element('span',item.label,'fp-airtime-number-tag'),element('strong','+235 '+formatChadNumber(item.phone)),element('small',item.description));option.onclick=()=>{setPhone(item.phone);closeMenus();};savedMenu.append(option);});
             };
             renderNetworkMenu();
-            phone.oninput=()=>{state.phone=phone.value.replace(/\D/g,'').slice(0,8);const formatted=formatChadNumber(state.phone);if(phone.value!==formatted)phone.value=formatted;phoneError.textContent='';};
+            phone.oninput=()=>{let digits=phone.value.replace(/\D/g,'');if(digits.startsWith('00235')&&digits.length===13)digits=digits.slice(5);else if(digits.startsWith('235')&&digits.length===11)digits=digits.slice(3);state.phone=digits.slice(0,8);const formatted=formatChadNumber(state.phone);if(phone.value!==formatted)phone.value=formatted;phoneError.textContent='';};
             phone.addEventListener('blur',()=>{if(state.phone.length===8){try{const recent=getRecentNumbers().filter(n=>n!==state.phone);sessionStorage.setItem('famipay-airtime-recent-numbers',JSON.stringify([state.phone,...recent].slice(0,6)));}catch{}}});
             document.addEventListener('click',event=>{if(!rowShell.contains(event.target))closeMenus();},{once:false});
             const fillFromContact=contact=>{const raw=Array.isArray(contact?.tel)?contact.tel[0]:contact?.tel||contact?.phoneNumber||'';const digits=String(raw).replace(/\D/g,'');const number=normaliseChadNumber(digits);if(!number){contactNote.textContent=translateText('Select a valid 8-digit Chad phone number.');return;}setPhone(number);contactNote.textContent=contact?.name?String(contact.name):translateText('Contact number selected.');};
