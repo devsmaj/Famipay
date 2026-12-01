@@ -55,10 +55,9 @@
     if (!savedUser()) return;
     try { localStorage.setItem(LOCK_KEY,'1'); } catch (_) {}
   }
-  if (!isNative) document.addEventListener('visibilitychange', () => {
-    if (document.hidden) lockForReturn();
-    else if (localStorage.getItem(LOCK_KEY)==='1') show();
-  });
+  // App lock is enforced by the native device-lock bridge on Android. A
+  // browser visibility handler can mistake ordinary page navigation for an
+  // app switch and block the next page with a PIN overlay.
   if (isNative && nativeLock) {
     window.Famina?.ready?.then(() => {
       if (window.Famina?.user?.onboarding_complete) nativeLock.enableDefault?.().catch(error => console.error('Could not enable app lock:', error));
