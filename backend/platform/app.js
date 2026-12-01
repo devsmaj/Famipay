@@ -403,6 +403,22 @@ function createApp({
     if (!Array.isArray(rows) || !rows.length) throw new ApiError(404, "Notification not found.");
     res.json({ notification: rows[0] });
   }));
+  app.delete("/api/notifications/:id", run(async (req, res) => {
+    const id = uuid(req.params.id);
+    const rows = await db.call("/rest/v1/notifications?id=eq." + id + "&user_id=eq." + encodeURIComponent(req.user.id), {
+      method: "DELETE", token: req.token,
+      extraHeaders: { Prefer: "return=representation" },
+    });
+    if (!Array.isArray(rows) || !rows.length) throw new ApiError(404, "Notification not found.");
+    res.json({ ok: true, deleted: 1 });
+  }));
+  app.delete("/api/notifications", run(async (req, res) => {
+    const rows = await db.call("/rest/v1/notifications?user_id=eq." + encodeURIComponent(req.user.id), {
+      method: "DELETE", token: req.token,
+      extraHeaders: { Prefer: "return=representation" },
+    });
+    res.json({ ok: true, deleted: Array.isArray(rows) ? rows.length : 0 });
+  }));
   app.post("/api/notifications/read-all", run(async (req, res) => {
     await db.call("/rest/v1/notifications?user_id=eq." + encodeURIComponent(req.user.id) + "&read_at=is.null", {
       method: "PATCH", token: req.token, body: { read_at: new Date().toISOString() },
