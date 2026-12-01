@@ -122,7 +122,9 @@ build({
     entryPoints: ['src/native.js'],
     outfile: path.join(out, 'native.js'),
     bundle: true,
-    target: 'chrome110',
+    // Android WebViews on older devices may not parse optional chaining or
+    // nullish coalescing. Keep the native bootstrap broadly compatible.
+    target: 'chrome80',
     format: 'iife',
 }).catch(error => {
     console.error(error);
