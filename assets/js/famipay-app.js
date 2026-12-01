@@ -595,7 +595,17 @@
             const card = element('section', null, 'fp-transfer-wallet');
             card.append(element('span', translateText('Paying from'), 'fp-transfer-label'));
             const row = element('div', null, 'fp-transfer-wallet-row');
-            const mark = element('span', 'FP', 'fp-transfer-source-mark');
+            const mark = element('span', firstName().slice(0, 1).toUpperCase() || 'U', 'fp-transfer-source-mark');
+            const photoUrl = safePhoto(avatarUrl || window.Famina?.user?.avatar_url || window.Famina?.user?.user_metadata?.avatar_url || window.Famina?.user?.user_metadata?.picture || '');
+            if (photoUrl) {
+                const photo = document.createElement('img');
+                photo.src = photoUrl;
+                photo.alt = translateText('Your profile photo');
+                photo.referrerPolicy = 'no-referrer';
+                photo.loading = 'eager';
+                photo.addEventListener('error', () => photo.replaceWith(mark), {once: true});
+                mark.replaceChildren(photo);
+            }
             const info = element('div', null, 'fp-transfer-source-info');
             info.append(element('strong', translateText('FAMIPAY Wallet')), element('span', translateText('Available balance')));
             const balance = element('strong', '••••••', 'fp-transfer-source-balance');
