@@ -2110,3 +2110,62 @@ body.fp-app .fp-notifications-redesign{--fp-notif-green:#08795c;--fp-notif-ink:#
   .app.fp-service-focused .fp-service-scroll:has(>.fp-transfer-page){padding:0}
   .app.fp-service-focused .fp-service-scroll:has(>.fp-transfer-page)>.fp-transfer-page{padding:18px 24px 24px}
 }
+
+
+/* Edge-to-edge refinements for Send Money and Notifications */
+.fp-service-header{
+  box-sizing:border-box;
+  height:54px;
+  min-height:54px;
+  padding:4px 12px;
+  gap:8px;
+  align-items:center;
+}
+.fp-service-header-title{line-height:1.15;font-size:17px;}
+.fp-service-back,.fp-service-history{height:42px;min-height:42px;max-height:42px;}
+.fp-service-scroll.fp-service-bleed{
+  padding:0 0 calc(16px + env(safe-area-inset-bottom));
+  background:#fff;
+}
+.fp-service-scroll.fp-service-bleed>*{
+  width:100%;
+  max-width:none;
+  margin-left:0;
+  margin-right:0;
+}
+.fp-service-scroll.fp-service-bleed .fp-notifications-redesign{
+  width:100%;
+  max-width:none;
+  min-height:calc(100dvh - 54px);
+  margin:0;
+  padding:14px 12px 26px;
+  box-sizing:border-box;
+  background:transparent;
+}
+.fp-service-scroll.fp-service-bleed .fp-transfer-page{
+  width:100%;
+  max-width:none;
+  min-height:calc(100dvh - 54px);
+  margin:0;
+  padding:12px 0 calc(18px + env(safe-area-inset-bottom));
+  box-sizing:border-box;
+  background:transparent;
+}
+.fp-service-scroll.fp-service-bleed .fp-transfer-banner,
+.fp-service-scroll.fp-service-bleed .fp-transfer-entry,
+.fp-service-scroll.fp-service-bleed .fp-transfer-recipients,
+.fp-service-scroll.fp-service-bleed .fp-transfer-wallet,
+.fp-service-scroll.fp-service-bleed .fp-transfer-recipient-confirm,
+.fp-service-scroll.fp-service-bleed .fp-transfer-summary-card,
+.fp-service-scroll.fp-service-bleed .fp-transfer-narration{
+  width:100%;
+  max-width:none;
+  box-sizing:border-box;
+}
+@media(max-width:600px){
+  .fp-service-header{height:52px;min-height:52px;padding:4px 10px;}
+  .fp-service-header-title{font-size:16px;}
+  .fp-service-back,.fp-service-history{height:40px;min-height:40px;max-height:40px;}
+  .fp-service-scroll.fp-service-bleed .fp-notifications-redesign{padding:12px 10px 22px;}
+  .fp-service-scroll.fp-service-bleed .fp-transfer-page{padding-top:10px;}
+}
