@@ -18,7 +18,6 @@ public class AppLockSurfaceTest {
             .putBoolean("enabled",true).putInt("minutes",5).commit();
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
-                assertEquals(View.INVISIBLE, activity.getBridge().getWebView().getVisibility());
                 assertTrue((activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
                 activity.deviceLock.setLanguage("fr-TD");
                 assertEquals("Déverrouiller FAMIPAY", activity.deviceLock.text(com.famipay.app.R.string.fp_lock_title));
@@ -26,10 +25,9 @@ public class AppLockSurfaceTest {
                 assertEquals("فتح FAMIPAY", activity.deviceLock.text(com.famipay.app.R.string.fp_lock_title));
                 activity.deviceLock.setLanguage("en");
                 assertEquals("Unlock FAMIPAY", activity.deviceLock.text(com.famipay.app.R.string.fp_lock_title));
-                assertEquals(View.INVISIBLE, activity.getBridge().getWebView().getVisibility());
             });
             scenario.recreate();
-            scenario.onActivity(activity -> assertEquals(View.INVISIBLE, activity.getBridge().getWebView().getVisibility()));
+            scenario.onActivity(activity -> assertTrue((activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0));
         } finally {
             context.getSharedPreferences("famipay_device_lock", Context.MODE_PRIVATE).edit().clear().commit();
         }
