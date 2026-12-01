@@ -3173,7 +3173,7 @@
             phoneBlock.append(rowShell,phoneError,contactNote);page.append(phoneBlock);
             const networks=[
                 {id:'airtel',name:'Airtel Chad',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg'},
-                {id:'moov',name:'Moov Africa',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa.jpg'}
+                {id:'moov',name:'Moov Africa',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg'}
             ];
             const formatChadNumber=value=>String(value||'').replace(/\D/g,'').slice(0,8).replace(/(\d{2})(?=\d)/g,'$1 ').trim();
             const normaliseChadNumber=value=>{let digits=String(value||'').replace(/\D/g,'');if(digits.startsWith('00235')&&digits.length===13)digits=digits.slice(5);else if(digits.startsWith('235')&&digits.length===11)digits=digits.slice(3);return /^\d{8}$/.test(digits)?digits:'';};
@@ -3196,7 +3196,7 @@
             renderNetworkMenu();
             phone.oninput=()=>{let digits=phone.value.replace(/\D/g,'');if(digits.startsWith('00235')&&digits.length===13)digits=digits.slice(5);else if(digits.startsWith('235')&&digits.length===11)digits=digits.slice(3);state.phone=digits.slice(0,8);const formatted=formatChadNumber(state.phone);if(phone.value!==formatted)phone.value=formatted;phoneError.textContent='';};
             phone.addEventListener('blur',()=>{if(state.phone.length===8){try{const recent=getRecentNumbers().filter(n=>n!==state.phone);sessionStorage.setItem('famipay-airtime-recent-numbers',JSON.stringify([state.phone,...recent].slice(0,6)));}catch{}}});
-            document.addEventListener('click',event=>{if(!rowShell.contains(event.target))closeMenus();},{once:false});
+            page.addEventListener('click',event=>{if(!rowShell.contains(event.target))closeMenus();});
             const fillFromContact=contact=>{const raw=Array.isArray(contact?.tel)?contact.tel[0]:contact?.tel||contact?.phoneNumber||'';const digits=String(raw).replace(/\D/g,'');const number=normaliseChadNumber(digits);if(!number){contactNote.textContent=translateText('Select a valid 8-digit Chad phone number.');return;}setPhone(number);contactNote.textContent=contact?.name?String(contact.name):translateText('Contact number selected.');};
             contactTrigger.onclick=async()=>{
                 contactNote.textContent='';
