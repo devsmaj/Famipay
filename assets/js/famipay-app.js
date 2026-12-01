@@ -358,8 +358,10 @@
     }
 
     function loadUnreadNotifications() {
-        if (!window.Famina?.user) return;
-        window.Famina.api('/notifications', {background: true}).then(notifications => {
+        if (!window.Famina?.user) { unreadCount=0; updateNotificationBadge(); return; }
+        const account=window.Famina.user.id || window.Famina.user.user_id;
+        fetchNotificationItems().then(notifications => {
+            if (!window.Famina?.user || account !== (window.Famina.user.id || window.Famina.user.user_id)) return;
             if (!Array.isArray(notifications)) throw new TypeError('Invalid notification response.');
             unreadCount = notifications.filter(notification =>
                 notification.read_at == null && notification.is_read !== true && notification.read !== true
@@ -1001,31 +1003,28 @@
         });
     }
 
-    function renderNotifications(container) {
-        const loading = element('div', translateText('Loading notifications…'), 'fp-empty-state');
-        container.append(loading);
-        if (!window.Famina?.api) {
-            loading.textContent = translateText('Notifications are unavailable.');
-            return;
-        }
-        window.Famina.api('/notifications', {background: true}).then(items => {
-            loading.remove();
-            if (!Array.isArray(items) || !items.length) {
-                container.append(element('div', translateText('No notifications'), 'fp-empty-state'));
-                return;
-            }
-            items.forEach(item => {
-                const row = element('article', null, 'fp-list-row');
-                row.append(
-                    element('strong', translateText(item.title || item.type || 'Notification')),
-                    element('span', translateText(item.message || item.body || '')),
-                );
-                container.append(row);
-            });
-        }).catch(() => {
-            loading.textContent = translateText('Notifications could not be loaded.');
-        });
+    async function fetchNotificationItems() {
+        let timer;
+        try {
+            const response=await Promise.race([Promise.resolve().then(async()=>{await window.Famina?.ready;if(!window.Famina?.api)throw Error('Unavailable');return window.Famina.api('/notifications',{background:true});}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Timeout')),12000);})]);
+            const items=Array.isArray(response)?response:response?.notifications;
+            if(!Array.isArray(items))throw Error('Invalid notification response');
+            return items;
+        } finally {clearTimeout(timer);}
     }
+    function renderNotifications(container) {
+        const root=element('section');root.style.cssText='background:#f5f7f6;padding:12px;min-height:65dvh';container.append(root);
+        const draw=async()=>{root.replaceChildren(element('div',translateText('Loading notifications…'),'fp-empty-state'));try{
+            const items=await fetchNotificationItems();if(!root.isConnected)return;
+            root.replaceChildren();const refresh=element('button',translateText('Refresh'),'fp-native-primary');refresh.type='button';refresh.onclick=draw;root.append(refresh);
+            if(!items.length)root.append(element('div',translateText('No notifications'),'fp-empty-state'));
+            items.forEach(item=>{const row=element('article',null,'fp-list-row');row.style.cssText='background:white;border-radius:12px;padding:14px;margin:10px 0;display:grid;gap:7px';const unread=item.read_at==null&&item.is_read!==true&&item.read!==true;const title=element('strong',translateText(item.title||item.type||'Notification'));if(unread){title.style.borderInlineStart='4px solid #dc2626';title.style.paddingInlineStart='8px';}row.append(title,element('span',translateText(item.message||item.body||'')));if(item.created_at){const d=new Date(item.created_at);if(!Number.isNaN(d.getTime()))row.append(element('small',d.toLocaleString(document.documentElement.lang||'en')));}root.append(row);});loadUnreadNotifications();
+        }catch(_){if(!root.isConnected)return;root.replaceChildren(element('div',translateText('Notifications could not be loaded.'),'fp-empty-state'));const retry=element('button',translateText('Try again'),'fp-native-primary');retry.type='button';retry.onclick=draw;root.append(retry);}};
+        draw();
+    }
+    window.addEventListener('focus',loadUnreadNotifications);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadUnreadNotifications();});
+    setInterval(()=>{if(!document.hidden)loadUnreadNotifications();},30000);
 
     function renderOrders(container) {
         const loading = element('div', translateText('Loading orders…'), 'fp-empty-state');
