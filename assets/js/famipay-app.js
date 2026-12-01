@@ -983,7 +983,14 @@
         phone.placeholder = '+235';
         const local = /^(?:235)?(\d{8})$/.exec(String(window.Famina?.user?.phone || '').replace(/[^\d]/g,''))?.[1];
         if (direction === 'deposit' && local) {
-            root.append(element('p', translateText('FAMIPAY account number') + ': ' + local));
+            const account = element('div');
+            account.style.cssText = 'background:#e8f5ee;border-radius:20px;padding:20px;display:grid;gap:8px;color:#00694c';
+            const label = element('small', translateText('FAMIPAY account number'));
+            const number = element('strong', local.replace(/(\d{2})(?=\d)/g,'$1 '));
+            number.style.cssText = 'font-size:28px;letter-spacing:1px';
+            const copy = element('button', translateText('Copy'), 'fp-native-secondary');
+            copy.type = 'button'; copy.onclick = async () => { try { await navigator.clipboard.writeText(local); copy.textContent = translateText('Copied'); } catch { copy.textContent = translateText('Copy unavailable'); } };
+            account.append(label, number, copy); root.append(account);
             phone.value = '+235' + local;
         }
         const heading = root.querySelector('h2');
@@ -992,7 +999,7 @@
             form.style.display = 'none';
             if (direction === 'deposit') chooser.style.display = 'none';
             root.querySelectorAll('.fp-payment-review, .fp-payment-status-card').forEach(node => node.remove());
-            panel.style.cssText = 'border:0;box-shadow:none;padding:0;min-height:55vh';
+            panel.style.cssText += ';border:0;box-shadow:none;padding:0;min-height:55vh';
             root.append(panel, status);
             root.scrollIntoView({block:'start'});
         };
@@ -1007,13 +1014,14 @@
             ? field('Recipient name', 'text', 'recipient_name')
             : null;
         const amount = field('Amount (FCFA)', 'number', 'amount', 'numeric');
+        amount.style.cssText = 'font-size:32px;font-weight:700;text-align:center;min-height:84px;border-radius:18px;color:#00694c';
         amount.min = '100';
         amount.step = '100';
         const quickAmounts = element('div', null, 'fp-amount-grid');
         [1000, 2500, 5000, 10000].forEach(value => {
             const option = element('button', (window.i18n?.formatCurrency(value, 'XAF') || `${value} FCFA`), 'fp-amount-option');
             option.type = 'button';
-            option.onclick = () => { amount.value = String(value); };
+            option.onclick = () => { amount.value = String(value); amount.dispatchEvent(new Event('input')); [...quickAmounts.children].forEach(b => { b.style.background = b === option ? '#e6f5ec' : ''; b.style.borderColor = b === option ? '#00865f' : ''; }); };
             quickAmounts.append(option);
         });
         form.append(quickAmounts);
@@ -1053,11 +1061,22 @@
         if (direction === 'deposit') {
             chooser.style.cssText = 'display:grid;gap:16px;padding:16px 0';
             chooser.append(element('p', translateText('Choose how to fund your FAMIPAY wallet.')));
-            chooser.append(stepButton('Moov Money', () => depositPage(1)));
-            ['Airtel Money','Bank transfer','Debit or credit card'].forEach(name => {
-                const b = stepButton(name + ' — ' + translateText('Coming soon'), () => {}, true);
-                b.disabled = true; chooser.append(b);
-            });
+            const methodRow = (name, description, iconName, action) => {
+                const b = element('button'); b.type = 'button';
+                b.style.cssText = 'display:flex;align-items:center;gap:14px;text-align:start;width:100%;padding:16px;border:1px solid #dce7e0;border-radius:18px;background:white;color:#173b2d';
+                const icon = element('span'); icon.style.cssText = 'display:grid;place-items:center;width:46px;height:46px;flex-shrink:0;border-radius:14px;background:#e6f5ec;color:#00865f';
+                const graphic = dashboardServiceIcon(iconName); if (graphic) icon.append(graphic); else icon.textContent = '＋';
+                const labels = element('span'); labels.style.cssText = 'display:grid;gap:5px;flex:1';
+                const title = element('strong', translateText(name)); title.style.fontSize = '16px';
+                const detail = element('small', translateText(description)); detail.style.color = '#65766e';
+                labels.append(title,detail); b.append(icon,labels,element('span', action ? '›' : ''));
+                if (action) b.onclick = action; else { b.disabled = true; b.style.opacity = '.65'; }
+                chooser.append(b);
+            };
+            methodRow('Moov Money','Deposit from a mobile money wallet','mobile-money',() => depositPage(1));
+            methodRow('Airtel Money','Coming soon','mobile-money');
+            methodRow('Bank transfer','Coming soon','bank-transfer');
+            methodRow('Debit or credit card','Coming soon','cards');
             root.insertBefore(chooser, form);
             form.append(fundingNext, previous);
             depositPage(0);
@@ -1103,6 +1122,7 @@
             };
             root.querySelectorAll('.fp-payment-review, .fp-payment-status-card').forEach(node => node.remove());
             const panel = element('section', null, 'fp-payment-status-card fp-native-card');
+            const symbol = element('div', current.status === 'successful' ? '✓' : ['failed','expired','cancelled','reversed'].includes(current.status) ? '×' : '…'); symbol.style.cssText = 'margin:24px auto;width:76px;height:76px;display:grid;place-items:center;border-radius:50%;background:#e6f5ec;color:#00865f;font-size:42px'; panel.append(symbol); panel.style.textAlign = 'center';
             panel.append(element('h3', translateText(labels[current.status] || 'Payment status unavailable')));
             panel.append(element('p', `${translateText('Reference')}: ${current.client_reference || current.id}`));
             panel.append(element('p', `${money(current.amount)} ${current.direction === 'deposit' ? translateText('requested') : translateText('withdrawal')}`));
