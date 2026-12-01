@@ -3159,7 +3159,7 @@
         back.type = 'button';
         back.className = 'fp-mobile-money-back';
         back.setAttribute('aria-label', translateText('Back'));
-        back.append(svgIcon('arrow-left'));
+        back.append(backIcon());
         back.onclick = () => navigateBack();
         const title = element('h1', translateText('Mobile Money'));
         const history = document.createElement('button');
