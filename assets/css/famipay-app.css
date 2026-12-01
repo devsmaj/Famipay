@@ -2683,3 +2683,29 @@ body.fp-app .fp-notifications-redesign{--fp-notif-green:#08795c;--fp-notif-ink:#
   appearance:none;
   display:none;
 }
+
+/* Service toolbar: equal vertical spacing, safe area outside the content row. */
+body.fp-app .app.fp-service-focused .fp-service-header {
+  box-sizing:border-box; display:grid; grid-template-columns:44px minmax(0,1fr) auto;
+  grid-template-rows:44px; height:45px; min-height:45px; max-height:45px;
+  padding:0 10px; gap:8px; align-items:center; align-content:center;
+  margin:0; margin-block-start:env(safe-area-inset-top,0px);
+  flex-shrink:0; background:#fff; border-bottom:1px solid #e5e9e6;
+}
+body.fp-app .app.fp-service-focused .fp-service-header .fp-service-header-title {
+  display:flex; align-items:center; align-self:center; height:44px;
+  font-size:16px; line-height:20px; margin:0; padding:0; min-width:0; text-align:start;
+}
+body.fp-app .app.fp-service-focused .fp-service-header :is(.fp-service-back,.fp-service-history) {
+  box-sizing:border-box; height:44px; min-height:44px; max-height:44px; min-width:44px;
+  margin:0; padding:0; border:0; align-self:center; display:flex; align-items:center; justify-content:center;
+  line-height:20px;
+}
+body.fp-app .app.fp-service-focused .fp-service-header .fp-service-back svg {display:block;width:20px;height:20px;margin:0;}
+body.fp-app .app.fp-service-focused .fp-service-header .fp-service-history {font-size:13px;line-height:20px;}
+@media(max-width:360px){body.fp-app .app.fp-service-focused .fp-service-header{gap:4px;}}
+
+/* Remove inherited dashboard shell spacing above service headers. */
+body.fp-app .app.fp-service-focused:has(.fp-service-header) { padding-block:0!important; margin-block:0!important; }
+body.fp-app .app.fp-service-focused:has(.fp-service-header) .main { padding-block-start:0!important; margin-block-start:0!important; }
+body.fp-app .app.fp-service-focused .fp-service-header { margin-block:0!important; padding-block:0!important; grid-template-rows:44px; align-items:center; }
