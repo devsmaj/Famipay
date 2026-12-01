@@ -1607,11 +1607,12 @@
         header.append(help);
         const switcher=element('div',null,'fp-card-tabs');
         const content=element('div',null,'fp-card-body');
-        let type='physical';
+        let type='virtual';
+        let network='visa';
         let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
         const holder=()=>profileDisplayName();
         const services=[
-            ['Details','credit-card','details'],['Card Settings','shield','settings'],
+            ['Add money','credit-card','fund'],['Withdraw','receipt','withdraw'],['Freeze','shield','freeze'],['Details','credit-card','details'],['Card Settings','shield','settings'],
             ['Manage Dispute','alert-circle','dispute'],['Customize Card','palette','customize'],
             ['Online Merchants','store','merchants'],['Transactions','receipt','transactions'],
             ['Card Support','headphones','support']
@@ -1632,6 +1633,9 @@
                 window.i18n?.updatePageTranslations();return;
             }
             const definitions={
+                fund:['Add money','Funding requires an active card. No money will be deducted.'],
+                withdraw:['Withdraw','Withdrawals require an active card and available balance.'],
+                freeze:['Freeze card','Freeze controls become available after issuance.'],
                 help:['Cards Help','FAMIPAY cards require an issuing partner. No card has been issued.'],
                 details:['Card Details','Card information becomes available after issuance.'],
                 settings:['Card Settings','Card security settings become available after issuance.'],
@@ -1648,7 +1652,7 @@
             const back=element('button',translateText('‹  Back'),'fp-card-back');
             back.type='button';back.onclick=()=>{header.hidden=false;switcher.hidden=false;draw();};
             detail.append(back,element('h2',translateText(title)),element('p',translateText(description)));
-            const fields=id==='apply'?[['Full name','text'],['Phone number','tel'],['Region / Province','text'],['City','text'],['Delivery address','text'],['Nearby landmark','text']]:id==='dispute'||id==='support'?[['Describe your issue','textarea']]:[];
+            const fields=id==='apply'&&type==='physical'?[['Full name','text'],['Phone number','tel'],['Region / Province','text'],['City','text'],['Delivery address','text'],['Nearby landmark','text']]:id==='dispute'||id==='support'?[['Describe your issue','textarea']]:[];
             const form=element('form',null,'fp-card-form');
             fields.forEach(([label,kind])=>{
                 const field=element('label',null,'fp-card-field');
@@ -1666,6 +1670,11 @@
                 form.append(submit,feedback);detail.append(form);
             }
             else {
+                if(id==='apply'&&type==='virtual'){
+                    detail.append(element('h3',translateText(network==='visa'?'Visa virtual card':'Mastercard virtual card')));
+                    const review=element('p',translateText('Identity verification and issuer approval are required before a card can be created.'));
+                    detail.append(review);
+                }
                 const notice=element('div',translateText('This feature requires an issued card and a connected card provider.'),'fp-card-notice');
                 detail.append(notice);
             }
@@ -1679,7 +1688,27 @@
                 button.onclick=()=>{type=value;draw();};switcher.append(button);
             });
             content.replaceChildren();
-            content.append(window.FamipayCard.render({appearance:type==='virtual'?appearance:null,holder:holder(),type}));
+            if(type==='virtual'){
+                const choices=element('div',null,'fp-card-tabs');
+                [['visa','Visa'],['mastercard','Mastercard']].forEach(([value,label])=>{
+                    const choice=element('button',label,'fp-card-tab'+(network===value?' active':''));
+                    choice.type='button';choice.setAttribute('aria-pressed',String(network===value));
+                    choice.onclick=()=>{network=value;draw();};choices.append(choice);
+                });
+                content.append(choices);
+                const preview=element('section');
+                Object.assign(preview.style,{background:appearance?.color && /^#[0-9a-f]{6}$/i.test(appearance.color)?appearance.color:'linear-gradient(135deg,#064e3b,#087453)',color:'#fff',borderRadius:'20px',padding:'20px',minHeight:'180px',display:'grid',gap:'12px',boxShadow:'0 8px 20px #064e3b20'});
+                const top=element('div');Object.assign(top.style,{display:'flex',justifyContent:'space-between',alignItems:'center'});
+                top.append(element('strong','FAMIPAY'),element('small',translateText('Virtual Card')));
+                const balance=element('div');balance.append(element('small',translateText('Available balance')),element('h2','USD —'));
+                const number=element('strong','••••  ••••  ••••  ••••');number.style.letterSpacing='2px';
+                const bottom=element('div');Object.assign(bottom.style,{display:'flex',justifyContent:'space-between',alignItems:'end',gap:'8px'});
+                const name=element('span',holder()||translateText('Cardholder'));const brand=element('strong',network==='visa'?'VISA':'Mastercard');brand.style.fontSize='20px';
+                bottom.append(name,brand);preview.append(top,balance,number,bottom);content.append(preview);
+                content.append(element('p',translateText('Card preview only · No card issued'),'fp-card-notice'));
+            }else{
+                content.append(window.FamipayCard.render({appearance:null,holder:holder(),type}));
+            }
             const status=element('div',null,'fp-card-status');
             status.append(element('span',translateText('No active '+type+' card')),element('span',translateText('Not issued')));
             content.append(status);
@@ -1687,7 +1716,7 @@
             request.type='button';request.onclick=()=>showDetail('apply');content.append(request);
             content.append(element('h2',translateText('Card Services'),'fp-card-services-heading'));
             const grid=element('div',null,'fp-card-services');
-            services.forEach(([label,icon,id])=>{
+            services.filter(([, ,id])=>type==='virtual'||!['fund','withdraw','freeze'].includes(id)).forEach(([label,icon,id])=>{
                 const item=element('button',null,'fp-card-service');
                 item.type='button';
                 const badge=element('span',null,'fp-card-service-icon');
