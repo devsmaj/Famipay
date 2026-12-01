@@ -569,65 +569,234 @@
     }
 
     function transferRecipientForm(screen) {
-        const isBank=screen.id==='bank-transfer';
-        const root=element('section',null,'fp-transfer-page');
-        const banner=element('div',null,'fp-transfer-banner');
-        const bannerIcon=element('span',null,'fp-transfer-banner-icon');bannerIcon.append(svgIcon('shield'));
-        const bannerCopy=element('div',null,'fp-transfer-banner-copy');
-        bannerCopy.append(element('strong',translateText(isBank?'Transfer securely':'Send money with confidence')),element('span',translateText('Check the recipient details before you continue.')));
-        banner.append(bannerIcon,bannerCopy);
-        const source=element('section',null,'fp-transfer-source');
-        const sourceLabel=element('div',translateText('Paying from'),'fp-transfer-label');
-        const sourceMain=element('div',null,'fp-transfer-source-main');
-        const sourceMark=element('span','FP','fp-transfer-source-mark');
-        const sourceInfo=element('div',null,'fp-transfer-source-info');
-        sourceInfo.append(element('strong',translateText('FAMIPAY Wallet')),element('span',translateText('Available balance')));
-        const sourceBalance=element('strong','••••••','fp-transfer-source-balance');
-        const balanceToggle=element('button',null,'fp-transfer-eye');balanceToggle.type='button';balanceToggle.setAttribute('aria-label',translateText('Show balance'));balanceToggle.append(svgIcon('eye-off'));
-        let balanceValue=null,masked=true;
-        const paintBalance=()=>{sourceBalance.textContent=masked?'••••••':balanceValue===null?'—':(window.i18n?.formatCurrency(balanceValue,'XAF')||balanceValue.toLocaleString()+' FCFA');balanceToggle.replaceChildren(svgIcon(masked?'eye-off':'eye'));balanceToggle.setAttribute('aria-label',translateText(masked?'Show balance':'Hide balance'));};
-        balanceToggle.onclick=()=>{masked=!masked;paintBalance();};
-        sourceMain.append(sourceMark,sourceInfo,sourceBalance,balanceToggle);source.append(sourceLabel,sourceMain);
-        window.Famina?.api?.('/wallet',{method:'GET',background:true}).then(wallet=>{if(!source.isConnected||wallet?.sandbox!==true||!Number.isSafeInteger(Number(wallet.available)))return;balanceValue=Number(wallet.available);paintBalance();}).catch(()=>{});
-        const entry=element('section',null,'fp-transfer-entry');
-        entry.append(element('div',translateText(isBank?'Enter recipient’s account number':'Enter recipient’s phone number'),'fp-transfer-label'));
-        const inputWrap=element('div',null,'fp-transfer-input-wrap');
-        const input=document.createElement('input');input.type='tel';input.inputMode='numeric';input.autocomplete='off';input.maxLength=isBank?24:16;input.placeholder=translateText(isBank?'000 000 0000':'+235 00 00 00 00');input.setAttribute('aria-label',input.placeholder);
-        inputWrap.append(input);entry.append(inputWrap);
-        const provider=element('button',null,'fp-transfer-provider');
-        provider.type='button';provider.append(element('span',null,'fp-transfer-provider-mark'),element('span',translateText(isBank?'Select recipient bank':'FAMIPAY'),'fp-transfer-provider-name'),svgIcon('chevron-down'));
-        let providerName=isBank?'': 'FAMIPAY';
-        if(isBank){
-            provider.firstChild.textContent='BK';provider.firstChild.className='fp-transfer-provider-mark';
-            provider.onclick=()=>{
-                const banks=['Banque Commerciale du Chari (BCC)','Banque de l’Habitat du Tchad (BHT)','BSIC Tchad','Commercial Bank Tchad (CBT)','Coris Bank International Tchad','Ecobank Tchad','Orabank Tchad','UBA Tchad','Vista Bank Tchad'];
-                const overlay=element('section',null,'fp-transfer-bank-sheet');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
-                const top=element('div',null,'fp-transfer-bank-top');const close=element('button','×','fp-transfer-close');close.type='button';close.onclick=()=>overlay.remove();top.append(close,element('strong',translateText('Select bank')));
-                const search=document.createElement('input');search.type='search';search.placeholder=translateText('Search banks');search.className='fp-transfer-search';
-                const list=element('div',null,'fp-transfer-bank-list');
-                const paint=()=>{list.replaceChildren();const q=search.value.toLowerCase();banks.filter(n=>n.toLowerCase().includes(q)).forEach(n=>{const row=element('button',null,'fp-transfer-bank-option');row.type='button';row.append(element('span','BK','fp-transfer-provider-mark'),element('span',n));row.onclick=()=>{providerName=n;provider.querySelector('.fp-transfer-provider-name').textContent=n;overlay.remove();};list.append(row);});if(!list.children.length)list.append(element('p',translateText('No matching banks.')));};
-                search.oninput=paint;overlay.append(top,search,list);document.body.append(overlay);paint();search.focus();
-            };
-        }else{provider.firstChild.textContent='FP';provider.firstChild.className='fp-transfer-provider-mark';provider.disabled=true;}
-        entry.append(provider);
-        const recipients=element('section',null,'fp-transfer-recipients');
-        const recipientTop=element('div',null,'fp-transfer-recipient-top');recipientTop.append(element('strong',translateText('Select recipient')));
-        const searchWrap=element('div',null,'fp-transfer-search-wrap');searchWrap.append(svgIcon('search'));
-        const recipientSearch=document.createElement('input');recipientSearch.type='search';recipientSearch.placeholder=translateText('Search accounts');recipientSearch.setAttribute('aria-label',recipientSearch.placeholder);searchWrap.append(recipientSearch);
-        const tabs=element('div',null,'fp-transfer-tabs');let activeTab='Recent';
-        const empty=element('div',null,'fp-transfer-empty');empty.append(svgIcon('users'),element('strong',translateText('No saved recipients yet')),element('span',translateText('Recipients you use will appear here when available.')));
-        const tabButtons=[];
-        ['Recent','Saved'].forEach(name=>{const tab=element('button',translateText(name),'fp-transfer-tab'+(name===activeTab?' is-active':''));tab.type='button';tab.onclick=()=>{activeTab=name;tabButtons.forEach((x,i)=>x.classList.toggle('is-active',['Recent','Saved'][i]===name));};tabButtons.push(tab);tabs.append(tab);});
-        const viewAll=element('button',translateText('View all'),'fp-transfer-view-all');viewAll.type='button';viewAll.onclick=()=>{activeTab='Saved';tabButtons.forEach((x,i)=>x.classList.toggle('is-active',['Recent','Saved'][i]==='Saved'));};
-        recipientTop.append(viewAll);recipients.append(recipientTop,searchWrap,tabs,empty);
-        recipientSearch.addEventListener('input',()=>{empty.lastChild.textContent=recipientSearch.value.trim()?translateText('No matching saved recipients.'):translateText('Recipients you use will appear here when available.');});
-        const footer=element('div',null,'fp-transfer-footer');
-        const next=element('button',translateText('Next'),'fp-transfer-next');next.type='button';next.disabled=true;
-        const validate=()=>{const digits=input.value.replace(/\D/g,'');next.disabled=digits.length<(isBank?8:8)||(isBank&&!providerName);};
-        input.addEventListener('input',()=>{input.value=input.value.replace(/[^0-9+ ]/g,'');validate();});
-        next.onclick=()=>{const sheet=openBottomSheet('Recipient verification unavailable',[]);sheet.append(element('p',translateText('A verified recipient lookup and authorized payment provider are not connected. No transfer has been made.')));const ok=element('button',translateText('OK'),'fp-transfer-next');ok.type='button';ok.onclick=()=>sheet.parentElement.remove();sheet.append(ok);};
-        footer.append(next);
-        root.append(banner,source,entry,recipients,footer);
+        const isBank = screen.id === 'bank-transfer';
+        const root = element('section', null, 'fp-transfer-page');
+        const state = { step: 0, account: '', bank: isBank ? '' : 'FAMIPAY', recipient: '', amount: '', narration: '', recurring: false, previewNotice: false };
+        const currency = value => {
+            const amount = Number(value || 0);
+            try { return window.i18n?.formatCurrency(amount, 'XAF') || amount.toLocaleString() + ' FCFA'; }
+            catch (_) { return amount.toLocaleString() + ' FCFA'; }
+        };
+        const clear = () => { root.replaceChildren(); };
+        const makeButton = (label, cls, fn) => {
+            const button = element('button', translateText(label), cls);
+            button.type = 'button';
+            button.addEventListener('click', fn);
+            return button;
+        };
+        const go = step => { state.step = step; state.previewNotice = false; render(); };
+        const shell = (title, subtitle) => {
+            const heading = element('div', null, 'fp-transfer-stage-heading');
+            heading.append(element('strong', translateText(title)));
+            if (subtitle) heading.append(element('span', translateText(subtitle)));
+            return heading;
+        };
+        const walletCard = () => {
+            const card = element('section', null, 'fp-transfer-wallet');
+            card.append(element('span', translateText('Paying from'), 'fp-transfer-label'));
+            const row = element('div', null, 'fp-transfer-wallet-row');
+            const mark = element('span', 'FP', 'fp-transfer-source-mark');
+            const info = element('div', null, 'fp-transfer-source-info');
+            info.append(element('strong', translateText('FAMIPAY Wallet')), element('span', translateText('Available balance')));
+            const balance = element('strong', '••••••', 'fp-transfer-source-balance');
+            row.append(mark, info, balance);
+            card.append(row);
+            return card;
+        };
+        const banner = () => {
+            const box = element('div', null, 'fp-transfer-banner');
+            const icon = element('span', null, 'fp-transfer-banner-icon');
+            icon.append(svgIcon('shield-check'));
+            const copy = element('div', null, 'fp-transfer-banner-copy');
+            copy.append(element('strong', translateText('Send money with confidence')), element('span', translateText('Check the recipient details before you continue.')));
+            box.append(icon, copy);
+            return box;
+        };
+        const renderEntry = () => {
+            root.append(banner());
+            const entry = element('section', null, 'fp-transfer-entry');
+            entry.append(shell(isBank ? 'Enter recipient’s account number' : 'Enter recipient’s account number'));
+            const account = document.createElement('input');
+            account.type = 'tel'; account.inputMode = 'numeric'; account.autocomplete = 'off';
+            account.placeholder = translateText('000 000 0000');
+            account.maxLength = 24; account.value = state.account;
+            account.setAttribute('aria-label', translateText('Recipient account number'));
+            account.addEventListener('input', () => {
+                state.account = account.value.replace(/[^\d]/g, '').slice(0, 24);
+                if (state.account.length >= 8) {
+                    state.recipient = '';
+                    go(1);
+                }
+            });
+            const inputWrap = element('div', null, 'fp-transfer-input-wrap');
+            inputWrap.append(account); entry.append(inputWrap);
+            const bankButton = makeButton(state.bank || (isBank ? 'Select recipient bank' : 'FAMIPAY'), 'fp-transfer-provider', () => {
+                const choices = ['FAMIPAY', 'OPay', 'UBA', 'Ecobank', 'Airtel Money', 'MTN Mobile Money'];
+                const sheet = openBottomSheet('Select provider', []);
+                choices.forEach(name => {
+                    const option = makeButton(name, 'fp-transfer-provider-option', () => {
+                        state.bank = name; sheet.parentElement.remove();
+                        if (state.account.length >= 8) go(1); else render();
+                    });
+                    sheet.append(option);
+                });
+            });
+            bankButton.prepend(element('span', 'FP', 'fp-transfer-provider-mark'));
+            bankButton.append(svgIcon('chevron-down'));
+            entry.append(bankButton);
+            root.append(entry);
+
+            const recipients = element('section', null, 'fp-transfer-recipients');
+            const top = element('div', null, 'fp-transfer-recipient-top');
+            top.append(element('strong', translateText('Select recipient')));
+            const searchWrap = element('div', null, 'fp-transfer-search-wrap');
+            searchWrap.append(svgIcon('search'));
+            const search = document.createElement('input');
+            search.type = 'search'; search.placeholder = translateText('Search accounts');
+            search.setAttribute('aria-label', search.placeholder);
+            searchWrap.append(search);
+            const tabs = element('div', null, 'fp-transfer-tabs');
+            let active = 'Recent';
+            ['Recent', 'Saved'].forEach(label => {
+                const tab = makeButton(label, 'fp-transfer-tab' + (active === label ? ' is-active' : ''), () => {
+                    active = label;
+                    tabs.querySelectorAll('button').forEach(button => button.classList.toggle('is-active', button.textContent === label));
+                    emptyText.textContent = translateText('Saved recipients will appear here when available.');
+                });
+                tabs.append(tab);
+            });
+            const empty = element('div', null, 'fp-transfer-empty');
+            empty.append(svgIcon('users'));
+            empty.append(element('strong', translateText('Your saved recipients')));
+            const emptyText = element('span', translateText('Recent and saved recipients will appear here when available.'));
+            empty.append(emptyText);
+            const searchAll = makeButton('View all', 'fp-transfer-view-all', () => {
+                active = 'Saved';
+                tabs.querySelectorAll('button').forEach(button => button.classList.toggle('is-active', button.textContent === active));
+                emptyText.textContent = translateText('Saved recipients will appear here when available.');
+            });
+            top.append(searchAll);
+            recipients.append(top, searchWrap, tabs, empty);
+            search.addEventListener('input', () => {
+                emptyText.textContent = translateText(search.value.trim() ? 'No matching saved recipients.' : 'Recent and saved recipients will appear here when available.');
+            });
+            root.append(recipients);
+            account.focus({ preventScroll: true });
+        };
+        const renderRecipient = () => {
+            root.append(shell('Confirm it’s the right recipient', ''));
+            const card = element('section', null, 'fp-transfer-recipient-confirm');
+            const mark = element('span', null, 'fp-transfer-recipient-logo');
+            mark.append(svgIcon('user-round'));
+            card.append(mark);
+            const recipientName = document.createElement('input');
+            recipientName.type = 'text'; recipientName.value = state.recipient;
+            recipientName.placeholder = translateText('Recipient name (as shown by their bank)');
+            recipientName.setAttribute('aria-label', translateText('Recipient name'));
+            recipientName.addEventListener('input', () => { state.recipient = recipientName.value; });
+            card.append(recipientName);
+            card.append(element('strong', state.bank || (isBank ? 'Selected bank' : 'FAMIPAY'), 'fp-transfer-confirm-bank'));
+            card.append(element('strong', state.account, 'fp-transfer-confirm-account'));
+            card.append(element('span', translateText('Recipient name has not been verified by a bank.'), 'fp-transfer-unverified'));
+            root.append(card);
+            const actions = element('div', null, 'fp-transfer-dual-actions');
+            actions.append(makeButton('Change', 'fp-transfer-secondary', () => go(0)));
+            const confirm = makeButton('Confirm', 'fp-transfer-primary', () => {
+                if (!state.recipient.trim()) {
+                    recipientName.focus();
+                    recipientName.classList.add('is-invalid');
+                    return;
+                }
+                go(2);
+            });
+            actions.append(confirm); root.append(actions);
+        };
+        const renderAmount = () => {
+            root.append(shell('Add amount', ''));
+            const to = element('div', null, 'fp-transfer-to-line');
+            to.append(element('span', translateText('To')), element('strong', state.recipient), element('span', state.bank));
+            root.append(to);
+            const amountArea = element('div', null, 'fp-transfer-amount-area');
+            const amountLabel = element('label', translateText('Amount'), 'fp-transfer-label');
+            const amount = document.createElement('input');
+            amount.type = 'number'; amount.inputMode = 'decimal'; amount.min = '101'; amount.step = '1';
+            amount.placeholder = '0'; amount.value = state.amount;
+            amount.setAttribute('aria-label', translateText('Transfer amount'));
+            amount.addEventListener('input', () => {
+                state.amount = amount.value.replace(/[^\d.]/g, '');
+                continueButton.disabled = !state.amount || Number(state.amount) <= 100;
+                amountDisplay.textContent = currency(state.amount);
+            });
+            const amountDisplay = element('strong', currency(state.amount), 'fp-transfer-amount-display');
+            amountArea.append(amountLabel, amountDisplay, amount);
+            root.append(amountArea);
+            const limit = element('div', null, 'fp-transfer-limit');
+            limit.append(svgIcon('info'), element('span', translateText('Daily transfer limit will be confirmed by your provider.')));
+            root.append(limit, walletCard());
+            const continueButton = makeButton('Continue', 'fp-transfer-primary fp-transfer-continue', () => go(3));
+            continueButton.disabled = !state.amount || Number(state.amount) <= 100;
+            root.append(continueButton);
+        };
+        const renderReview = () => {
+            const top = element('div', null, 'fp-transfer-review-top');
+            top.append(makeButton('Back', 'fp-transfer-back-link', () => go(2)), element('strong', translateText('Confirm payment')), makeButton('Cancel', 'fp-transfer-cancel-link', () => go(0)));
+            root.append(top);
+            const total = element('strong', currency(state.amount), 'fp-transfer-review-total');
+            const words = element('span', translateText('Review the transfer details before proceeding.'), 'fp-transfer-review-words');
+            root.append(total, words);
+            const summary = element('section', null, 'fp-transfer-summary-card');
+            const recipient = element('div', null, 'fp-transfer-summary-recipient');
+            recipient.append(element('strong', 'To ' + state.recipient), element('span', (state.bank || '') + ' · ' + state.account));
+            summary.append(recipient);
+            [['Amount', currency(state.amount)], ['Transfer fee', 'Shown after provider quote'], ['VAT', 'Shown after provider quote']].forEach(([label, value]) => {
+                const row = element('div', null, 'fp-transfer-summary-row');
+                row.append(element('span', translateText(label)), element('strong', value));
+                summary.append(row);
+            });
+            const totalRow = element('div', null, 'fp-transfer-summary-total');
+            totalRow.append(element('strong', translateText('Total debit')), element('strong', currency(state.amount) + ' + fees'));
+            summary.append(totalRow); root.append(summary, walletCard());
+            const narration = element('section', null, 'fp-transfer-narration');
+            narration.append(element('span', translateText('Narration'), 'fp-transfer-label'));
+            const note = document.createElement('textarea');
+            note.rows = 2; note.placeholder = translateText('What is this payment for?');
+            note.value = state.narration;
+            note.addEventListener('input', () => { state.narration = note.value; });
+            narration.append(note);
+            const chips = element('div', null, 'fp-transfer-narration-chips');
+            ['Gift', 'Transportation', 'Food', 'Family Support'].forEach(label => {
+                chips.append(makeButton(label, 'fp-transfer-chip', () => {
+                    state.narration = label; note.value = label;
+                }));
+            });
+            narration.append(chips); root.append(narration);
+            const recurring = element('label', null, 'fp-transfer-recurring');
+            const recurringInput = document.createElement('input');
+            recurringInput.type = 'checkbox'; recurringInput.checked = state.recurring;
+            recurringInput.addEventListener('change', () => { state.recurring = recurringInput.checked; });
+            recurring.append(element('span', translateText('Make this a recurring payment')), recurringInput);
+            root.append(recurring);
+            const pay = makeButton('Pay ' + currency(state.amount), 'fp-transfer-primary fp-transfer-pay', () => {
+                state.previewNotice = true;
+                let notice = root.querySelector('.fp-transfer-preview-notice');
+                if (!notice) {
+                    notice = element('div', null, 'fp-transfer-preview-notice');
+                    notice.append(element('strong', translateText('Payment not submitted')));
+                    notice.append(element('span', translateText('Live recipient verification, provider fees and secure payment authorization are not connected yet. No money has been moved.')));
+                    root.append(notice);
+                }
+            });
+            root.append(pay);
+        };
+        function render() {
+            clear();
+            root.classList.toggle('fp-transfer-review-mode', state.step === 3);
+            if (state.step === 0) renderEntry();
+            else if (state.step === 1) renderRecipient();
+            else if (state.step === 2) renderAmount();
+            else renderReview();
+        }
+        render();
         return root;
     }
 
