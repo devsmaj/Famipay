@@ -26,3 +26,7 @@
 .app.fp-service-focused .fp-service-scroll:has(>.fp-airtime-page){padding:0!important;background:#fff}
 @media(max-width:380px){.fp-airtime-page{padding:14px 13px calc(20px + env(safe-area-inset-bottom));gap:18px}.fp-airtime-provider{padding:10px;gap:8px}.fp-airtime-provider strong{font-size:12px}.fp-airtime-wordmark{width:38px;height:38px}}
 @media(min-width:721px){.fp-airtime-page{padding-top:24px}}
+
+.fp-airtime-logo{display:block;width:48px;height:44px;flex:none;object-fit:contain;border-radius:8px;background:#fff}
+.fp-airtime-logo-airtel{width:42px;height:44px}
+.fp-airtime-logo-moov{width:58px;height:42px}
