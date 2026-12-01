@@ -2454,58 +2454,7 @@
             updateCatalog();
             if (searching) requestAnimationFrame(() => search.focus());
         } else if (screenId === 'my-orders') {
-            premiumTitle(page, 'My Orders', 'Track your deliveries and purchases');
-            const tabs = element('div', null, 'fp-premium-filters');
-            const content = element('div', null, 'fp-premium-orders');
-            const filters = ['All','Active','Completed'];
-            let selected = 'All';
-            let orders = null;
-            const paint = () => {
-                content.replaceChildren();
-                const filtered = (orders || []).filter(order => {
-                    const status = String(order.status || '').toLowerCase();
-                    const completed = ['delivered','completed','cancelled','canceled','refunded'].includes(status);
-                    return selected === 'All' || (selected === 'Completed' ? completed : !completed);
-                });
-                if (!orders) {
-                    content.append(element('p', translateText('Loading orders…'), 'fp-premium-empty'));
-                } else if (!filtered.length) {
-                    const empty = element('section', null, 'fp-premium-empty fp-premium-orders-empty');
-                    empty.append(element('span', '◇', 'fp-premium-empty-icon'), element('strong', translateText('Coming Soon')), element('p', translateText('Your FAMIPAY orders experience is on the way.')));
-                    const browse = element('button', translateText('Explore Services'), 'fp-premium-cta');
-                    browse.onclick = () => navigate('express-home');
-                    empty.append(browse);
-                    content.append(empty);
-                } else {
-                    filtered.forEach(order => {
-                        const card = element('article', null, 'fp-premium-order-card');
-                        const head = element('div', null, 'fp-premium-order-head');
-                        head.append(element('strong', translateText('Order') + (order.id ? ' #' + String(order.id).slice(0,8) : '')), element('span', translateText(order.status || 'Pending'), 'fp-premium-order-status'));
-                        card.append(head);
-                        if (order.created_at) card.append(element('small', window.i18n?.formatDate(order.created_at)||new Date(order.created_at).toLocaleDateString('en'), 'fp-premium-order-date'));
-                        content.append(card);
-                    });
-                }
-            };
-            filters.forEach(label => {
-                const button = element('button', translateText(label));
-                button.type = 'button';
-                button.dataset.filter = label;
-                button.onclick = () => { selected = label; paint(); [...tabs.children].forEach(item => item.classList.toggle('selected',item === button)); };
-                if (label === 'All') button.classList.add('selected');
-                tabs.append(button);
-            });
-            page.append(tabs,content);
-            paint();
-            if (window.Famina?.api) window.Famina.api('/orders', {background:true}).then(data => {
-                if (!page.isConnected) return;
-                orders = Array.isArray(data) ? data : Array.isArray(data?.orders) ? data.orders : [];
-                paint();
-            }).catch(() => {
-                if (!page.isConnected) return;
-                content.replaceChildren(element('p', translateText('Orders could not be loaded. Please try again.'), 'fp-premium-empty'));
-            });
-            else { orders = []; paint(); }
+            renderOrders(page);
         } else if (screenId === 'my-profile') {
             renderMePage(page);
         } else if (screenId === 'profile-details') {
