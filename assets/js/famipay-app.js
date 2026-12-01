@@ -1058,28 +1058,105 @@
     setInterval(()=>{if(!document.hidden)loadUnreadNotifications();},30000);
 
     function renderOrders(container) {
-        const loading = element('div', translateText('Loading orders…'), 'fp-empty-state');
-        container.append(loading);
+        const shell = element('section', null, 'fp-orders-page');
+        const heading = element('div', null, 'fp-orders-heading');
+        heading.append(element('h1', translateText('My Orders')));
+        const searchWrap = element('label', null, 'fp-orders-search');
+        const searchIcon = svgIcon('search');
+        const search = element('input');
+        search.type = 'search';
+        search.placeholder = translateText('Search orders');
+        search.setAttribute('aria-label', translateText('Search orders'));
+        searchWrap.append(searchIcon, search);
+        heading.append(searchWrap);
+        const list = element('div', null, 'fp-orders-list');
+        shell.append(heading, list);
+        container.append(shell);
         if (!window.Famina?.api) {
-            loading.textContent = translateText('Orders are unavailable.');
+            list.append(element('div', translateText('Orders are unavailable.'), 'fp-orders-state'));
             return;
         }
-        window.Famina.api('/orders', {background: true}).then(items => {
-            loading.remove();
-            if (!Array.isArray(items) || !items.length) {
-                container.append(element('div', translateText('No orders'), 'fp-empty-state'));
+        let orders = [];
+        let selected = false;
+        const formatDate = value => {
+            if (!value) return '';
+            const date = new Date(value);
+            return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(undefined, {dateStyle:'medium',timeStyle:'short'}).format(date);
+        };
+        const titleFor = order => order.reference || order.order_number || order.id || translateText('Order');
+        const statusFor = order => String(order.status || 'pending').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+        const renderList = () => {
+            list.replaceChildren();
+            const term = search.value.trim().toLowerCase();
+            const filtered = orders.filter(order => [titleFor(order),order.status,order.id,order.tracking_id,order.service,order.delivery_address].filter(Boolean).join(' ').toLowerCase().includes(term));
+            if (!filtered.length) {
+                list.append(element('div', translateText(orders.length ? 'No matching orders' : 'No orders yet'), 'fp-orders-state'));
                 return;
             }
-            items.forEach(order => {
-                const row = element('article', null, 'fp-list-row');
-                row.append(
-                    element('strong', translateText(order.status || 'Order')),
-                    element('span', order.id ? '#' + order.id : ''),
-                );
-                container.append(row);
+            filtered.forEach(order => {
+                const card = element('button', null, 'fp-order-card');
+                card.type = 'button';
+                card.setAttribute('aria-label', translateText('View order details') + ' ' + titleFor(order));
+                const top = element('div', null, 'fp-order-card-top');
+                const copy = element('div', null, 'fp-order-copy');
+                copy.append(element('strong', titleFor(order)), element('span', [order.service, (order.order_items || []).length ? (order.order_items.length + ' items') : ''].filter(Boolean).join(' · ') || ('#' + String(order.id).slice(0,8))));
+                const arrow = element('span', null, 'fp-order-arrow'); arrow.append(svgIcon('chevron-right'));
+                top.append(copy,arrow);
+                const bottom = element('div', null, 'fp-order-card-bottom');
+                const status = element('span', statusFor(order), 'fp-order-status');
+                status.dataset.status = String(order.status || 'pending').toLowerCase();
+                bottom.append(status,element('span', formatDate(order.created_at)));
+                if (order.estimated_delivery_at || order.delivery_eta) bottom.append(element('span', translateText('Expected') + ': ' + formatDate(order.estimated_delivery_at || order.delivery_eta)));
+                card.append(top,bottom);
+                card.addEventListener('click',()=>loadDetails(order.id));
+                list.append(card);
             });
-        }).catch(() => {
-            loading.textContent = translateText('Orders could not be loaded.');
+        };
+        const loadDetails = async id => {
+            list.replaceChildren(element('div', translateText('Loading order details…'), 'fp-orders-state'));
+            try {
+                const order = await window.Famina.api('/orders/' + encodeURIComponent(id), {background:true});
+                renderDetails(order);
+            } catch (error) {
+                list.replaceChildren();
+                const state = element('div', translateText('Order details could not be loaded.'), 'fp-orders-state');
+                const retry = element('button', translateText('Try again'), 'fp-orders-retry');
+                retry.type='button'; retry.onclick=()=>loadDetails(id);
+                list.append(state,retry);
+            }
+        };
+        const renderDetails = order => {
+            list.replaceChildren();
+            const back = element('button', null, 'fp-orders-back');
+            back.type='button'; back.append(svgIcon('arrow-left'),element('span',translateText('My Orders')));
+            back.onclick=renderList;
+            const card=element('section',null,'fp-order-detail');
+            card.append(element('h2',titleFor(order)));
+            const status=element('span',statusFor(order),'fp-order-status');
+            status.dataset.status=String(order.status||'pending').toLowerCase();
+            card.append(status);
+            const fields=[
+                [translateText('Tracking ID'),order.tracking_id || order.tracking_number || order.id],
+                [translateText('Order date'),formatDate(order.created_at)],
+                [translateText('Expected delivery'),formatDate(order.estimated_delivery_at || order.delivery_eta)],
+                [translateText('Delivery address'),order.delivery_address || order.address?.address || order.address || ''],
+                [translateText('Delivery time'),order.delivery_time || '']
+            ].filter(x=>x[1]);
+            fields.forEach(([label,value])=>{const row=element('div',null,'fp-order-detail-row');row.append(element('span',label),element('strong',String(value)));card.append(row);});
+            const items=Array.isArray(order.order_items)?order.order_items:[];
+            if(items.length){card.append(element('h3',translateText('Items')));items.forEach(item=>{const row=element('div',null,'fp-order-detail-row');row.append(element('span',item.product_name||item.name||translateText('Item')),element('strong',String(item.quantity||1)));card.append(row);});}
+            const events=Array.isArray(order.order_events)?order.order_events:[];
+            if(events.length){card.append(element('h3',translateText('Tracking history')));const history=element('div',null,'fp-order-history');events.forEach(event=>{const row=element('div',null,'fp-order-history-item');row.append(element('strong',String(event.status||event.event_type||translateText('Update')).replace(/_/g,' ')),element('span',formatDate(event.created_at)),event.note?element('p',event.note):element('span',''));history.append(row);});card.append(history);}
+            list.append(back,card);
+        };
+        search.addEventListener('input',renderList);
+        list.append(element('div',translateText('Loading orders…'),'fp-orders-state'));
+        window.Famina.api('/orders',{background:true}).then(items=>{orders=Array.isArray(items)?items:[];renderList();}).catch(()=>{
+            list.replaceChildren();
+            const state=element('div',translateText('Orders could not be loaded.'),'fp-orders-state');
+            const retry=element('button',translateText('Try again'),'fp-orders-retry');
+            retry.type='button';retry.onclick=()=>{list.replaceChildren(state);window.Famina.api('/orders',{background:true}).then(items=>{orders=Array.isArray(items)?items:[];renderList();}).catch(()=>{state.textContent=translateText('Orders could not be loaded.');});};
+            list.append(state,retry);
         });
     }
 

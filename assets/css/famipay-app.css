@@ -1840,3 +1840,40 @@ body.fp-app .fp-all-services .fp-premium-service {background:#fff!important;bord
 body.fp-app .fp-all-services .fp-premium-service-icon {display:contents!important;background:transparent!important;}
 body.fp-app .fp-all-services .fp-premium-service-icon svg, body.fp-app .fp-all-services .fp-dashboard-service-icon {display:block;width:26px!important;height:26px!important;color:#18342a!important;fill:none;stroke:currentColor;flex-shrink:0;}
 body.fp-app .fp-all-services .fp-premium-section-title {font-size:14px;font-weight:500;color:#46534e;margin:20px 0 12px;}
+
+
+/* My Orders: clean, full-width order list and real detail view */
+.fp-orders-page{width:100%;max-width:760px;margin:0 auto;padding:clamp(12px,3vw,24px);color:var(--t,#183d30)}
+.fp-orders-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 20px}
+.fp-orders-heading h1{font-size:clamp(23px,4vw,30px);font-weight:750;letter-spacing:-.6px;margin:0;white-space:nowrap}
+.fp-orders-search{display:flex;align-items:center;gap:9px;min-width:0;width:min(48%,280px);height:44px;padding:0 13px;border:1px solid #e3ebe6;border-radius:13px;background:#fff;color:#71847a}
+.fp-orders-search svg{width:18px;height:18px;flex:none}
+.fp-orders-search input{width:100%;min-width:0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#183d30;font:inherit;font-size:14px;padding:0!important}
+.fp-orders-list{display:grid;gap:12px}
+.fp-order-card{display:block;width:100%;padding:17px 18px;border:1px solid #e7ede9;border-radius:16px;background:#fff;text-align:left;color:inherit;cursor:pointer;transition:border-color .16s,box-shadow .16s}
+.fp-order-card:hover,.fp-order-card:focus-visible{border-color:#9bcbb2;box-shadow:0 5px 18px rgba(17,91,59,.07);outline:none}
+.fp-order-card-top,.fp-order-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fp-order-copy{display:grid;gap:5px;min-width:0}
+.fp-order-copy strong{font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.fp-order-copy span,.fp-order-card-bottom>span:last-child{font-size:12px;color:#849189}
+.fp-order-arrow svg,.fp-orders-back svg{width:19px;height:19px}
+.fp-order-arrow{color:#83958b;display:flex}
+.fp-order-card-bottom{justify-content:flex-start;flex-wrap:wrap;margin-top:15px;padding-top:12px;border-top:1px solid #edf1ee}
+.fp-order-status{display:inline-flex;align-items:center;width:max-content;padding:5px 10px;border-radius:99px;background:#edf5ef;color:#28734f;font-size:12px;font-weight:650}
+.fp-order-status[data-status*=deliver],.fp-order-status[data-status*=complete]{background:#e9f6ee;color:#187747}
+.fp-order-status[data-status*=cancel],.fp-order-status[data-status*=fail]{background:#fff0ef;color:#b34c45}
+.fp-order-status[data-status*=ship],.fp-order-status[data-status*=transit]{background:#edf4fc;color:#356da8}
+.fp-orders-state{padding:42px 16px;text-align:center;color:#839087;font-size:14px;background:#fff;border:1px solid #e9efeb;border-radius:16px}
+.fp-orders-retry,.fp-orders-back{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:#087b55;font-weight:650;cursor:pointer;padding:10px 2px}
+.fp-order-detail{padding:20px;border:1px solid #e7ede9;border-radius:17px;background:#fff}
+.fp-order-detail h2{margin:0 0 12px;font-size:21px;color:#183d30}
+.fp-order-detail h3{margin:20px 0 10px;font-size:15px}
+.fp-order-detail-row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #edf1ee;font-size:13px}
+.fp-order-detail-row span{color:#839087}
+.fp-order-detail-row strong{text-align:right;overflow-wrap:anywhere}
+.fp-order-history{display:grid;gap:0;border-left:2px solid #dcebe1;margin:12px 0 0 5px;padding-left:16px}
+.fp-order-history-item{display:grid;gap:4px;padding:0 0 17px;position:relative}
+.fp-order-history-item:before{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#16845b;left:-21.5px;top:4px}
+.fp-order-history-item strong{font-size:13px;text-transform:capitalize}
+.fp-order-history-item span,.fp-order-history-item p{margin:0;color:#849189;font-size:12px}
+@media(max-width:420px){.fp-orders-page{padding:12px}.fp-orders-heading{gap:9px}.fp-orders-heading h1{font-size:23px}.fp-orders-search{width:48%;height:41px;padding:0 10px}.fp-order-card{padding:15px}}
