@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex,nofollow">
     <title>FAMIPAY</title>
     <link rel="stylesheet" href="assets/css/famipay-app.css?v=20261201-balanced-header">
-    <link rel="stylesheet" href="assets/css/famipay-airtime.css?v=5">
+    <link rel="stylesheet" href="assets/css/famipay-airtime.css?v=20261201-mobile-money-header">
     <link rel="stylesheet" href="assets/css/famipay-bottom-nav.css">
     <link rel="stylesheet" href="assets/css/famipay-language-settings.css">
     <link rel="stylesheet" href="assets/css/famipay-loading.css">
@@ -80,7 +80,7 @@
                 app.hidden = false;
                 return new Promise((resolve, reject) => {
                     const script = document.createElement('script');
-                    script.src = 'assets/js/famipay-app.js?v=20261201-mobile-money-receive-transfer-mobile-data';
+                    script.src = 'assets/js/famipay-app.js?v=20261201-mobile-money-header';
                     script.onload = () => {
                         resolve();
                         const receive = document.createElement('script');
