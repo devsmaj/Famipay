@@ -69,3 +69,7 @@
 [dir="rtl"] .fp-airtime-country-code{border-left:0;border-right:1px solid #dce5e0;padding-left:0;padding-right:10px}
 [dir="rtl"] .fp-airtime-network-menu{left:auto;right:0}
 [dir="rtl"] .fp-airtime-saved-menu{right:auto;left:48px}
+
+.fp-airtime-chevron{display:inline-flex;align-items:center;justify-content:center;width:16px;height:20px;color:#89968f;font-size:23px;line-height:1;font-weight:400}
+.fp-airtime-selected-check{margin-left:auto;color:#00865F;font-size:19px;font-weight:800}
+.fp-airtime-contact-avatar .fp-icon{width:28px;height:28px;stroke:#fff;fill:none;stroke-width:2}
