@@ -213,3 +213,12 @@
 [dir="rtl"] .fp-mobile-money-page{direction:rtl}
 [dir="rtl"] .fp-mobile-money-action{text-align:right}
 [dir="rtl"] .fp-mobile-money-action-arrow svg{transform:rotate(180deg)}
+
+/* Mobile Money only: full-bleed header and visible navigation icon. */
+body.fp-app #app:has(.fp-mobile-money-page){padding:0!important;margin:0!important;width:100%!important;max-width:none!important;}
+body.fp-app .app:has(.fp-mobile-money-page),body.fp-app .app .main:has(.fp-mobile-money-page){padding:0!important;margin:0!important;max-width:none!important;}
+body.fp-app .fp-mobile-money-page{max-width:none;margin:0;}
+body.fp-app .fp-mobile-money-header{box-sizing:border-box;min-height:56px;padding:6px 12px;gap:8px;border-radius:0;background:#e6f5ed;}
+body.fp-app .fp-mobile-money-back{width:44px;height:44px;padding:0;margin:0;color:#173b30;}
+body.fp-app .fp-mobile-money-back svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+[dir="rtl"] .fp-mobile-money-back svg{transform:rotate(180deg);}
