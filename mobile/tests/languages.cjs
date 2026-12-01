@@ -10,7 +10,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  const page=await context.newPage(),origin='http://127.0.0.1:'+server.address().port;
  await page.addInitScript(()=>localStorage.setItem('language','en'));
  await page.context().route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
- await page.context().route('**/assets/js/platform.js',r=>r.fulfill({contentType:'text/javascript',body:`
+ await page.context().route('**/assets/js/platform.js*',r=>r.fulfill({contentType:'text/javascript',body:`
  const isPrivate=location.pathname.endsWith('famipay-app.html');
  const user=isPrivate?{id:'language-test',role:new URL(location.href).searchParams.get('role')||'customer',name:'Home',email:'customer@example.invalid',email_verified:true,onboarding_complete:true}:null;
  window.Famina={user,authState:user?'authenticated':'signed_out',ready:Promise.resolve(),config:{},
