@@ -1855,7 +1855,19 @@
         "Total": "Total à payer",
         "Unavailable until an approved provider fee schedule is connected.": "Indisponible tant qu’un barème de frais agréé n’est pas connecté.",
         "Payment is disabled. FAMIPAY has no approved data-vend provider or server fee schedule configured. No wallet debit will occur.": "Le paiement est désactivé. Aucun fournisseur Internet agréé ni barème de frais n’est configuré. Aucun débit du portefeuille ne sera effectué.",
-        "Continue to payment": "Continuer vers le paiement"
+        "Continue to payment": "Continuer vers le paiement",
+        "Mobile Money History": "Historique Mobile Money",
+        "Move money with Moov Money": "Transférez avec Moov Money",
+        "Add money to your FAMIPAY wallet or withdraw securely through Moov Money.": "Approvisionnez votre portefeuille FAMIPAY ou retirez de l’argent en toute sécurité avec Moov Money.",
+        "Add money to your FAMIPAY wallet.": "Ajoutez de l’argent à votre portefeuille FAMIPAY.",
+        "Withdraw securely to your Moov Money number.": "Retirez en toute sécurité vers votre numéro Moov Money.",
+        "Chad · XAF / FCFA": "Tchad · XAF / FCFA",
+        "Checking availability…": "Vérification de la disponibilité…",
+        "Moov Money sandbox available": "Moov Money sandbox disponible",
+        "Moov Money sandbox unavailable": "Moov Money sandbox indisponible",
+        "Provider availability unavailable": "Disponibilité du fournisseur indisponible",
+        "Sandbox transactions only. Real-money payments remain disabled.": "Transactions de test uniquement. Les paiements en argent réel restent désactivés.",
+        "Mobile money transfers illustration": "Illustration de transfert d’argent mobile"
     },
     "preserved": [
         "FA-MINNA Express",
