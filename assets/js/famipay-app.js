@@ -3160,7 +3160,7 @@
             [['airtel','Airtel Chad'],['moov','Moov Africa']].forEach(([key,label])=>{
                 const button=element('button',null,'fp-airtime-provider'+(state.provider===key?' is-selected':''));
                 button.type='button';button.setAttribute('aria-pressed',String(state.provider===key));
-                const wordmark=element('span',key==='airtel'?'airtel':'moov','fp-airtime-wordmark fp-airtime-'+key);
+                const wordmark=document.createElement('img');wordmark.className='fp-airtime-logo fp-airtime-logo-'+key;wordmark.alt=label+' logo';wordmark.src=key==='airtel'?'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg':'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa.jpg';wordmark.loading='eager';
                 const copy=element('strong',label);
                 button.append(wordmark,copy);
                 button.onclick=()=>{state.provider=key;providers.querySelectorAll('button').forEach(node=>{const active=node===button;node.classList.toggle('is-selected',active);node.setAttribute('aria-pressed',String(active));});};
