@@ -4308,7 +4308,7 @@
             addMoney.onclick = () => navigate('add-money');
             balanceBottom.append(addMoney);
             balance.append(balanceTop, balanceBottom);
-            dashboard.append(masthead, balance);
+            dashboard.append(balance);
             const refreshBalance = () => window.Famina?.api?.('/wallet', {method:'GET', background:true}).then(wallet => {
                 if (!balance.isConnected || wallet?.sandbox !== true ||
                     !Number.isSafeInteger(Number(wallet.available))) return;
@@ -4320,7 +4320,7 @@
             });
             refreshDashboardBalance = refreshBalance;
             refreshBalance();
-            main.append(dashboard);
+            main.append(masthead, dashboard);
             const available = ["send-money","receive-money","mobile-money","bank-transfer","withdraw","qr-payment","airtime","mobile-data","pay-bills","restaurants","online-shop","agriculture"].filter(id=>byId[id]);
             const labels = {'send-money':'Send','receive-money':'Receive','mobile-data':'Data','qr-payment':'QR Pay','online-shop':'Shop'};
             const defaults = ['send-money','receive-money','mobile-money','airtime','mobile-data','pay-bills','qr-payment'];
