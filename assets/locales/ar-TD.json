@@ -1855,7 +1855,19 @@
         "Total": "الإجمالي",
         "Unavailable until an approved provider fee schedule is connected.": "غير متاح حتى يتم ربط جدول رسوم معتمد من المزود.",
         "Payment is disabled. FAMIPAY has no approved data-vend provider or server fee schedule configured. No wallet debit will occur.": "الدفع معطل. لم يتم إعداد مزود معتمد لبيع باقات البيانات أو جدول رسوم من الخادم. لن يتم خصم أي مبلغ من المحفظة.",
-        "Continue to payment": "المتابعة إلى الدفع"
+        "Continue to payment": "المتابعة إلى الدفع",
+        "Mobile Money History": "سجل الأموال عبر الهاتف",
+        "Move money with Moov Money": "حوّل الأموال عبر موف موني",
+        "Add money to your FAMIPAY wallet or withdraw securely through Moov Money.": "أضف الأموال إلى محفظة FAMIPAY أو اسحبها بأمان عبر موف موني.",
+        "Add money to your FAMIPAY wallet.": "أضف الأموال إلى محفظة FAMIPAY.",
+        "Withdraw securely to your Moov Money number.": "اسحب الأموال بأمان إلى رقم موف موني الخاص بك.",
+        "Chad · XAF / FCFA": "تشاد · XAF / فرنك أفريقي",
+        "Checking availability…": "جارٍ التحقق من التوفر…",
+        "Moov Money sandbox available": "خدمة موف موني التجريبية متاحة",
+        "Moov Money sandbox unavailable": "خدمة موف موني التجريبية غير متاحة",
+        "Provider availability unavailable": "تعذر التحقق من توفر مزود الخدمة",
+        "Sandbox transactions only. Real-money payments remain disabled.": "المعاملات التجريبية فقط. المدفوعات الحقيقية معطلة.",
+        "Mobile money transfers illustration": "رسم توضيحي لتحويل الأموال عبر الهاتف"
     },
     "preserved": [
         "FA-MINNA Express",
