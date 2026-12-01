@@ -19,6 +19,13 @@
         {group:'Money',title:'Process Deposit',id:'process-deposit'},
         {group:'Money',title:'Deposit Receipt',id:'deposit-receipt'},
         {group:'Payments',title:'Airtime',id:'airtime'},
+        {group:'Payments',title:'Airtime review',id:'airtime-review'},
+        {group:'Payments',title:'Airtime PIN',id:'airtime-pin'},
+        {group:'Payments',title:'Airtime processing',id:'airtime-processing'},
+        {group:'Payments',title:'Airtime success',id:'airtime-success'},
+        {group:'Payments',title:'Airtime failure',id:'airtime-failure'},
+        {group:'Payments',title:'Airtime receipt',id:'airtime-receipt'},
+        {group:'Payments',title:'Airtime history',id:'airtime-history'},
         {group:'Payments',title:'Mobile Data',id:'mobile-data'},
         {group:'Payments',title:'Pay Bills',id:'pay-bills'},
         {group:'Payments',title:'Bill Details',id:'bill-details'},
@@ -3140,6 +3147,70 @@
             const card = section(title, description);
             links.forEach(([label, destination]) => action(card, label, destination));
         };
+        if (id === 'airtime') {
+            const page = element('section', null, 'fp-airtime-page');
+            const state = {provider:'airtel', phone:'', amount:'1000'};
+            const heading = element('div',null,'fp-airtime-heading');
+            heading.append(element('p','MOBILE RECHARGE','fp-airtime-eyebrow'),element('h2','Stay connected'));
+            heading.append(element('p','Recharge an Airtel Chad or Moov Africa number.','fp-airtime-subtitle'));
+            page.append(heading);
+            const providerBlock=element('section',null,'fp-airtime-section');
+            providerBlock.append(element('h3','Mobile network'));
+            const providers=element('div',null,'fp-airtime-providers');
+            [['airtel','Airtel Chad'],['moov','Moov Africa']].forEach(([key,label])=>{
+                const button=element('button',null,'fp-airtime-provider'+(state.provider===key?' is-selected':''));
+                button.type='button';button.setAttribute('aria-pressed',String(state.provider===key));
+                const wordmark=element('span',key==='airtel'?'airtel':'moov','fp-airtime-wordmark fp-airtime-'+key);
+                const copy=element('strong',label);
+                button.append(wordmark,copy);
+                button.onclick=()=>{state.provider=key;providers.querySelectorAll('button').forEach(node=>{const active=node===button;node.classList.toggle('is-selected',active);node.setAttribute('aria-pressed',String(active));});};
+                providers.append(button);
+            });
+            providerBlock.append(providers);page.append(providerBlock);
+            const phoneBlock=element('section',null,'fp-airtime-section');
+            phoneBlock.append(element('label','Phone number','fp-airtime-label'));
+            const phoneWrap=element('div',null,'fp-airtime-phone');
+            phoneWrap.append(element('span','🇹🇩  +235','fp-airtime-prefix'));
+            const phone=document.createElement('input');phone.type='tel';phone.inputMode='numeric';phone.autocomplete='tel-national';phone.maxLength=8;phone.placeholder='XX XX XX XX';phone.setAttribute('aria-label','Chad phone number');phone.value=state.phone;
+            phone.oninput=()=>{state.phone=phone.value.replace(/\D/g,'').slice(0,8);phone.value=state.phone;};
+            const contacts=element('button','Contacts','fp-airtime-contact');contacts.type='button';contacts.onclick=async()=>{if(!('contacts' in navigator&&'ContactsManager' in window)){phoneBlock.querySelector('.fp-airtime-contact-note')?.remove();phoneBlock.append(element('small','Contact picker is not supported on this device.','fp-airtime-contact-note'));return;}try{const found=await navigator.contacts.select(['tel'],{multiple:false});const digits=String(found?.[0]?.tel?.[0]||'').replace(/\D/g,'');state.phone=digits.startsWith('235')?digits.slice(3).slice(-8):digits.slice(-8);phone.value=state.phone;}catch{}};
+            phoneWrap.append(phone,contacts);phoneBlock.append(phoneWrap);
+            const own=element('label',null,'fp-airtime-own');const ownCheck=document.createElement('input');ownCheck.type='checkbox';ownCheck.onchange=()=>{const user=window.Famina?.user||{};const digits=String(user.phone||user.phone_number||'').replace(/\D/g,'');state.phone=digits.startsWith('235')?digits.slice(3).slice(-8):digits.slice(-8);phone.value=state.phone;};own.append(ownCheck,element('span','Recharge my number'));phoneBlock.append(own);page.append(phoneBlock);
+            const amountBlock=element('section',null,'fp-airtime-section');amountBlock.append(element('h3','Recharge amount'));
+            const amountWrap=element('div',null,'fp-airtime-amount');
+            const amount=document.createElement('input');amount.type='number';amount.inputMode='numeric';amount.min='100';amount.max='500000';amount.step='1';amount.value=state.amount;amount.setAttribute('aria-label','Recharge amount in FCFA');amount.oninput=()=>{state.amount=amount.value;quick.querySelectorAll('button').forEach(b=>b.classList.toggle('is-selected',b.dataset.amount===state.amount));};
+            amountWrap.append(amount,element('span','FCFA'));amountBlock.append(amountWrap);
+            const quick=element('div',null,'fp-airtime-quick');
+            [100,200,500,1000,2000,5000].forEach(value=>{const button=element('button',value.toLocaleString('en-US'),'fp-airtime-quick-button'+(String(value)===state.amount?' is-selected':''));button.type='button';button.dataset.amount=String(value);button.append(element('small','FCFA'));button.onclick=()=>{state.amount=String(value);amount.value=state.amount;quick.querySelectorAll('button').forEach(b=>b.classList.toggle('is-selected',b===button));};quick.append(button);});
+            amountBlock.append(quick);page.append(amountBlock);
+            const wallet=element('div',null,'fp-airtime-wallet');wallet.append(element('span','▣','fp-airtime-wallet-icon'),element('span','FAMIPAY Wallet','fp-airtime-wallet-name'),element('span','Selected','fp-airtime-wallet-state'));page.append(wallet);
+            const notice=element('p','Live airtime provider integration is not enabled. You can review the details, but no payment or recharge can be submitted yet.','fp-airtime-notice');page.append(notice);
+            const footer=element('div',null,'fp-airtime-footer');const next=element('button','Continue','fp-airtime-continue');next.type='button';next.onclick=()=>{if(!/^\d{8}$/.test(state.phone)||!/^\d+$/.test(state.amount)||Number(state.amount)<100){notice.textContent='Enter a valid 8-digit Chad number and an amount of at least 100 FCFA.';return;}try{sessionStorage.setItem('famipay-airtime-draft',JSON.stringify({provider:state.provider,phone:state.phone,amount:Number(state.amount)}));}catch{}navigate('airtime-review');};footer.append(next);page.append(footer);container.append(page);return;
+        }
+        if (id === 'airtime-review') {
+            const draft=(()=>{try{return JSON.parse(sessionStorage.getItem('famipay-airtime-draft')||'null')}catch{return null}})();
+            const card=section('Review recharge','Confirm the operator, phone number and amount before proceeding.');
+            if(!draft){card.append(element('p','No airtime recharge is ready for review.'));action(card,'Back to Airtime','airtime');return;}
+            [['Network',draft.provider==='airtel'?'Airtel Chad':'Moov Africa'],['Phone number','+235 '+draft.phone],['Recharge amount',Number(draft.amount).toLocaleString('en-US')+' FCFA'],['Payment method','FAMIPAY Wallet'],['Fees','Calculated by the server when provider integration is enabled']].forEach(([k,v])=>{const row=element('div',null,'fp-airtime-review-row');row.append(element('span',k),element('strong',v));card.append(row);});
+            card.append(element('p','Provider checkout is currently unavailable. No fee estimate or payment authorization is being fabricated.','fp-airtime-notice'));
+            action(card,'Edit details','airtime');return;
+        }
+        if (id === 'airtime-pin' || id === 'airtime-processing') {
+            const card=section(id==='airtime-pin'?'Payment PIN':'Processing recharge','This step is unavailable until an approved airtime provider adapter and server-side wallet settlement are deployed.');
+            card.append(element('p','No PIN is requested and no transaction is started from this preview.','fp-airtime-notice'));
+            action(card,'Back to Airtime','airtime');return;
+        }
+        if (id === 'airtime-success' || id === 'airtime-receipt') {
+            const card=section(id==='airtime-success'?'Recharge status':'Airtime receipt','A successful recharge is shown only after a verified provider confirmation is stored by the server.');
+            const ref=new URLSearchParams(location.search).get('transaction');
+            if(ref&&window.Famina?.api){window.Famina.api('/payments/'+encodeURIComponent(ref),{background:true}).then(tx=>{if(!card.isConnected)return;if(tx?.status==='succeeded'&&tx?.service==='airtime_data'){card.append(element('p','Verified provider confirmation received.'));[['Reference',tx.client_reference],['Amount',String(tx.amount)+' '+tx.currency],['Recipient',tx.recipient]].forEach(([k,v])=>{const row=element('div',null,'fp-airtime-review-row');row.append(element('span',k),element('strong',String(v||'—')));card.append(row);});}else card.append(element('p','This transaction is not confirmed as successful.'));}).catch(()=>card.append(element('p','Transaction status could not be verified.')));}else card.append(element('p','No verified airtime transaction is attached to this page.'));
+            action(card,'Airtime history','airtime-history');return;
+        }
+        if (id === 'airtime-failure') {
+            const card=section('Recharge not completed','The provider did not confirm a successful recharge. Check transaction status before trying again.');
+            card.append(element('p','No successful payment is recorded by this screen.','fp-airtime-notice'));action(card,'Try Airtime again','airtime');return;
+        }
+        if (id === 'airtime-history') { renderRealTransactions(container); return; }
         if (id === 'withdraw') {
             renderSandboxPayment(container);
             return;
