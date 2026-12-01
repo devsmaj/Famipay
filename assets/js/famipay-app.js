@@ -541,7 +541,8 @@
         const historyAction = element('button', translateText('History'), 'fp-service-history');
         historyAction.type = 'button';
         historyAction.onclick = () => navigate(historyDestination(screen.id));
-        header.append(back, title, historyAction);
+        header.append(back, title);
+        if(screen.id !== 'transaction-history') header.append(historyAction);
         return header;
     }
 
@@ -996,8 +997,23 @@
         function detail(t,share=false){root.replaceChildren();const top=card();top.style.textAlign='center';top.append(element('h2',share?'FAMIPAY — Transaction Receipt':'Transaction Details'),element('h1',money(t.amount)),element('p',status(t)));top.lastChild.style.color=t.status==='successful'?'#008653':'#66736e';if(t.sandbox)top.append(element('p',translateText('SANDBOX — no real funds')));root.append(top);const body=card();fields(t).forEach(([k,v])=>{const row=element('div');row.style.cssText='display:flex;justify-content:space-between;gap:16px;padding:12px 0;overflow-wrap:anywhere';const label=element('span',translateText(k));label.style.color='#888';const value=element('span',String(v));value.style.textAlign='end';row.append(label,value);if(k==='Transaction No.'&&navigator.clipboard){const copy=element('button','Copy');copy.type='button';copy.onclick=()=>navigator.clipboard.writeText(String(v)).catch(()=>{});row.append(copy);}body.append(row);});root.append(body);
         if(!share){root.append(button('Share Receipt',()=>detail(t,true)));}else{root.append(button('Share as image',()=>exportReceipt(t,'png')),button('Share as PDF',()=>exportReceipt(t,'pdf')));}root.append(button('Back',()=>share?detail(t):load()));}
         async function exportReceipt(t,kind){try{const canvas=document.createElement('canvas');canvas.width=900;canvas.height=1100;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,900,1100);ctx.fillStyle='#008653';ctx.font='bold 42px sans-serif';ctx.fillText('FAMIPAY',48,80);ctx.font='bold 46px sans-serif';ctx.fillText(money(t.amount),48,165);ctx.font='30px sans-serif';ctx.fillStyle='#222';ctx.fillText(status(t),48,220);let y=300;for(const [k,v] of fields(t)){ctx.font='22px sans-serif';ctx.fillStyle='#777';ctx.fillText(k,48,y);ctx.fillStyle='#222';ctx.font='25px sans-serif';ctx.fillText(String(v),48,y+35,804);y+=95;}let blob;if(kind==='png'){blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));}else{const jpeg=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1]);let pdf='%PDF-1.4\n',offsets=[0];const add=(n,x)=>{offsets[n]=pdf.length;pdf+=n+' 0 obj\n'+x+'\nendobj\n';};add(1,'<< /Type /Catalog /Pages 2 0 R >>');add(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');add(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 450 550] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');add(4,'<< /Type /XObject /Subtype /Image /Width 900 /Height 1100 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n'+jpeg+'\nendstream');const stream='q 450 0 0 550 0 0 cm /Im0 Do Q';add(5,'<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');const xref=pdf.length;pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';blob=new Blob([Uint8Array.from(pdf,c=>c.charCodeAt(0))],{type:'application/pdf'});}const file=new File([blob],'FAMIPAY-receipt.'+kind,{type:blob.type});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});}else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}}catch(e){if(e.name!=='AbortError'){const sheet=openBottomSheet('Unable to share receipt',[]);sheet.append(element('p',translateText('Please try again.')));}}}
-        let pollCount=0;
-        async function load(){root.replaceChildren(element('p',translateText('Loading transactions…')));try{const allRows=await window.Famina.api('/transactions',{method:'GET'});if(!Array.isArray(allRows))throw Error('Invalid response');const rows=serviceFilter?allRows.filter(t=>t.service===serviceFilter):allRows;root.replaceChildren();if(!rows.length)root.append(element('p',translateText('No transactions yet.')));rows.forEach(t=>{const c=card();c.append(element('h3',money(t.amount)),element('p',status(t)),element('p',String(t.recipient)));if(t.sandbox)c.append(element('p',translateText('SANDBOX — no real funds')));c.append(button('Transaction Details',()=>detail(t)));root.append(c);});if(rows.some(t=>['pending','processing','requires_otp','reconciliation_required'].includes(t.status))&&pollCount++<24&&root.isConnected)setTimeout(async()=>{await Promise.all(rows.filter(t=>['pending','processing','requires_otp','reconciliation_required'].includes(t.status)).map(t=>window.Famina.api(`/payments/${encodeURIComponent(t.id)}`,{method:'GET',background:true}).catch(()=>null)));if(root.isConnected)load();},7000);}catch(e){root.replaceChildren(button('Retry',load));const sheet=openBottomSheet('Transactions unavailable',[]);sheet.append(element('p',translateText('Unable to load transaction history.')));}}
+        let rows=[],loaded=false;
+        function renderList(){
+            root.replaceChildren();root.style.cssText='background:#f5f7f6;padding:12px;min-height:75dvh;box-sizing:border-box;color:#173b2d';
+            const search=element('input');search.type='search';search.placeholder=translateText('Search transactions');search.style.cssText='width:100%;height:36px;box-sizing:border-box;border:1px solid #d6e0da;border-radius:10px;background:#e9eeeb;padding:0 10px;font-size:13px';
+            const controls=element('div');controls.style.cssText='display:flex;gap:8px;margin:10px 0';
+            const select=(options)=>{const x=element('select');x.style.cssText='flex:1;min-width:0;height:34px;border:1px solid #dfe5e1;border-radius:8px;background:white;font-size:12px';options.forEach(([v,l])=>{const o=element('option',translateText(l));o.value=v;x.append(o);});return x;};
+            const period=select([['month','This month'],['last','Last month'],['all','All time']]),state=select([['all','All statuses'],['success','Successful'],['pending','Pending'],['failed','Failed']]);controls.append(period,state);
+            const tabs=element('div');tabs.style.cssText='display:flex;gap:4px;background:white;padding:4px;border-radius:10px';let direction='all';
+            const list=element('div');list.style.marginTop='12px';
+            const incoming=t=>['deposit','credit','incoming','receive','received'].includes(t.direction);
+            const outgoing=t=>['withdrawal','debit','outgoing','send','sent'].includes(t.direction);
+            function draw(){list.replaceChildren();const now=new Date();const filtered=rows.filter(t=>{const d=new Date(t.created_at);const offset=period.value==='last'?1:0;const month=new Date(now.getFullYear(),now.getMonth()-offset,1);return (period.value==='all'||(d.getFullYear()===month.getFullYear()&&d.getMonth()===month.getMonth()))&&(direction==='all'||(direction==='in'?incoming(t):outgoing(t)))&&(state.value==='all'||(state.value==='success'?['successful','succeeded','completed'].includes(t.status):state.value==='pending'?['pending','processing','initiated','authorized','requires_otp'].includes(t.status):['failed','expired','cancelled'].includes(t.status)))&&[t.recipient,t.service,t.id,t.amount].join(' ').toLowerCase().includes(search.value.toLowerCase());});
+            if(!filtered.length){const empty=element('div');empty.style.cssText='text-align:center;padding:64px 16px;color:#65766e';empty.append(element('h3',translateText('No transactions yet')),element('p',translateText('Your transaction history will appear here once you make or receive a payment.')));list.append(empty);}
+            filtered.forEach(t=>{const row=element('button');row.type='button';row.style.cssText='display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:white;border:0;border-bottom:1px solid #e9eeeb;padding:12px;border-radius:8px;color:#173b2d';const icon=element('span',incoming(t)?'↙':outgoing(t)?'↗':'↔');icon.style.cssText='background:#e8f5ee;color:#00865f;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;flex-shrink:0';const info=element('span');info.style.cssText='flex:1;min-width:0';info.append(element('strong',String(t.recipient||t.service||translateText('Transaction')))),element('small',t.created_at?new Date(t.created_at).toLocaleString():''));info.lastChild.style.display='block';const value=element('span');value.style.textAlign='end';value.append(element('strong',(incoming(t)?'+':outgoing(t)?'−':'')+money(t.amount)),element('small',status(t)));value.lastChild.style.display='block';row.append(icon,info,value);row.onclick=()=>detail(t);list.append(row);});}
+            [['all','All'],['in','Money in'],['out','Money out']].forEach(([v,l])=>{const b=element('button',translateText(l));b.type='button';b.style.cssText='flex:1;border:0;border-radius:7px;padding:8px 4px;font-size:12px';b.onclick=()=>{direction=v;Array.from(tabs.children).forEach(x=>{x.style.background=x===b?'#00865f':'white';x.style.color=x===b?'white':'#65766e';});draw();};tabs.append(b);if(v==='all'){b.style.background='#00865f';b.style.color='white';}});search.oninput=draw;period.onchange=draw;state.onchange=draw;root.append(search,controls,tabs,list);draw();
+        }
+        async function load(){if(loaded){renderList();return;}root.replaceChildren();try{const result=await window.Famina.api('/transactions',{method:'GET',background:true});if(!Array.isArray(result))throw Error('Invalid response');rows=(serviceFilter?result.filter(t=>t.service===serviceFilter):result).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));loaded=true;if(root.isConnected)renderList();}catch(e){if(root.isConnected)root.replaceChildren(element('p',translateText('Unable to load transaction history.')),button('Retry',load));}}
         load();
     }
 
@@ -2835,8 +2851,11 @@
             const search = document.createElement('input');
             search.type = 'search';
             search.className = 'fp-premium-search';
-            search.placeholder = translateText('What service are you looking for?');
+            search.placeholder = translateText('Search services');
             search.setAttribute('aria-label', translateText('Search services'));
+            search.style.cssText='display:block;width:calc(100% - 24px)!important;height:36px!important;min-height:36px!important;margin:10px 12px!important;padding:0 12px!important;box-sizing:border-box;background:#e9eeeb!important;border:1px solid #d6e0da!important;border-radius:10px;font-size:13px!important';
+            page.style.padding='0';
+            header.style.cssText='width:100%;margin:0;box-sizing:border-box';
             page.append(search);
             page.append(catalog);
             const updateCatalog = () => {
@@ -4346,8 +4365,10 @@
                 renderNotifications(main);
             } else if (screenId === 'my-orders' || screenId === 'merchant-orders') {
                 renderOrders(main);
-            } else if (screenId === 'wallet' || screenId === 'transaction-history') {
+            } else if (screenId === 'wallet') {
                 renderWalletStatus(main);
+            } else if (screenId === 'transaction-history') {
+                renderRealTransactions(main);
             } else if (screenId === 'settings') {
                 const preferences = element('section', null, 'panel');
                 preferences.append(element('h2', translateText('Language preferences')));
@@ -4368,8 +4389,10 @@
                 renderNotifications(scroll, serviceHeader);
             } else if (screenId === 'my-orders' || screenId === 'merchant-orders') {
                 renderOrders(scroll);
-            } else if (screenId === 'wallet' || screenId === 'transaction-history') {
+            } else if (screenId === 'wallet') {
                 renderWalletStatus(scroll);
+            } else if (screenId === 'transaction-history') {
+                renderRealTransactions(scroll);
             } else if (screenId === 'identity-verification') {
                 activeIdentityCleanup = window.FaminaIdentityUI?.render(scroll) || null;
             } else if (screenId === 'kyc-review') {
