@@ -27,6 +27,8 @@
         {group:'Payments',title:'Airtime receipt',id:'airtime-receipt'},
         {group:'Payments',title:'Airtime history',id:'airtime-history'},
         {group:'Payments',title:'Mobile Data',id:'mobile-data'},
+        {group:'Payments',title:'Mobile Data review',id:'mobile-data-review'},
+        {group:'Payments',title:'Mobile Data history',id:'mobile-data-history'},
         {group:'Payments',title:'Pay Bills',id:'pay-bills'},
         {group:'Payments',title:'Bill Details',id:'bill-details'},
         {group:'Payments',title:'QR Payment',id:'qr-payment'},
@@ -3124,9 +3126,98 @@
         page.append(note);container.append(page);
     }
 
+
+    // Mobile Data: compact live-catalog UI. Offers are never seeded in the client.
+    function renderMobileData(container) {
+        const page=element('section',null,'fp-mobile-data-page');
+        const state={provider:'airtel',phone:'',category:'Popular',view:'grid',bundles:[],loading:false};
+        const networks=[
+            {id:'airtel',name:'Airtel Chad',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg'},
+            {id:'moov',name:'Moov Africa',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg'}
+        ];
+        const header=element('header',null,'fp-mobile-data-header');
+        const back=element('button','‹','fp-mobile-data-back');back.type='button';back.setAttribute('aria-label','Back');back.onclick=()=>navigateBack();
+        const title=element('h1',translateText('Mobile Data'));
+        const history=element('button',translateText('History'),'fp-mobile-data-history');history.type='button';history.onclick=()=>navigate('mobile-data-history');
+        header.append(back,title,history);page.append(header);
+        const recipient=element('section',null,'fp-mobile-data-recipient');
+        const shell=element('div',null,'fp-mobile-data-number-shell');
+        const row=element('div',null,'fp-mobile-data-number-row');
+        const networkButton=document.createElement('button');networkButton.type='button';networkButton.className='fp-mobile-data-network';networkButton.setAttribute('aria-label',translateText('Choose mobile network'));networkButton.setAttribute('aria-expanded','false');
+        const logo=document.createElement('img');logo.className='fp-mobile-data-logo';logo.alt='Airtel Chad';logo.src=networks[0].logo;
+        const networkChevron=element('span','⌄','fp-mobile-data-chevron');networkButton.append(logo,networkChevron);
+        const prefix=element('span','+235','fp-mobile-data-prefix');
+        const phone=document.createElement('input');phone.type='tel';phone.inputMode='numeric';phone.autocomplete='tel-national';phone.maxLength=9;phone.placeholder='66 12 34 56';phone.setAttribute('aria-label',translateText('Chad mobile number'));
+        const savedButton=document.createElement('button');savedButton.type='button';savedButton.className='fp-mobile-data-saved';savedButton.setAttribute('aria-label',translateText('Registered and recent numbers'));savedButton.setAttribute('aria-expanded','false');savedButton.append(element('span','⌄','fp-mobile-data-chevron'));
+        const contactButton=document.createElement('button');contactButton.type='button';contactButton.className='fp-mobile-data-contact';contactButton.setAttribute('aria-label',translateText('Choose from contacts'));contactButton.append(svgIcon('profile'));
+        row.append(networkButton,prefix,phone,savedButton,contactButton);
+        const networkMenu=element('div',null,'fp-mobile-data-popover');networkMenu.hidden=true;
+        const savedMenu=element('div',null,'fp-mobile-data-popover fp-mobile-data-saved-menu');savedMenu.hidden=true;
+        shell.append(row,networkMenu,savedMenu);recipient.append(shell);
+        const phoneError=element('p','','fp-mobile-data-error');phoneError.setAttribute('role','alert');
+        const contactStatus=element('p','','fp-mobile-data-contact-status');contactStatus.setAttribute('role','status');
+        recipient.append(phoneError,contactStatus);page.append(recipient);
+        const banner=element('section',null,'fp-mobile-data-banner');
+        const bannerCopy=element('div',null,'fp-mobile-data-banner-copy');
+        bannerCopy.append(element('h2',translateText('Stay connected')),element('p',translateText('Internet bundles for every day.')),element('strong',translateText('Powered by FAMIPAY')));
+        const bannerMark=element('span','◉','fp-mobile-data-banner-mark');banner.append(bannerCopy,bannerMark);page.append(banner);
+        const plans=element('section',null,'fp-mobile-data-plans');
+        const plansHead=element('div',null,'fp-mobile-data-plans-head');plansHead.append(element('h2',translateText('Data Plans')));
+        const viewTools=element('div',null,'fp-mobile-data-view-tools');
+        const gridButton=element('button','▦','fp-mobile-data-view is-active');gridButton.type='button';gridButton.setAttribute('aria-label',translateText('Grid view'));
+        const listButton=element('button','☷','fp-mobile-data-view');listButton.type='button';listButton.setAttribute('aria-label',translateText('List view'));
+        viewTools.append(gridButton,listButton);plansHead.append(viewTools);plans.append(plansHead);
+        const categories=element('div',null,'fp-mobile-data-categories');
+        const categoryNames=['Popular','Daily','Weekly','Monthly','Night'];
+        const categoryButtons=new Map();
+        categoryNames.forEach(name=>{const button=element('button',translateText(name),'fp-mobile-data-category'+(name===state.category?' is-active':''));button.type='button';button.onclick=()=>{state.category=name;categoryButtons.forEach((b,k)=>b.classList.toggle('is-active',k===name));loadBundles();};categoryButtons.set(name,button);categories.append(button);});
+        plans.append(categories);
+        const status=element('div',translateText('Loading available data bundles…'),'fp-mobile-data-status');status.setAttribute('role','status');
+        const bundleGrid=element('div',null,'fp-mobile-data-grid');plans.append(status,bundleGrid);page.append(plans);container.append(page);
+        const digits=value=>String(value||'').replace(/\D/g,'');
+        const normalise=value=>{let n=digits(value);if(n.startsWith('00235')&&n.length===13)n=n.slice(5);else if(n.startsWith('235')&&n.length===11)n=n.slice(3);return /^\d{8}$/.test(n)?n:'';};
+        const format=value=>String(value||'').replace(/\D/g,'').slice(0,8).replace(/(\d{2})(?=\d)/g,'$1 ').trim();
+        const setPhone=value=>{state.phone=normalise(value);phone.value=format(state.phone);phoneError.textContent=state.phone?'':translateText('Enter a valid 8-digit Chad phone number (+235).');};
+        const closeMenus=()=>{networkMenu.hidden=true;savedMenu.hidden=true;networkButton.setAttribute('aria-expanded','false');savedButton.setAttribute('aria-expanded','false');};
+        const toggle=(menu,button)=>{const opening=menu.hidden;closeMenus();if(opening){menu.hidden=false;button.setAttribute('aria-expanded','true');}};
+        const renderNetworkMenu=()=>{networkMenu.replaceChildren();networks.forEach(item=>{const option=document.createElement('button');option.type='button';option.className='fp-mobile-data-option'+(state.provider===item.id?' is-selected':'');const img=document.createElement('img');img.src=item.logo;img.alt='';option.append(img,element('strong',translateText(item.name)));if(state.provider===item.id)option.append(element('span','✓'));option.onclick=()=>{state.provider=item.id;logo.src=item.logo;logo.alt=item.name;closeMenus();renderNetworkMenu();loadBundles();};networkMenu.append(option);});};
+        const recent=()=>{try{return JSON.parse(sessionStorage.getItem('famipay-airtime-recent-numbers')||'[]').filter(n=>/^\d{8}$/.test(n));}catch{return[];}};
+        const renderSaved=()=>{savedMenu.replaceChildren();const user=window.Famina?.user||{};const registered=normalise(user.phone||user.phone_number||'');const items=[];if(registered)items.push({number:registered,label:translateText('Me')});recent().filter(n=>n!==registered).slice(0,5).forEach(number=>items.push({number,label:translateText('Recent')}));if(!items.length)savedMenu.append(element('p',translateText('No registered or recent numbers available.')));items.forEach(item=>{const b=document.createElement('button');b.type='button';b.className='fp-mobile-data-option';b.append(element('small',item.label),element('strong','+235 '+format(item.number)));b.onclick=()=>{setPhone(item.number);closeMenus();};savedMenu.append(b);});};
+        renderNetworkMenu();networkButton.onclick=()=>toggle(networkMenu,networkButton);savedButton.onclick=()=>{renderSaved();toggle(savedMenu,savedButton);};
+        phone.oninput=()=>{let n=digits(phone.value);if(n.startsWith('00235')&&n.length===13)n=n.slice(5);else if(n.startsWith('235')&&n.length===11)n=n.slice(3);state.phone=n.slice(0,8);const shown=format(state.phone);if(phone.value!==shown)phone.value=shown;phoneError.textContent='';};
+        phone.addEventListener('blur',()=>{if(state.phone.length===8){try{sessionStorage.setItem('famipay-airtime-recent-numbers',JSON.stringify([state.phone,...recent().filter(n=>n!==state.phone)].slice(0,6)));}catch{}}});
+        page.addEventListener('click',event=>{if(!shell.contains(event.target))closeMenus();});
+        const fillContact=contact=>{const raw=Array.isArray(contact?.tel)?contact.tel[0]:contact?.tel||contact?.phoneNumber||'';const number=normalise(raw);if(!number){contactStatus.textContent=translateText('Select a valid 8-digit Chad phone number.');return;}setPhone(number);contactStatus.textContent=contact?.name||translateText('Contact number selected.');};
+        contactButton.onclick=async()=>{contactStatus.textContent='';try{if(window.FaminaNativeContacts?.pickPhoneNumber){const selected=await window.FaminaNativeContacts.pickPhoneNumber();if(selected?.phoneNumber)fillContact({tel:selected.phoneNumber,name:selected.name});return;}if(navigator.contacts?.select){const selected=await navigator.contacts.select(['name','tel'],{multiple:false});if(selected?.length)fillContact(selected[0]);return;}contactStatus.textContent=translateText('Contact picker unavailable here. Enter the number manually in the field.');phone.focus();}catch{contactStatus.textContent=translateText('Contact selection cancelled. You can enter the number manually.');}};
+        const valueOf=(item,...keys)=>{for(const key of keys)if(item?.[key]!==undefined&&item[key]!==null)return item[key];return null;};
+        const renderBundles=items=>{bundleGrid.replaceChildren();const filtered=items.filter(item=>{const cat=String(item.category||item.period_type||'Popular').toLowerCase();return state.category==='Popular'||cat===state.category.toLowerCase()||cat===state.category.toLowerCase().replace(/ly$/,'');});if(!filtered.length){status.textContent=translateText('No data bundles are currently available for this network and category.');return;}status.textContent='';filtered.forEach(item=>{const allowance=valueOf(item,'allowance','data_amount','volume');const unit=String(valueOf(item,'unit','data_unit')||'MB').toUpperCase();const validity=valueOf(item,'validity','validity_label','duration');const price=Number(valueOf(item,'price','amount','price_xaf'));if(!Number.isFinite(Number(allowance))||!['MB','GB'].includes(unit)||!validity||!Number.isSafeInteger(price)||price<=0||!item.id)return;const card=document.createElement('button');card.type='button';card.className='fp-mobile-data-card';const size=element('span',null,'fp-mobile-data-allowance');size.append(element('strong',Number(allowance).toLocaleString()),element('small',unit));card.append(size,element('span',String(validity),'fp-mobile-data-validity'),element('strong',price.toLocaleString()+' FCFA','fp-mobile-data-price'));card.onclick=()=>{if(!state.phone||state.phone.length!==8){phoneError.textContent=translateText('Enter a valid 8-digit Chad phone number (+235).');phone.focus();return;}try{sessionStorage.setItem('famipay-mobile-data-draft',JSON.stringify({provider:state.provider,phone:state.phone,bundle:{id:String(item.id),name:String(item.name||item.title||allowance+' '+unit),allowance:Number(allowance),unit,validity:String(validity),price}}));}catch{}navigate('mobile-data-review');};bundleGrid.append(card);});if(!bundleGrid.childElementCount)status.textContent=translateText('The provider returned no usable bundle offers.');};
+        const loadBundles=async()=>{state.loading=true;bundleGrid.replaceChildren();status.textContent=translateText('Loading available data bundles…');try{if(!window.Famina?.api)throw new Error('api_unavailable');const result=await window.Famina.api('/mobile-data/catalog?operator='+encodeURIComponent(state.provider)+'&category='+encodeURIComponent(state.category),{background:true});if(!page.isConnected)return;const items=Array.isArray(result)?result:(Array.isArray(result?.bundles)?result.bundles:[]);state.bundles=items;renderBundles(items);}catch(error){if(!page.isConnected)return;const message=error?.message||'';status.textContent=message.includes('not configured')||message.includes('not available')?translateText('Live data bundles are not available yet for this network. No sample offers are shown.'):translateText('Could not load live bundles. Check your connection and try again.');const retry=document.createElement('button');retry.type='button';retry.className='fp-mobile-data-retry';retry.textContent=translateText('Retry');retry.onclick=loadBundles;bundleGrid.append(retry);}finally{state.loading=false;}};
+        gridButton.onclick=()=>{state.view='grid';bundleGrid.classList.remove('is-list');gridButton.classList.add('is-active');listButton.classList.remove('is-active');};
+        listButton.onclick=()=>{state.view='list';bundleGrid.classList.add('is-list');listButton.classList.add('is-active');gridButton.classList.remove('is-active');};
+        loadBundles();
+    }
+
+    function renderMobileDataReview(container) {
+        const page=element('section',null,'fp-mobile-data-page fp-mobile-data-review');
+        const draft=(()=>{try{return JSON.parse(sessionStorage.getItem('famipay-mobile-data-draft')||'null');}catch{return null;}})();
+        const header=element('header',null,'fp-mobile-data-header');const back=element('button','‹','fp-mobile-data-back');back.type='button';back.onclick=()=>navigate('mobile-data');header.append(back,element('h1',translateText('Review data purchase')));page.append(header);
+        if(!draft?.bundle){page.append(element('p',translateText('No data bundle is ready for review.')));container.append(page);return;}
+        const card=element('section',null,'fp-mobile-data-review-card');
+        const rows=[['Network',draft.provider==='airtel'?'Airtel Chad':'Moov Africa'],['Recipient','+235 '+formatMobileDataPhone(draft.phone)],['Data allowance',draft.bundle.allowance+' '+draft.bundle.unit],['Validity',draft.bundle.validity],['Bundle price',Number(draft.bundle.price).toLocaleString()+' FCFA'],['Fees',translateText('Unavailable until an approved provider fee schedule is connected.')],['Total',translateText('Not available')]];
+        rows.forEach(([label,value])=>{const row=element('div',null,'fp-mobile-data-review-row');row.append(element('span',translateText(label)),element('strong',String(value)));card.append(row);});
+        card.append(element('p',translateText('Payment is disabled. FAMIPAY has no approved data-vend provider or server fee schedule configured. No wallet debit will occur.')));
+        page.append(card);
+        const disabled=element('button',translateText('Continue to payment'),'fp-mobile-data-disabled');disabled.type='button';disabled.disabled=true;disabled.setAttribute('aria-disabled','true');page.append(disabled);
+        container.append(page);
+    }
+    function formatMobileDataPhone(value){return String(value||'').replace(/\D/g,'').replace(/(\d{2})(?=\d)/g,'$1 ').trim();}
+
     // Purpose-built service screens. Preserve the existing visual language and route shell.
     function renderServiceContent(screen, container) {
         const id = screen.id;
+        if(id==='mobile-data'){renderMobileData(container);return;}
+        if(id==='mobile-data-review'){renderMobileDataReview(container);return;}
+        if(id==='mobile-data-history'){profileBackHeader(container,'Mobile Data history');renderRealTransactions(container);return;}
         if(id==='qr-payment'){renderQrPayment(container);return;}
         if(id==='famipay-ussd'){renderUssdPage(container);return;}
         const section = (title, description) => {
