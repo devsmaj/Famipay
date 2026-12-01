@@ -77,6 +77,8 @@ function normalizeCollection(data, expected = {}) {
       data.livemode !== false || !COLLECTION_STATUSES.has(data.status) ||
       !validAmount(data.amount) || data.currency !== 'XAF' || data.operator !== 'MOOV' ||
       !data.customer || data.customer.country !== 'TD' ||
+      !normalizePhone(data.customer.phone) ||
+      (data.fee !== undefined && data.fee !== null && (!Number.isSafeInteger(data.fee) || data.fee < 0)) ||
       !REF_RE.test(data.client_reference || '')) {
     throw new ApiError(502, 'Monerails returned an invalid Moov collection.');
   }
@@ -102,6 +104,7 @@ function normalizePayout(data, expected = {}) {
       !Number.isSafeInteger(data.fee) || data.fee < 0 ||
       !data.recipient || data.recipient.type !== 'mobile_money' ||
       data.recipient.operator !== 'MOOV' || data.recipient.country !== 'TD' ||
+      !normalizePhone(data.recipient.phone) ||
       !REF_RE.test(data.client_reference || '')) {
     throw new ApiError(502, 'Monerails returned an invalid Moov payout.');
   }

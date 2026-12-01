@@ -708,22 +708,284 @@
         const card=()=>{const c=element('section');c.style.cssText='background:white;border-radius:16px;padding:18px;margin-bottom:12px';return c;};
         const button=(label,fn)=>{const b=element('button',translateText(label),'fp-native-primary');b.type='button';b.style.cssText='width:100%;border-radius:30px;margin-top:12px';b.onclick=fn;return b;};
         const money=n=>window.i18n?.formatCurrency(n,'XAF')||Number(n).toLocaleString('en')+' FCFA';
-        const status=t=>t.status==='successful'?'Successful':String(t.status);
-        const fields=t=>[['Recipient',t.recipient],['Transaction Type',t.service],['Amount',money(t.amount)],['Fee',money(t.fee)],['Transaction No.',t.id],['Transaction Date',t.created_at?(window.i18n?.formatDateTime(t.created_at)||t.created_at):translateText('Not available')],['Provider Reference',t.provider_reference||translateText('Not available')]];
-        function detail(t,share=false){root.replaceChildren();const top=card();top.style.textAlign='center';top.append(element('h2',share?'FAMIPAY — Transaction Receipt':'Transaction Details'),element('h1',money(t.amount)),element('p',status(t)));top.lastChild.style.color=t.status==='successful'?'#008653':'#66736e';root.append(top);const body=card();fields(t).forEach(([k,v])=>{const row=element('div');row.style.cssText='display:flex;justify-content:space-between;gap:16px;padding:12px 0;overflow-wrap:anywhere';const label=element('span',translateText(k));label.style.color='#888';const value=element('span',String(v));value.style.textAlign='end';row.append(label,value);if(k==='Transaction No.'&&navigator.clipboard){const copy=element('button','Copy');copy.type='button';copy.onclick=()=>navigator.clipboard.writeText(String(v)).catch(()=>{});row.append(copy);}body.append(row);});root.append(body);
+        const status=t=>translateText(({successful:'Successful',pending:'Payment pending',processing:'Payment processing',requires_otp:'Complete authorization on your phone',failed:'Payment failed',expired:'Payment expired',cancelled:'Payment cancelled',reversed:'Payment reversed',reconciliation_required:'Payment status is being reconciled',initiated:'Awaiting authorization',authorized:'Awaiting authorization'})[t.status]||'Status unavailable');
+        const fields=t=>[['Recipient',t.recipient],['Transaction Type',t.direction==='deposit'?'Deposit':'Withdrawal'],['Payment Provider','Moov Money'],['Amount',money(t.amount)],['Fee',money(t.fee)],['Total debit',money(t.total_debit ?? (t.direction==='withdrawal'?t.amount+t.fee:t.amount))],['Transaction No.',t.id],['Transaction Date',t.created_at?(window.i18n?.formatDateTime(t.created_at)||t.created_at):translateText('Not available')],['Provider Reference',t.provider_reference||translateText('Not available')],['Environment',t.sandbox?'Sandbox':'Not available']];
+        function detail(t,share=false){root.replaceChildren();const top=card();top.style.textAlign='center';top.append(element('h2',share?'FAMIPAY — Transaction Receipt':'Transaction Details'),element('h1',money(t.amount)),element('p',status(t)));top.lastChild.style.color=t.status==='successful'?'#008653':'#66736e';if(t.sandbox)top.append(element('p',translateText('SANDBOX — no real funds')));root.append(top);const body=card();fields(t).forEach(([k,v])=>{const row=element('div');row.style.cssText='display:flex;justify-content:space-between;gap:16px;padding:12px 0;overflow-wrap:anywhere';const label=element('span',translateText(k));label.style.color='#888';const value=element('span',String(v));value.style.textAlign='end';row.append(label,value);if(k==='Transaction No.'&&navigator.clipboard){const copy=element('button','Copy');copy.type='button';copy.onclick=()=>navigator.clipboard.writeText(String(v)).catch(()=>{});row.append(copy);}body.append(row);});root.append(body);
         if(!share){root.append(button('Share Receipt',()=>detail(t,true)));}else{root.append(button('Share as image',()=>exportReceipt(t,'png')),button('Share as PDF',()=>exportReceipt(t,'pdf')));}root.append(button('Back',()=>share?detail(t):load()));}
         async function exportReceipt(t,kind){try{const canvas=document.createElement('canvas');canvas.width=900;canvas.height=1100;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,900,1100);ctx.fillStyle='#008653';ctx.font='bold 42px sans-serif';ctx.fillText('FAMIPAY',48,80);ctx.font='bold 46px sans-serif';ctx.fillText(money(t.amount),48,165);ctx.font='30px sans-serif';ctx.fillStyle='#222';ctx.fillText(status(t),48,220);let y=300;for(const [k,v] of fields(t)){ctx.font='22px sans-serif';ctx.fillStyle='#777';ctx.fillText(k,48,y);ctx.fillStyle='#222';ctx.font='25px sans-serif';ctx.fillText(String(v),48,y+35,804);y+=95;}let blob;if(kind==='png'){blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));}else{const jpeg=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1]);let pdf='%PDF-1.4\n',offsets=[0];const add=(n,x)=>{offsets[n]=pdf.length;pdf+=n+' 0 obj\n'+x+'\nendobj\n';};add(1,'<< /Type /Catalog /Pages 2 0 R >>');add(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');add(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 450 550] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');add(4,'<< /Type /XObject /Subtype /Image /Width 900 /Height 1100 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n'+jpeg+'\nendstream');const stream='q 450 0 0 550 0 0 cm /Im0 Do Q';add(5,'<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');const xref=pdf.length;pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';blob=new Blob([Uint8Array.from(pdf,c=>c.charCodeAt(0))],{type:'application/pdf'});}const file=new File([blob],'FAMIPAY-receipt.'+kind,{type:blob.type});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});}else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}}catch(e){if(e.name!=='AbortError'){const sheet=openBottomSheet('Unable to share receipt',[]);sheet.append(element('p',translateText('Please try again.')));}}}
-        async function load(){root.replaceChildren(element('p',translateText('Loading transactions…')));try{const rows=await window.Famina.api('/transactions',{method:'GET'});if(!Array.isArray(rows))throw Error('Invalid response');root.replaceChildren();if(!rows.length)root.append(element('p',translateText('No transactions yet.')));rows.forEach(t=>{const c=card();c.append(element('h3',money(t.amount)),element('p',status(t)),element('p',String(t.recipient)),button('Transaction Details',()=>detail(t)));root.append(c);});}catch(e){root.replaceChildren(button('Retry',load));const sheet=openBottomSheet('Transactions unavailable',[]);sheet.append(element('p',translateText('Unable to load transaction history.')));}}
+        let pollCount=0;
+        async function load(){root.replaceChildren(element('p',translateText('Loading transactions…')));try{const rows=await window.Famina.api('/transactions',{method:'GET'});if(!Array.isArray(rows))throw Error('Invalid response');root.replaceChildren();if(!rows.length)root.append(element('p',translateText('No transactions yet.')));rows.forEach(t=>{const c=card();c.append(element('h3',money(t.amount)),element('p',status(t)),element('p',String(t.recipient)));if(t.sandbox)c.append(element('p',translateText('SANDBOX — no real funds')));c.append(button('Transaction Details',()=>detail(t)));root.append(c);});if(rows.some(t=>['pending','processing','requires_otp','reconciliation_required'].includes(t.status))&&pollCount++<24&&root.isConnected)setTimeout(async()=>{await Promise.all(rows.filter(t=>['pending','processing','requires_otp','reconciliation_required'].includes(t.status)).map(t=>window.Famina.api(`/payments/${encodeURIComponent(t.id)}`,{method:'GET',background:true}).catch(()=>null)));if(root.isConnected)load();},7000);}catch(e){root.replaceChildren(button('Retry',load));const sheet=openBottomSheet('Transactions unavailable',[]);sheet.append(element('p',translateText('Unable to load transaction history.')));}}
         load();
+    }
+
+    function renderSandboxPayment(screenId, container) {
+        const direction = screenId === 'add-money' ? 'deposit' : 'withdrawal';
+        const root = element('section', null, 'fp-native-card');
+        root.style.maxWidth = '640px';
+        root.style.marginInline = 'auto';
+        const sandbox = element('p', translateText('Sandbox testing only — no real funds are used.'), 'fp-inline-status');
+        sandbox.dataset.kind = 'sandbox';
+        root.append(element('h2', translateText(direction === 'deposit' ? 'Add Money' : 'Withdraw')), sandbox);
+        const status = element('p', '', 'fp-inline-status');
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+        root.append(status);
+        if (!window.Famina?.api) {
+            status.textContent = translateText('Payment service is unavailable.');
+            container.append(root);
+            return;
+        }
+
+        const form = element('form');
+        form.noValidate = true;
+        const field = (labelText, type, name, inputmode) => {
+            const label = element('label', translateText(labelText), 'field');
+            const input = document.createElement('input');
+            input.type = type;
+            input.name = name;
+            input.required = true;
+            input.autocomplete = 'off';
+            input.inputMode = inputmode || '';
+            input.placeholder = translateText(labelText);
+            input.setAttribute('aria-label', input.placeholder);
+            label.append(input);
+            form.append(label);
+            return input;
+        };
+        const phone = field(direction === 'deposit' ? 'Moov Money phone number' : 'Recipient phone number', 'tel', 'phone', 'tel');
+        phone.placeholder = '+235';
+        const recipientName = direction === 'withdrawal'
+            ? field('Recipient name', 'text', 'recipient_name')
+            : null;
+        const amount = field('Amount (FCFA)', 'number', 'amount', 'numeric');
+        amount.min = '100';
+        amount.step = '100';
+        const quickAmounts = element('div', null, 'fp-amount-grid');
+        [1000, 2500, 5000, 10000].forEach(value => {
+            const option = element('button', (window.i18n?.formatCurrency(value, 'XAF') || `${value} FCFA`), 'fp-amount-option');
+            option.type = 'button';
+            option.onclick = () => { amount.value = String(value); };
+            quickAmounts.append(option);
+        });
+        form.append(quickAmounts);
+        const submit = element('button', translateText('Review payment'), 'fp-native-primary');
+        submit.type = 'submit';
+        const cancel = element('button', translateText('Cancel'), 'fp-native-secondary');
+        cancel.type = 'button';
+        cancel.hidden = true;
+        form.append(status, submit, cancel);
+        root.append(form);
+        container.append(root);
+
+        let submissionKey = null;
+        let payment = null;
+        let busy = false;
+        let pollCount = 0;
+        let pollTimer = null;
+        const changed = () => { if (!payment && !busy) submissionKey = null; };
+        [phone, recipientName, amount].filter(Boolean).forEach(input => input.addEventListener('input', changed));
+        const money = value => window.i18n?.formatCurrency(Number(value), 'XAF') || `${Number(value).toLocaleString()} FCFA`;
+        const setStatus = (message, kind = 'info') => {
+            status.textContent = translateText(message);
+            status.dataset.kind = kind;
+        };
+        const makeKey = () => {
+            if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+            const bytes = new Uint8Array(16);
+            window.crypto.getRandomValues(bytes);
+            bytes[6] = (bytes[6] & 15) | 64;
+            bytes[8] = (bytes[8] & 63) | 128;
+            const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+            return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+        };
+        const displayPayment = current => {
+            payment = current;
+            const labels = {
+                initiated: 'Awaiting authorization',
+                authorized: 'Awaiting authorization',
+                pending: 'Payment pending',
+                processing: 'Payment processing',
+                requires_otp: 'Complete authorization on your phone',
+                successful: 'Payment successful',
+                failed: 'Payment failed',
+                expired: 'Payment expired',
+                cancelled: 'Payment cancelled',
+                reversed: 'Payment reversed',
+                reconciliation_required: 'Payment status is being reconciled',
+            };
+            root.querySelectorAll('.fp-payment-review, .fp-payment-status-card').forEach(node => node.remove());
+            const panel = element('section', null, 'fp-payment-status-card fp-native-card');
+            panel.append(element('h3', translateText(labels[current.status] || 'Payment status unavailable')));
+            panel.append(element('p', `${translateText('Reference')}: ${current.client_reference || current.id}`));
+            panel.append(element('p', `${money(current.amount)} ${current.direction === 'deposit' ? translateText('requested') : translateText('withdrawal')}`));
+            panel.append(element('p', translateText('Sandbox transaction')));
+            if (current.status === 'successful') panel.dataset.kind = 'success';
+            if (['failed', 'expired', 'cancelled'].includes(current.status)) panel.dataset.kind = 'error';
+            if (current.status === 'reconciliation_required') panel.append(element('p', translateText('Do not repeat this payment while the provider confirms its status.')));
+            if (['successful', 'failed', 'expired', 'cancelled', 'reversed'].includes(current.status)) {
+                cancel.hidden = true;
+                const history = element('button', translateText('View transaction history'), 'fp-native-primary');
+                history.type = 'button';
+                history.onclick = () => navigate('transaction-history');
+                panel.append(history);
+                window.dispatchEvent(new Event('famipay-wallet-updated'));
+            }
+            root.append(panel);
+        };
+        const poll = async () => {
+            if (!payment || !root.isConnected || pollCount++ >= 30) return;
+            try {
+                const result = await window.Famina.api(`/payments/${encodeURIComponent(payment.id)}`, {method:'GET', background:true});
+                if (!result?.payment) throw new Error('Invalid payment status');
+                displayPayment(result.payment);
+            } catch {
+                if (root.isConnected) setStatus('Payment status could not be refreshed yet. Do not start another payment.', 'warning');
+            }
+            if (payment && ['pending', 'processing', 'requires_otp', 'reconciliation_required'].includes(payment.status) && root.isConnected) {
+                pollTimer = setTimeout(poll, 5000);
+            }
+        };
+        const stopPolling = () => { if (pollTimer) clearTimeout(pollTimer); };
+        const confirm = async quote => {
+            const panel = element('section', null, 'fp-payment-review fp-native-card');
+            panel.append(element('h3', translateText('Confirm sandbox payment')));
+            panel.append(element('p', `${translateText('Amount')}: ${money(quote.amount)}`));
+            panel.append(element('p', `${translateText('Fee')}: ${money(quote.fee)}`));
+            if (direction === 'deposit') panel.append(element('p', `${translateText('Wallet credit')}: ${money(quote.wallet_credit)}`));
+            else panel.append(element('p', `${translateText('Total debit')}: ${money(quote.total_debit)}`));
+            panel.append(element('p', translateText('Moov Money Chad · Sandbox')));
+            const pin = document.createElement('input');
+            pin.type = 'password';
+            pin.inputMode = 'numeric';
+            pin.autocomplete = 'one-time-code';
+            pin.maxLength = 6;
+            pin.placeholder = translateText('Six-digit payment PIN');
+            pin.setAttribute('aria-label', pin.placeholder);
+            panel.append(pin);
+            const authorize = element('button', translateText('Authorize payment'), 'fp-native-primary');
+            authorize.type = 'button';
+            const back = element('button', translateText('Back'), 'fp-native-secondary');
+            back.type = 'button';
+            panel.append(authorize, back);
+            root.append(panel);
+            cancel.hidden = false;
+            cancel.onclick = () => {
+                payment = null;
+                root.querySelectorAll('.fp-payment-review').forEach(node => node.remove());
+                cancel.hidden = true;
+                submit.disabled = false;
+                setStatus('Payment was not authorized.');
+            };
+            back.onclick = cancel.onclick;
+            authorize.onclick = async () => {
+                if (busy || !/^\d{6}$/.test(pin.value)) {
+                    setStatus('Enter your six-digit payment PIN.', 'error');
+                    pin.focus();
+                    return;
+                }
+                busy = true;
+                authorize.disabled = true;
+                cancel.hidden = true;
+                setStatus('Authorizing payment…');
+                const paymentPin = pin.value;
+                pin.value = '';
+                try {
+                    const result = await window.Famina.api(`/payments/${encodeURIComponent(quote.id)}/authorize`, {
+                        method: 'POST',
+                        body: {payment_pin: paymentPin, ...(recipientName ? {recipient_name:recipientName.value.trim()} : {})},
+                    });
+                    if (!result?.payment) throw new Error('Payment status is unavailable.');
+                    displayPayment(result.payment);
+                    setStatus('Payment status received from the server.', 'success');
+                    pollCount = 0;
+                    if (['pending', 'processing', 'requires_otp', 'reconciliation_required'].includes(result.payment.status)) {
+                        pollTimer = setTimeout(poll, 3000);
+                    }
+                } catch (error) {
+                    setStatus(error?.message || 'Payment authorization failed. No success has been confirmed.', 'error');
+                    authorize.disabled = false;
+                } finally {
+                    busy = false;
+                }
+            };
+        };
+        submit.disabled = true;
+        setStatus('Checking Moov Money sandbox availability…');
+        window.Famina.api('/config', {method:'GET', background:true}).then(config => {
+            const enabled = config?.payments?.some(item => item.id === 'moov_money' && item.enabled && item.sandbox);
+            if (!enabled) {
+                setStatus('Moov Money sandbox is not enabled for this account.', 'warning');
+                return;
+            }
+            submit.disabled = false;
+            setStatus('Sandbox payments are enabled. Review the fee before authorizing.');
+        }).catch(() => setStatus('Payment configuration could not be loaded.', 'error'));
+
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (busy || submit.disabled) return;
+            const parsedAmount = Number(amount.value);
+            if (!/^\+?235\d{8}$/.test(phone.value.replace(/[\s().-]/g, '')) ||
+                !Number.isSafeInteger(parsedAmount) || parsedAmount < 100 || parsedAmount > 1000000 ||
+                (recipientName && recipientName.value.trim().length < 2)) {
+                setStatus('Enter a valid Chad phone number, recipient name and amount.', 'error');
+                return;
+            }
+            busy = true;
+            submit.disabled = true;
+            submissionKey ||= makeKey();
+            setStatus('Getting a secure payment quote…');
+            try {
+                const result = await window.Famina.api('/payments/moov_money', {
+                    method: 'POST',
+                    headers: {'Idempotency-Key':submissionKey},
+                    body: {
+                        direction,
+                        phone: phone.value,
+                        amount: parsedAmount,
+                        ...(recipientName ? {recipient_name:recipientName.value.trim()} : {}),
+                    },
+                });
+                if (!result?.payment || result.sandbox !== true) throw new Error('Sandbox quote is unavailable.');
+                payment = result.payment;
+                setStatus('');
+                await confirm({...result.quote, id:result.payment.id});
+            } catch (error) {
+                submit.disabled = false;
+                setStatus(error?.message || 'Payment quote could not be created.', 'error');
+            } finally {
+                busy = false;
+            }
+        });
+        container.addEventListener('DOMNodeRemoved', stopPolling, {once:true});
     }
 
     function renderWalletStatus(container) {
         const card = element('section', null, 'fp-native-card');
-        card.append(
-            element('h2', translateText('Wallet')),
-            element('p', translateText('No wallet or balance provider is connected to this account.')),
-        );
+        card.append(element('h2', translateText('Wallet')));
+        const balance = element('p', translateText('Loading sandbox balance…'));
+        const note = element('p', translateText('Sandbox balance is isolated and cannot be withdrawn as real money.'));
+        card.append(balance, note);
+        const actions = element('div', null, 'fp-wallet-actions');
+        [['Add Money','add-money'],['Withdraw','withdraw'],['Transaction History','transaction-history']].forEach(([label, destination]) => {
+            const button = element('button', translateText(label), 'fp-native-primary');
+            button.type = 'button';
+            button.onclick = () => navigate(destination);
+            actions.append(button);
+        });
+        card.append(actions);
         container.append(card);
+        if (!window.Famina?.api) {
+            balance.textContent = translateText('Wallet service is unavailable.');
+            return;
+        }
+        window.Famina.api('/wallet', {method:'GET', background:true}).then(wallet => {
+            if (!card.isConnected) return;
+            if (wallet?.sandbox !== true || !Number.isSafeInteger(Number(wallet.available))) throw new Error('Invalid wallet response');
+            balance.textContent = `${translateText('Sandbox available')}: ${window.i18n?.formatCurrency(Number(wallet.available), wallet.currency || 'XAF') || `${Number(wallet.available).toLocaleString()} FCFA`}`;
+        }).catch(() => {
+            if (card.isConnected) balance.textContent = translateText('Sandbox balance is unavailable. Try again.');
+        });
     }
 
     function renderNotifications(container) {
@@ -985,12 +1247,15 @@
         page.append(heading);
         const balance = element('section',null,'fp-me-balance');
         const balanceLine = element('div',null,'fp-me-balance-line');
-        balanceLine.append(element('span',translateText('Total Balance')));
+        balanceLine.append(element('span',translateText('Sandbox available')));
         const hidden = element('strong','****');
         const eye = element('button',null,'fp-me-eye'); eye.type='button';
         eye.append(svgIcon('eye-off')); eye.setAttribute('aria-label','Show wallet status');
         let masked=true;
-        eye.onclick=()=>{masked=!masked;hidden.textContent=masked?'****':translateText('Wallet not connected');eye.replaceChildren(svgIcon(masked?'eye-off':'eye'));};
+        let availableBalance=null;
+        const paintBalance=()=>{hidden.textContent=masked?'****':availableBalance===null?'—':(window.i18n?.formatCurrency(availableBalance,'XAF')||`${availableBalance.toLocaleString()} FCFA`);eye.replaceChildren(svgIcon(masked?'eye-off':'eye'));};
+        eye.onclick=()=>{masked=!masked;paintBalance();};
+        window.Famina?.api?.('/wallet',{method:'GET',background:true}).then(wallet=>{if(wallet?.sandbox===true&&Number.isSafeInteger(Number(wallet.available))){availableBalance=Number(wallet.available);paintBalance();}}).catch(()=>{});
         balanceLine.append(eye,hidden);
         balance.append(balanceLine);
         page.append(balance);
@@ -2404,6 +2669,17 @@
             const card = section(title, description);
             links.forEach(([label, destination]) => action(card, label, destination));
         };
+        if (id === 'add-money' || id === 'withdraw') {
+            renderSandboxPayment(id, container);
+            return;
+        }
+        if (id === 'mobile-money') {
+            info('Moov Money Chad', 'Sandbox payments only. Provider approval and the server-side settlement configuration are required before testing is enabled.', [
+                ['Add Money','add-money'],
+                ['Withdraw','withdraw'],
+            ]);
+            return;
+        }
         const listings = {
             restaurants: ['/restaurants', 'Restaurants', 'restaurant-menu'],
             'restaurant-menu': ['/restaurants', 'Restaurant menu', 'food-cart'],
@@ -2575,17 +2851,21 @@
             masthead.append(heading, actions);
             const balance = element('section', null, 'fp-classic-balance');
             const balanceTop = element('div', null, 'fp-classic-balance-top');
+            const balanceLabel = element('span', translateText('Sandbox available'));
+            const balanceStatus = element('span', translateText('Sandbox wallet'));
             balanceTop.append(
-                element('span', translateText('Available Balance')),
-                element('span', translateText('Wallet not connected')),
+                balanceLabel,
+                balanceStatus,
             );
             const balanceBottom = element('div', null, 'fp-classic-balance-bottom');
             const balanceValue = element('strong', null, 'fp-classic-balance-value');
             const visibility = element('button', null, 'fp-balance-visibility');
             visibility.type = 'button';
+            let availableBalance = null;
             const updateBalance = () => {
-                // There is no wallet provider in this application yet. Never invent a balance.
-                balanceValue.textContent = balanceHidden ? '******' : translateText('Wallet not connected');
+                balanceValue.textContent = balanceHidden ? '******' :
+                    availableBalance === null ? '—' :
+                    (window.i18n?.formatCurrency(availableBalance, 'XAF') || `${availableBalance.toLocaleString()} FCFA`);
                 visibility.setAttribute('aria-label', balanceHidden ? 'Show balance' : 'Hide balance');
                 visibility.setAttribute('aria-pressed', String(!balanceHidden));
                 visibility.replaceChildren(svgIcon(balanceHidden ? 'eye-off' : 'eye'));
@@ -2600,6 +2880,15 @@
             balanceBottom.append(addMoney);
             balance.append(balanceTop, balanceBottom);
             dashboard.append(masthead, balance);
+            window.Famina?.api?.('/wallet', {method:'GET', background:true}).then(wallet => {
+                if (!balance.isConnected || wallet?.sandbox !== true ||
+                    !Number.isSafeInteger(Number(wallet.available))) return;
+                availableBalance = Number(wallet.available);
+                balanceStatus.textContent = translateText('Sandbox wallet');
+                updateBalance();
+            }).catch(() => {
+                if (balance.isConnected) balanceStatus.textContent = translateText('Sandbox balance is unavailable. Try again.');
+            });
             main.append(dashboard);
             const available = ["send-money","receive-money","mobile-money","bank-transfer","withdraw","qr-payment","airtime","mobile-data","pay-bills","restaurants","online-shop","agriculture"].filter(id=>byId[id]);
             const labels = {'send-money':'Send','receive-money':'Receive','mobile-data':'Data','qr-payment':'QR Pay','online-shop':'Shop'};

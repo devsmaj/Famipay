@@ -12,7 +12,7 @@ The adapter supports:
 - Signed webhook verification over the exact raw body with HMAC-SHA256, a five-minute timestamp window, event-ID matching and `livemode: false` enforcement.
 - Strict checks for XAF, Chad, MOOV, amount, phone, client reference and sandbox mode.
 
-The provider client is a sandbox adapter, not yet a customer-facing checkout or wallet-settlement release. The live application registry remains disabled. The application must persist the provider operation before responding, process webhook event IDs under a unique database constraint, and atomically reconcile collections/payouts against FAMIPAY's wallet ledger before enabling any customer money flow.
+The backend and website contain a sandbox-only payment path backed by isolated wallet columns, immutable journal entries, unique provider-operation/event keys, payment-PIN authorization, and a durable reconciliation queue. Production balances and live provider keys are not supported by this adapter. The feature remains fail-closed until the Supabase migration is applied and verified, valid test credentials and a webhook secret are configured, and the merchant-specific fee rates are set.
 
 ## Sandbox test numbers (Chad)
 
@@ -31,10 +31,13 @@ These are sandbox-only numbers; the test network does not reach a real Moov wall
 Set these only on the FAMIPAY backend Render service:
 
 - `MONERAILS_MODE=test`
+- `MONERAILS_API_URL=https://api.monerails.com/v1`
 - `MONERAILS_API_KEY=mr_test_...`
 - `MONERAILS_WEBHOOK_SECRET=whsec_...`
+- `FAMIPAY_SANDBOX_PAYMENTS=true`
+- `MONERAILS_DEPOSIT_FEE_BPS` and `MONERAILS_WITHDRAWAL_FEE_BPS`
 
-The adapter is disabled unless the mode is exactly `test` and the API key begins `mr_test_`. It does not accept live keys. Do not put credentials in Git, browser JavaScript, Android resources, support tickets or chat.
+Set the feature flag to `true` only after applying the migration `202612010001_monerails_sandbox_payment_engine.sql`, configuring the service-role key and webhook secret, and confirming merchant-specific fees. Fee values are integer basis points (for example `500` means 5%); the backend rounds XAF fees up to the next whole FCFA and verifies provider-reported fees before settlement. The adapter is disabled unless the mode is exactly `test` and the API key begins `mr_test_`. It does not accept live keys. Do not put credentials in Git, browser JavaScript, Android resources, support tickets or chat.
 
 Create separate test webhook endpoints and secrets in the provider dashboard. Configure the FAMIPAY webhook URL only after the database event-deduplication and settlement handler has been implemented.
 
@@ -55,13 +58,13 @@ Monerails states that it is a product of Rollo Technologies Inc. and is a techno
 
 ## Test
 
-Run `npm test` from the repository root. The adapter tests use mocked HTTP responses and test-only credentials; they do not contact Monerails or move money.
+Run `npm test` from the repository root. The suite includes PGlite-backed migration/ledger tests and mocked API dispatch tests; these do not contact Monerails or verify real webhook delivery.
 
 ## Activation sequence
 
 1. Create a Monerails account and complete its business verification steps.
 2. Create a test API key (`mr_test_`) and a test webhook endpoint; copy the webhook secret once.
-3. Add the three test-only variables to the FAMIPAY Render backend service.
-4. Implement the FAMIPAY order/deposit/payout API routes with database idempotency and atomic ledger settlement; keep the current public payment config disabled until this passes review.
-5. Test success, pending, failure, timeout, duplicate request, duplicate/replayed webhook, mismatched amount/reference, insufficient provider balance, and payout reversal.
+3. Apply and verify the sandbox payment-engine migration in Supabase.
+4. Configure the test-only Monerails variables, service-role key, webhook secret, fee rates, and the explicit `FAMIPAY_SANDBOX_PAYMENTS=true` flag on the backend service.
+5. Test the Add Money and Withdraw flows using the documented sandbox numbers. Verify signed delivery, provider-reported fees, wallet journal entries, idempotency, and reconciliation in the isolated sandbox ledger. Keep the public payment config disabled until real sandbox requests and webhook deliveries pass.
 6. Only after signed contract, provider-partner due diligence, KYB approval and fee review, create live credentials and perform a separately approved production rollout.

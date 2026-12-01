@@ -5,7 +5,7 @@ const { promisify } = require("node:util");
 const { createSupabase, ApiError, apiErrorCode } = require("./supabase");
 const { authenticateFirebase, verifyFirebaseToken } = require("./firebase-auth");
 const { roadRoute, validPoint } = require("./routing");
-const { verifyMonerailsWebhook, normalizeCollection, normalizePayout } = require("./monerails-moov");
+const { createMonerailsMoovAdapter, verifyMonerailsWebhook, normalizeCollection, normalizePayout } = require("./monerails-moov");
 const scrypt = promisify(crypto.scrypt);
 const uuid = (value) => {
   if (
@@ -34,6 +34,26 @@ const profileText = (value, field, label, max) => {
     throw new ApiError(400, `${label} must be ${max} characters or fewer.`, field);
   return value.trim();
 };
+const chadPhone = (value) => {
+  if (typeof value !== "string") return null;
+  const normalized = value.replace(/[\s()+.-]/g, "");
+  return /^235\d{8}$/.test(normalized) ? normalized : null;
+};
+const displayName = (user) => {
+  const firstLast = [user.first_name, user.last_name]
+    .filter(value => typeof value === "string" && value.trim())
+    .join(" ").trim();
+  return (firstLast || (typeof user.name === "string" ? user.name.trim() : "")).slice(0, 80);
+};
+const paymentView = (payment) => {
+  if (!payment || typeof payment !== "object") return payment;
+  const { id, direction, service, recipient, amount, fee, currency, status,
+    client_reference, provider_reference, provider_operation_id, created_at,
+    expires_at, authorization_expires_at, environment } = payment;
+  return { id, direction, service, recipient, amount, fee, currency, status,
+    client_reference, provider_reference, provider_operation_id, created_at,
+    expires_at, authorization_expires_at, sandbox: environment === "test" };
+};
 function createApp({
   env = process.env,
   db = createSupabase(env),
@@ -41,6 +61,20 @@ function createApp({
   fetch: fetchImplementation = globalThis.fetch,
 } = {}) {
   const app = express();
+  const monerails = createMonerailsMoovAdapter({ env, request: fetchImplementation });
+  const paymentFee = (direction, amount) => {
+    const raw = env[direction === "deposit" ? "MONERAILS_DEPOSIT_FEE_BPS" : "MONERAILS_WITHDRAWAL_FEE_BPS"];
+    if (typeof raw !== "string" || !/^\d+$/.test(raw) || !Number.isSafeInteger(amount) || amount <= 0) return null;
+    const basisPoints = Number(raw);
+    if (!Number.isSafeInteger(basisPoints) || basisPoints < 0 || basisPoints > 10000) return null;
+    const fee = Math.floor((amount * basisPoints + 9999) / 10000);
+    return Number.isSafeInteger(fee) ? fee : null;
+  };
+  const sandboxPaymentsEnabled = env.FAMIPAY_SANDBOX_PAYMENTS === "true" &&
+    monerails.enabled &&
+    /^whsec_[A-Za-z0-9_-]{26,}$/.test(env.MONERAILS_WEBHOOK_SECRET || "") &&
+    paymentFee("deposit", 100) !== null && paymentFee("withdrawal", 100) !== null &&
+    Boolean(env.SUPABASE_SERVICE_ROLE_KEY);
   app.disable("x-powered-by");
   const origins = (
     env.FRONTEND_ORIGINS ||
@@ -63,7 +97,7 @@ function createApp({
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
-  // Durable sandbox event inbox; never modifies customer wallets.
+  // Signed sandbox events are persisted and settled only by server-side RPCs.
   app.post("/api/webhooks/monerails", express.raw({ type: "application/json", limit: "64kb", inflate: false }), async (req, res) => {
     if (env.MONERAILS_MODE !== "test" || !/^whsec_[A-Za-z0-9_-]{26,}$/.test(env.MONERAILS_WEBHOOK_SECRET || ""))
       return res.status(503).json({ message: "Sandbox webhook is not configured." });
@@ -83,15 +117,25 @@ function createApp({
       return res.status(400).json({ message: "Invalid sandbox operation." });
     }
     try {
-      await db.call("/rest/v1/famipay_monerails_sandbox_events?on_conflict=event_id", {
-        method: "POST", service: true,
-        extraHeaders: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-        body: { event_id: event.id, event_type: event.type, provider_id: operation.id,
-          client_reference: operation.clientReference, amount: operation.amount },
-      });
+      await db.rpc("famipay_sandbox_record_webhook", {
+        p_event_id: event.id,
+        p_event_type: event.type,
+        p_provider_id: operation.id,
+        p_client_reference: operation.clientReference,
+        p_recipient: operation.phone,
+        p_amount: operation.amount,
+        p_fee: operation.fee,
+        p_currency: operation.currency,
+        p_operator: operation.operator,
+        p_country: operation.country,
+        p_livemode: operation.livemode,
+        p_payload: event,
+      }, null, true);
+      await db.rpc("famipay_sandbox_reconcile_event", { p_event_id: event.id }, null, true);
       return res.status(200).json({ received: true, sandbox: true });
-    } catch {
-      return res.status(503).json({ message: "Sandbox event storage unavailable." });
+    } catch (error) {
+      console.error("Monerails sandbox event processing failed:", apiErrorCode(error?.status || 503));
+      return res.status(503).json({ message: "Sandbox event processing unavailable." });
     }
   });
   app.use(express.json({ limit: "64kb", strict: true }));
@@ -258,6 +302,7 @@ function createApp({
       supabaseJwtConfigured,
       firebaseCustomerProvisioningReady: firebaseAdminConfigured && supabaseJwtConfigured && serviceRoleConfigured,
       paymentPinConfigured: typeof env.FAMINA_PIN_PEPPER === "string" && env.FAMINA_PIN_PEPPER.length >= 32,
+      sandboxPaymentsEnabled,
       paymentsLive: false,
       profileDetails: true,
     });
@@ -270,7 +315,7 @@ function createApp({
       payments: [
         { id: "cash_on_delivery", enabled: true },
         { id: "airtel_money", enabled: false },
-        { id: "moov_money", enabled: false },
+        { id: "moov_money", enabled: sandboxPaymentsEnabled, sandbox: true },
       ],
     }),
   );
@@ -971,32 +1016,251 @@ function createApp({
       );
     }),
   );
-  app.get(
-    "/api/notifications",
-    run(async (req, res) =>
-      res.json(
-        await db.rows(
-          "notifications",
-          "select=*&order=created_at.desc&limit=50",
-          req.token,
-        ),
-      ),
-    ),
-  );
-  app.get("/api/transactions", run(async (req,res) => {
-    const rows = await db.rows("famipay_payment_intents", "select=id,service,recipient,amount,fee,currency,status,provider_reference,created_at&user_id=eq."+uuid(req.user.id)+"&order=created_at.desc&limit=50", null, true);
-    res.set("Cache-Control","no-store");
-    res.json(rows.map(row=>({...row,recipient:String(row.recipient).length>4?"••••"+String(row.recipient).slice(-4):"••••"})));
+  app.get("/api/notifications", run(async (req, res) => {
+    const [orderNotifications, paymentNotifications] = await Promise.all([
+      db.rows("notifications", "select=*&order=created_at.desc&limit=50", req.token),
+      db.rows("famipay_transaction_notifications",
+        "select=id,payment_id,event_type,created_at&user_id=eq." + uuid(req.user.id) + "&order=created_at.desc&limit=50",
+        null, true),
+    ]);
+    const paymentMessages = {
+      deposit_initiated: "Sandbox deposit initiated",
+      withdrawal_initiated: "Sandbox withdrawal initiated",
+      payment_pending: "Sandbox payment pending",
+      deposit_successful: "Sandbox deposit successful",
+      deposit_failed: "Sandbox deposit failed",
+      deposit_expired: "Sandbox deposit expired",
+      withdrawal_successful: "Sandbox withdrawal successful",
+      withdrawal_failed: "Sandbox withdrawal failed",
+      withdrawal_expired: "Sandbox withdrawal expired",
+      requires_otp: "Payment authorization required",
+    };
+    const merged = [
+      ...orderNotifications,
+      ...paymentNotifications.map(item => ({
+        ...item,
+        message: paymentMessages[item.event_type] || "Sandbox payment update",
+        sandbox: true,
+        is_read: false,
+      })),
+    ];
+    res.set("Cache-Control", "no-store");
+    res.json(merged.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 50));
   }));
-  app.post(
-    "/api/payments/:provider",
-    run(async () => {
-      throw new ApiError(
-        503,
-        "Live payments are disabled pending provider approval and security tests.",
-      );
-    }),
-  );
+  app.get("/api/wallet", role("customer"), run(async (req, res) => {
+    const wallet = await db.rpc("famipay_sandbox_wallet_balance", {
+      p_user: req.user.id,
+    }, null, true);
+    res.set("Cache-Control", "no-store").json(wallet || {
+      available: 0, reserved: 0, currency: "XAF", sandbox: true,
+    });
+  }));
+  app.get("/api/transactions", role("customer"), run(async (req, res) => {
+    const rows = await db.rows("famipay_payment_intents",
+      "select=id,direction,service,recipient,amount,fee,currency,status,provider_reference,client_reference,environment,created_at&user_id=eq." +
+      uuid(req.user.id) + "&order=created_at.desc&limit=50", null, true);
+    res.set("Cache-Control", "no-store");
+    res.json(rows.map(row => ({
+      ...row,
+      recipient: String(row.recipient || "").length > 4 ? "••••" + String(row.recipient).slice(-4) : "••••",
+      total_debit: row.direction === "withdrawal" ? row.amount + row.fee : row.amount,
+      sandbox: row.environment === "test",
+    })));
+  }));
+
+  async function ownedPayment(userId, paymentId) {
+    const result = await db.rpc("famipay_sandbox_owned_payment", {
+      p_user: userId, p_payment_id: paymentId,
+    }, null, true);
+    if (!result?.payment) throw new ApiError(404, "Payment was not found.");
+    return result.payment;
+  }
+  async function settleProviderOperation(payment, operation) {
+    return db.rpc("famipay_sandbox_settle_provider_operation", {
+      p_provider_id: operation.id,
+      p_status: operation.status,
+      p_amount: operation.amount,
+      p_fee: operation.fee ?? payment.fee,
+      p_currency: operation.currency,
+      p_operator: operation.operator,
+      p_country: operation.country,
+      p_client_reference: operation.clientReference,
+      p_recipient: operation.phone,
+      p_livemode: operation.livemode,
+      p_event_id: null,
+    }, null, true);
+  }
+  async function refreshProviderPayment(payment) {
+    if (!payment.provider_operation_id ||
+      !["pending", "processing", "requires_otp", "reconciliation_required"].includes(payment.status))
+      return payment;
+    const operation = payment.direction === "deposit"
+      ? await monerails.getCollection(payment.provider_operation_id)
+      : await monerails.getPayout(payment.provider_operation_id);
+    await settleProviderOperation(payment, operation);
+    return ownedPayment(payment.user_id, payment.id);
+  }
+  async function verifyPaymentPin(userId, pin) {
+    if (typeof pin !== "string" || !/^\d{6}$/.test(pin))
+      throw new ApiError(400, "Payment PIN must contain six digits.");
+    if (typeof env.FAMINA_PIN_PEPPER !== "string" || Buffer.byteLength(env.FAMINA_PIN_PEPPER) < 32)
+      throw new ApiError(503, "Payment PIN authorization is not configured.");
+    const record = await db.rpc("famipay_pin_attempt", { p_user: userId }, null, true);
+    if (!record || record.allowed !== true) throw new ApiError(429, "Payment PIN is locked. Try again later.");
+    if (!/^[a-f0-9]{128}$/.test(record.pin_hash || "") ||
+      !/^[a-f0-9]{32}$/.test(record.pin_salt || ""))
+      throw new ApiError(409, "Payment PIN is unavailable.");
+    const hash = await scrypt(
+      crypto.createHmac("sha256", env.FAMINA_PIN_PEPPER).update(pin).digest(),
+      Buffer.from(record.pin_salt, "hex"), 64,
+      { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
+    );
+    if (!crypto.timingSafeEqual(hash, Buffer.from(record.pin_hash, "hex")))
+      throw new ApiError(403, "Incorrect payment PIN.");
+    return record.pin_hash;
+  }
+  app.post("/api/payments/:provider", role("customer"), run(async (req, res) => {
+    if (req.params.provider !== "moov_money")
+      throw new ApiError(404, "This payment provider is not available.");
+    if (!sandboxPaymentsEnabled)
+      throw new ApiError(503, "Moov Money sandbox payments are not configured.");
+    const direction = req.body.direction;
+    if (!["deposit", "withdrawal"].includes(direction))
+      throw new ApiError(400, "Choose deposit or withdrawal.");
+    const amount = integer(req.body.amount, 100, 1000000);
+    const fee = paymentFee(direction, amount);
+    if (fee === null || (direction === "deposit" && amount <= fee))
+      throw new ApiError(400, "The payment amount is not supported.");
+    const phone = chadPhone(req.body.phone);
+    if (!phone) throw new ApiError(400, "Enter a valid Chad mobile number.");
+    const customerName = displayName(req.user);
+    const recipientName = direction === "withdrawal"
+      ? text(req.body.recipient_name, 80)
+      : customerName;
+    if (recipientName.length < 2)
+      throw new ApiError(409, "Complete your account name before making a payment.");
+    const idempotencyKey = req.get("Idempotency-Key");
+    if (typeof idempotencyKey !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey))
+      throw new ApiError(400, "A unique transaction key is required.");
+    const payment = await db.rpc("famipay_sandbox_create_intent", {
+      p_user: req.user.id,
+      p_direction: direction,
+      p_amount: amount,
+      p_fee: fee,
+      p_recipient: phone,
+      p_idempotency_key: idempotencyKey,
+    }, null, true);
+    const totalDebit = direction === "withdrawal" ? amount + fee : amount;
+    res.status(201).set("Cache-Control", "no-store").json({
+      payment: paymentView(payment),
+      quote: {
+        amount, fee, currency: "XAF", total_debit: totalDebit,
+        wallet_credit: direction === "deposit" ? amount - fee : null,
+      },
+      sandbox: true,
+    });
+  }));
+  app.post("/api/payments/:paymentId/authorize", role("customer"), run(async (req, res) => {
+    if (!sandboxPaymentsEnabled)
+      throw new ApiError(503, "Moov Money sandbox payments are not configured.");
+    const paymentId = uuid(req.params.paymentId);
+    const current = await ownedPayment(req.user.id, paymentId);
+    if (current.status !== "initiated") {
+      res.set("Cache-Control", "no-store").json({ payment: paymentView(current), sandbox: true });
+      return;
+    }
+    const recipientName = current.direction === "withdrawal"
+      ? text(req.body.recipient_name, 80)
+      : displayName(req.user);
+    if (recipientName.length < 2)
+      throw new ApiError(409, "Complete your account name before making a payment.");
+    const pinHash = await verifyPaymentPin(req.user.id, req.body.payment_pin);
+    await db.rpc("famipay_sandbox_authorize_payment", {
+      p_user: req.user.id, p_payment_id: paymentId, p_expected_pin_hash: pinHash,
+    }, null, true);
+    const claimed = await db.rpc("famipay_sandbox_claim_payment", {
+      p_user: req.user.id, p_payment_id: paymentId,
+    }, null, true);
+    if (!claimed?.claimed) {
+      res.status(409).set("Cache-Control", "no-store").json({
+        payment: paymentView(claimed?.payment), sandbox: true,
+      });
+      return;
+    }
+    const payment = claimed.payment;
+    const fee = paymentFee(payment.direction, payment.amount);
+    try {
+      const providerOperation = payment.direction === "deposit"
+        ? await monerails.createCollection({
+          amount: payment.amount, phone: payment.recipient, customerName: recipientName,
+          clientReference: payment.client_reference,
+          idempotencyKey: payment.idempotency_key,
+          metadata: { famipay_payment_id: payment.id, sandbox: true },
+        })
+        : await monerails.createPayout({
+          amount: payment.amount, phone: payment.recipient,
+          recipientName,
+          clientReference: payment.client_reference,
+          idempotencyKey: payment.idempotency_key,
+          metadata: { famipay_payment_id: payment.id, sandbox: true },
+        });
+      const registered = await db.rpc("famipay_sandbox_register_provider_operation", {
+        p_payment_id: payment.id,
+        p_provider_id: providerOperation.id,
+        p_status: providerOperation.status,
+        p_amount: providerOperation.amount,
+        p_fee: providerOperation.fee ?? fee,
+        p_currency: providerOperation.currency,
+        p_operator: providerOperation.operator,
+        p_country: providerOperation.country,
+        p_client_reference: providerOperation.clientReference,
+        p_recipient: providerOperation.phone,
+        p_livemode: providerOperation.livemode,
+      }, null, true);
+      if (registered?.registered === false) {
+        res.status(202).set("Cache-Control", "no-store").json({
+          payment: paymentView(await ownedPayment(req.user.id, payment.id)),
+          sandbox: true, reconciliation_required: true,
+        });
+        return;
+      }
+      const events = await db.rows("famipay_monerails_sandbox_events",
+        "select=event_id&provider_id=eq." + providerOperation.id +
+        "&processing_status=in.(received,unmatched,retry)&limit=20", null, true);
+      for (const event of events)
+        await db.rpc("famipay_sandbox_reconcile_event", { p_event_id: event.event_id }, null, true);
+      if (["succeeded", "failed", "expired"].includes(providerOperation.status)) {
+        const verified = payment.direction === "deposit"
+          ? await monerails.getCollection(providerOperation.id)
+          : await monerails.getPayout(providerOperation.id);
+        await settleProviderOperation(payment, verified);
+      }
+      const updated = await ownedPayment(req.user.id, payment.id);
+      res.status(202).set("Cache-Control", "no-store").json({
+        payment: paymentView(updated), sandbox: true,
+      });
+    } catch (error) {
+      await db.rpc("famipay_sandbox_mark_uncertain", {
+        p_payment_id: payment.id, p_error_code: "provider_request_failed",
+      }, null, true);
+      throw new ApiError(503, "The provider outcome is uncertain. This payment is held for reconciliation; do not retry it.");
+    }
+  }));
+  app.get("/api/payments/:paymentId", role("customer"), run(async (req, res) => {
+    const payment = await ownedPayment(req.user.id, uuid(req.params.paymentId));
+    let updated = payment;
+    if (sandboxPaymentsEnabled && payment.provider_operation_id) {
+      try {
+        updated = await refreshProviderPayment(payment);
+      } catch {
+        throw new ApiError(503, "Payment status is temporarily unavailable; no new payment was created.");
+      }
+    }
+    res.set("Cache-Control", "no-store").json({
+      payment: paymentView(updated), sandbox: true,
+    });
+  }));
   app.get(
     "/api/admin/identity-verifications",
     role("admin"),

@@ -4,6 +4,9 @@ const { createApp } = require("./platform/app");
 const { ApiError, createSupabase } = require("./platform/supabase");
 const { roadRoute } = require("./platform/routing");
 const { providers } = require("./platform/payments");
+const { promisify } = require("node:util");
+const crypto = require("node:crypto");
+const scrypt = promisify(crypto.scrypt);
 const id = "00000000-0000-4000-8000-000000000001";
 test("trusted frontend can preflight PATCH profile updates", async () => {
   const server = createApp({
@@ -59,6 +62,129 @@ test("Monerails webhook bypasses customer authentication but stays disabled with
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("sandbox Moov payment intents use server fees, PIN authorization, and provider idempotency", async () => {
+      const pepper = "payment-test-pepper-0123456789abcdef";
+      const salt = Buffer.from("0123456789abcdef");
+      const pin = "123456";
+      const hash = await scrypt(
+        crypto.createHmac("sha256", pepper).update(pin).digest(),
+        salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
+      );
+      const paymentId = "10000000-0000-4000-8000-000000000001";
+      const providerId = "20000000-0000-4000-8000-000000000001";
+      const calls = [];
+      let payment;
+      const db = {
+        configured: true,
+        authenticate: async () => ({
+          id, role: "customer", name: "Ada Customer", onboarding_complete: true,
+        }),
+        rpc: async (name, args) => {
+          calls.push({ name, args });
+          if (name === "famipay_sandbox_create_intent") {
+            payment = {
+              id: paymentId, user_id: id, direction: args.p_direction,
+              amount: args.p_amount, fee: args.p_fee, recipient: args.p_recipient,
+              idempotency_key: args.p_idempotency_key, client_reference: "fp_" + "a".repeat(32),
+              currency: "XAF", service: "mobile_money", environment: "test",
+              status: "initiated",
+            };
+            return payment;
+          }
+          if (name === "famipay_sandbox_owned_payment") return { payment };
+          if (name === "famipay_pin_attempt") return {
+            allowed: true, pin_hash: hash.toString("hex"), pin_salt: salt.toString("hex"),
+          };
+          if (name === "famipay_sandbox_authorize_payment") {
+            payment = { ...payment, status: "authorized" };
+            return payment;
+          }
+          if (name === "famipay_sandbox_claim_payment") {
+            payment = { ...payment, status: "pending" };
+            return { claimed: true, payment };
+          }
+          if (name === "famipay_sandbox_register_provider_operation") {
+            payment = { ...payment, provider_operation_id: args.p_provider_id };
+            return { registered: true };
+          }
+          return {};
+        },
+        rows: async () => [],
+      };
+      let providerCalls = 0;
+      const server = createApp({
+        env: {
+          FAMINA_PIN_PEPPER: pepper,
+          FAMIPAY_SANDBOX_PAYMENTS: "true",
+          MONERAILS_MODE: "test",
+          MONERAILS_API_URL: "https://api.monerails.com/v1",
+          MONERAILS_API_KEY: "mr_test_12345678",
+          MONERAILS_WEBHOOK_SECRET: "whsec_" + "s".repeat(32),
+          MONERAILS_DEPOSIT_FEE_BPS: "50",
+          MONERAILS_WITHDRAWAL_FEE_BPS: "350",
+          SUPABASE_SERVICE_ROLE_KEY: "server-only",
+        },
+        db,
+        fetch: async (url, options) => {
+          providerCalls++;
+          assert.equal(url, "https://api.monerails.com/v1/collections");
+          assert.equal(options.headers.Authorization, "Bearer mr_test_12345678");
+          const request = JSON.parse(options.body);
+          assert.equal(request.amount, 5000);
+          assert.equal(request.currency, "XAF");
+          assert.equal(request.operator, "MOOV");
+          assert.equal(request.phone, "23500000001");
+          return Response.json({
+            id: providerId, object: "collection", livemode: false, status: "pending",
+            amount: 5000, currency: "XAF", operator: "MOOV",
+            customer: { country: "TD", phone: "23500000001" },
+            client_reference: payment.client_reference,
+          });
+
+        },
+      }).listen(0, "127.0.0.1");
+      await new Promise(resolve => server.once("listening", resolve));
+      const base = "http://127.0.0.1:" + server.address().port;
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer valid",
+        "Idempotency-Key": "30000000-0000-4000-8000-000000000001",
+      };
+      try {
+        const intentResponse = await fetch(base + "/api/payments/moov_money", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ direction: "deposit", phone: "+235 00 000 00 1", amount: 5000 }),
+        });
+        assert.equal(intentResponse.status, 201);
+        const intent = await intentResponse.json();
+        assert.equal(intent.payment.fee, 25);
+        assert.equal(intent.quote.wallet_credit, 4975);
+        assert.equal(intent.sandbox, true);
+        assert.equal(providerCalls, 0);
+
+        const authorize = () => fetch(base + `/api/payments/${paymentId}/authorize`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ payment_pin: pin }),
+        });
+        const started = await authorize();
+        assert.equal(started.status, 202);
+        const pending = await started.json();
+        assert.equal(pending.payment.status, "pending");
+        assert.equal(pending.payment.sandbox, true);
+        assert.equal(providerCalls, 1);
+
+        const duplicate = await authorize();
+        assert.equal(duplicate.status, 200);
+        assert.equal((await duplicate.json()).payment.status, "pending");
+        assert.equal(providerCalls, 1);
+        assert.equal(calls.find(call => call.name === "famipay_sandbox_create_intent").args.p_fee, 25);
+      } finally {
+        await new Promise(resolve => server.close(resolve));
+      }
 });
 
 test("unapproved cart items remain visible and removable without inventing a price", async () => {
@@ -520,5 +646,78 @@ test("unconfigured API starts but fails closed for business operations", async (
     assert.equal((await fetch(base + "/api/orders")).status, 401);
   } finally {
     await new Promise((r) => server.close(r));
+  }
+});
+
+test("valid signed Monerails webhooks bypass Firebase auth and invoke durable reconciliation", async () => {
+  const secret = "whsec_" + "w".repeat(32);
+  const calls = [];
+  const db = {
+    configured: true,
+    authenticate: async () => { throw new ApiError(401, "Please sign in."); },
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      return name === "famipay_sandbox_record_webhook"
+        ? { received: true, duplicate: false }
+        : { settled: true, status: "successful" };
+    },
+  };
+  const server = createApp({
+    env: { MONERAILS_MODE: "test", MONERAILS_WEBHOOK_SECRET: secret },
+    db,
+  }).listen(0, "127.0.0.1");
+  await new Promise(resolve => server.once("listening", resolve));
+  const base = "http://127.0.0.1:" + server.address().port;
+  const eventId = "40000000-0000-4000-8000-000000000001";
+  const providerId = "20000000-0000-4000-8000-000000000001";
+  const event = {
+    id: eventId,
+    object: "event",
+    livemode: false,
+    type: "collection.succeeded",
+    data: {object: {
+      id: providerId,
+      object: "collection",
+      livemode: false,
+      status: "succeeded",
+      amount: 5000,
+      fee: 250,
+      currency: "XAF",
+      operator: "MOOV",
+      customer: {country: "TD", phone: "23500000001"},
+      client_reference: "fp_" + "a".repeat(32),
+    }},
+  };
+  const rawBody = JSON.stringify(event);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = crypto.createHmac("sha256", secret)
+    .update(`${timestamp}.`).update(rawBody).digest("hex");
+  const headers = {
+    "Content-Type": "application/json",
+    "Monerail-Signature": `t=${timestamp},v1=${signature}`,
+    "Monerail-Event-Id": eventId,
+    "Monerail-Event-Type": event.type,
+  };
+  try {
+    const invalid = await fetch(base + "/api/webhooks/monerails", {
+      method: "POST",
+      headers: {...headers, "Monerail-Signature": `t=${timestamp},v1=${"0".repeat(64)}`},
+      body: rawBody,
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal(calls.length, 0);
+    const response = await fetch(base + "/api/webhooks/monerails", {
+      method: "POST", headers, body: rawBody,
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {received: true, sandbox: true});
+    assert.deepEqual(calls.map(call => call.name), [
+      "famipay_sandbox_record_webhook", "famipay_sandbox_reconcile_event",
+    ]);
+    assert.equal(calls[0].args.p_recipient, "23500000001");
+    assert.equal(calls[0].args.p_fee, 250);
+    assert.equal(calls[1].args.p_event_id, eventId);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
   }
 });
