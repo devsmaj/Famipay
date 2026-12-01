@@ -1815,7 +1815,17 @@
         "No successful payment is recorded by this screen.": "No successful payment is recorded by this screen.",
         "Try Airtime again": "Try Airtime again",
         "Airtel Chad": "Airtel Chad",
-        "Moov Africa": "Moov Africa"
+        "Moov Africa": "Moov Africa",
+        "Enter a valid 8-digit Chad phone number (+235).": "Enter a valid 8-digit Chad phone number (+235).",
+        "Select a valid 8-digit Chad phone number.": "Select a valid 8-digit Chad phone number.",
+        "Contact picker unavailable here. Enter the number manually in the field.": "Contact picker unavailable here. Enter the number manually in the field.",
+        "Contact selection cancelled. You can enter the number manually.": "Contact selection cancelled. You can enter the number manually.",
+        "Contact number selected.": "Contact number selected.",
+        "Me": "Me",
+        "Registered number": "Registered number",
+        "Recent": "Recent",
+        "Recently used": "Recently used",
+        "No registered or recent numbers available.": "No registered or recent numbers available."
     },
     "preserved": [
         "FA-MINNA Express",
