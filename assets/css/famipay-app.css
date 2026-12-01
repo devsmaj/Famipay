@@ -2184,3 +2184,14 @@ body.fp-app .fp-notifications-redesign{--fp-notif-green:#08795c;--fp-notif-ink:#
  .fp-service-header.fp-service-header-compact .fp-service-back,
  .fp-service-header.fp-service-header-compact .fp-service-history{height:40px;min-height:40px;max-height:40px;}
 }
+
+
+/* Preserve original header sizing on every other service screen */
+.fp-service-header:not(.fp-service-header-compact){
+  height:auto;min-height:calc(58px + env(safe-area-inset-top));
+  padding:calc(7px + env(safe-area-inset-top)) 12px 7px;
+}
+.fp-service-header:not(.fp-service-header-compact) .fp-service-back,
+.fp-service-header:not(.fp-service-header-compact) .fp-service-history{
+  height:auto;min-height:44px;max-height:none;
+}
