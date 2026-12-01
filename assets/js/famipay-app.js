@@ -3154,28 +3154,59 @@
             heading.append(element('p','MOBILE RECHARGE','fp-airtime-eyebrow'),element('h2','Stay connected'));
             heading.append(element('p','Recharge an Airtel Chad or Moov Africa number.','fp-airtime-subtitle'));
             page.append(heading);
-            const providerBlock=element('section',null,'fp-airtime-section');
-            providerBlock.append(element('h3','Mobile network'));
-            const providers=element('div',null,'fp-airtime-providers');
-            [['airtel','Airtel Chad'],['moov','Moov Africa']].forEach(([key,label])=>{
-                const button=element('button',null,'fp-airtime-provider'+(state.provider===key?' is-selected':''));
-                button.type='button';button.setAttribute('aria-pressed',String(state.provider===key));
-                const wordmark=document.createElement('img');wordmark.className='fp-airtime-logo fp-airtime-logo-'+key;wordmark.alt=label+' logo';wordmark.src=key==='airtel'?'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg':'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa.jpg';wordmark.loading='eager';
-                const copy=element('strong',label);
-                button.append(wordmark,copy);
-                button.onclick=()=>{state.provider=key;providers.querySelectorAll('button').forEach(node=>{const active=node===button;node.classList.toggle('is-selected',active);node.setAttribute('aria-pressed',String(active));});};
-                providers.append(button);
-            });
-            providerBlock.append(providers);page.append(providerBlock);
-            const phoneBlock=element('section',null,'fp-airtime-section');
-            phoneBlock.append(element('label','Phone number','fp-airtime-label'));
-            const phoneWrap=element('div',null,'fp-airtime-phone');
-            phoneWrap.append(element('span','🇹🇩  +235','fp-airtime-prefix'));
-            const phone=document.createElement('input');phone.type='tel';phone.inputMode='numeric';phone.autocomplete='tel-national';phone.maxLength=8;phone.placeholder='XX XX XX XX';phone.setAttribute('aria-label','Chad phone number');phone.value=state.phone;
-            phone.oninput=()=>{state.phone=phone.value.replace(/\D/g,'').slice(0,8);phone.value=state.phone;};
-            const contacts=element('button','Contacts','fp-airtime-contact');contacts.type='button';contacts.onclick=async()=>{if(!('contacts' in navigator&&'ContactsManager' in window)){phoneBlock.querySelector('.fp-airtime-contact-note')?.remove();phoneBlock.append(element('small','Contact picker is not supported on this device.','fp-airtime-contact-note'));return;}try{const found=await navigator.contacts.select(['tel'],{multiple:false});const digits=String(found?.[0]?.tel?.[0]||'').replace(/\D/g,'');state.phone=digits.startsWith('235')?digits.slice(3).slice(-8):digits.slice(-8);phone.value=state.phone;}catch{}};
-            phoneWrap.append(phone,contacts);phoneBlock.append(phoneWrap);
-            const own=element('label',null,'fp-airtime-own');const ownCheck=document.createElement('input');ownCheck.type='checkbox';ownCheck.onchange=()=>{const user=window.Famina?.user||{};const digits=String(user.phone||user.phone_number||'').replace(/\D/g,'');state.phone=digits.startsWith('235')?digits.slice(3).slice(-8):digits.slice(-8);phone.value=state.phone;};own.append(ownCheck,element('span','Recharge my number'));phoneBlock.append(own);page.append(phoneBlock);
+            const phoneBlock=element('section',null,'fp-airtime-section fp-airtime-recipient-section');
+            const rowShell=element('div',null,'fp-airtime-number-shell');
+            const phoneWrap=element('div',null,'fp-airtime-number-row');
+            const networkTrigger=document.createElement('button');networkTrigger.type='button';networkTrigger.className='fp-airtime-network-trigger';networkTrigger.setAttribute('aria-label','Choose mobile network');networkTrigger.setAttribute('aria-expanded','false');
+            const networkLogo=document.createElement('img');networkLogo.className='fp-airtime-network-logo';networkLogo.alt='Airtel Chad';networkLogo.src='https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg';
+            const networkChevron=svgIcon('chevron-down');networkTrigger.append(networkLogo,networkChevron);
+            const country=element('span','+235','fp-airtime-country-code');
+            const phone=document.createElement('input');phone.type='tel';phone.inputMode='numeric';phone.autocomplete='tel-national';phone.maxLength=11;phone.placeholder='XX XX XX XX';phone.setAttribute('aria-label','Chad mobile number');phone.value='';
+            const savedTrigger=document.createElement('button');savedTrigger.type='button';savedTrigger.className='fp-airtime-saved-trigger';savedTrigger.setAttribute('aria-label','Registered and recent numbers');savedTrigger.setAttribute('aria-expanded','false');savedTrigger.append(svgIcon('chevron-down'));
+            const contactTrigger=document.createElement('button');contactTrigger.type='button';contactTrigger.className='fp-airtime-contact-avatar';contactTrigger.setAttribute('aria-label','Choose from contacts');contactTrigger.append(svgIcon('user-round'));
+            phoneWrap.append(networkTrigger,country,phone,savedTrigger,contactTrigger);
+            const networkMenu=element('div',null,'fp-airtime-popover fp-airtime-network-menu');networkMenu.hidden=true;
+            const savedMenu=element('div',null,'fp-airtime-popover fp-airtime-saved-menu');savedMenu.hidden=true;
+            const phoneError=element('p','','fp-airtime-phone-error');phoneError.setAttribute('role','alert');
+            const contactNote=element('p','','fp-airtime-contact-note');contactNote.setAttribute('role','status');
+            rowShell.append(phoneWrap,networkMenu,savedMenu);
+            phoneBlock.append(rowShell,phoneError,contactNote);page.append(phoneBlock);
+            const networks=[
+                {id:'airtel',name:'Airtel Chad',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg'},
+                {id:'moov',name:'Moov Africa',logo:'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa.jpg'}
+            ];
+            const formatChadNumber=value=>String(value||'').replace(/\D/g,'').slice(0,8).replace(/(\d{2})(?=\d)/g,'$1 ').trim();
+            const normaliseChadNumber=value=>{let digits=String(value||'').replace(/\D/g,'');if(digits.startsWith('235'))digits=digits.slice(3);return digits.length===8?digits:'';};
+            const setPhone=value=>{state.phone=normaliseChadNumber(value)||String(value||'').replace(/\D/g,'').slice(-8);phone.value=formatChadNumber(state.phone);phoneError.textContent='';};
+            const closeMenus=()=>{networkMenu.hidden=true;savedMenu.hidden=true;networkTrigger.setAttribute('aria-expanded','false');savedTrigger.setAttribute('aria-expanded','false');};
+            const toggleMenu=(which)=>{const open=which==='network'?networkMenu:savedMenu;const other=which==='network'?savedMenu:networkMenu;const trigger=which==='network'?networkTrigger:savedTrigger;const wasOpen=!open.hidden;closeMenus();if(!wasOpen){open.hidden=false;trigger.setAttribute('aria-expanded','true');}};
+            const renderNetworkMenu=()=>{networkMenu.replaceChildren();networks.forEach(item=>{const option=document.createElement('button');option.type='button';option.className='fp-airtime-menu-option'+(state.provider===item.id?' is-selected':'');const logo=document.createElement('img');logo.src=item.logo;logo.alt='';logo.loading='eager';option.append(logo,element('strong',item.name));if(state.provider===item.id)option.append(svgIcon('check'));option.onclick=()=>{state.provider=item.id;networkLogo.src=item.logo;networkLogo.alt=item.name;closeMenus();renderNetworkMenu();};networkMenu.append(option);});};
+            networkTrigger.onclick=()=>toggleMenu('network');
+            savedTrigger.onclick=()=>{renderSavedNumbers();toggleMenu('saved');};
+            const getRecentNumbers=()=>{try{return JSON.parse(sessionStorage.getItem('famipay-airtime-recent-numbers')||'[]').filter(x=>/^\d{8}$/.test(x));}catch{return[];}};
+            const renderSavedNumbers=()=>{
+                savedMenu.replaceChildren();
+                const user=window.Famina?.user||{};const registered=normaliseChadNumber(user.phone||user.phone_number||'');
+                const entries=[];
+                if(registered)entries.push({phone:registered,label:'Me',description:'Registered number'});
+                getRecentNumbers().filter(n=>n!==registered).slice(0,5).forEach(n=>entries.push({phone:n,label:'Recent',description:'Recently used'}));
+                if(!entries.length)savedMenu.append(element('p','No registered or recent numbers available.','fp-airtime-menu-empty'));
+                entries.forEach(item=>{const option=document.createElement('button');option.type='button';option.className='fp-airtime-menu-option fp-airtime-number-option';option.append(element('span',item.label,'fp-airtime-number-tag'),element('strong','+235 '+formatChadNumber(item.phone)),element('small',item.description));option.onclick=()=>{setPhone(item.phone);closeMenus();};savedMenu.append(option);});
+            };
+            renderNetworkMenu();
+            phone.oninput=()=>{state.phone=phone.value.replace(/\D/g,'').slice(0,8);const formatted=formatChadNumber(state.phone);if(phone.value!==formatted)phone.value=formatted;phoneError.textContent='';};
+            phone.addEventListener('blur',()=>{if(state.phone.length===8){try{const recent=getRecentNumbers().filter(n=>n!==state.phone);sessionStorage.setItem('famipay-airtime-recent-numbers',JSON.stringify([state.phone,...recent].slice(0,6)));}catch{}}});
+            document.addEventListener('click',event=>{if(!rowShell.contains(event.target))closeMenus();},{once:false});
+            const fillFromContact=contact=>{const raw=Array.isArray(contact?.tel)?contact.tel[0]:contact?.tel||contact?.phoneNumber||'';const digits=String(raw).replace(/\D/g,'');const number=normaliseChadNumber(digits);if(!number){contactNote.textContent='Select a valid 8-digit Chad phone number.';return;}setPhone(number);contactNote.textContent=contact?.name?String(contact.name):'Contact number selected.';};
+            contactTrigger.onclick=async()=>{
+                contactNote.textContent='';
+                try{
+                    if(window.FaminaNativeContacts?.pickPhoneNumber){const picked=await window.FaminaNativeContacts.pickPhoneNumber();if(picked?.phoneNumber)fillFromContact({tel:picked.phoneNumber,name:picked.name});return;}
+                    if(navigator.contacts?.select){const found=await navigator.contacts.select(['name','tel'],{multiple:false});if(found?.length)fillFromContact(found[0]);return;}
+                    contactNote.textContent='Contact picker unavailable here. Enter the number manually in the field.';
+                    phone.focus();
+                }catch(error){if(error?.message)contactNote.textContent='Contact selection cancelled. You can enter the number manually.';}
+            };
             const amountBlock=element('section',null,'fp-airtime-section');amountBlock.append(element('h3','Recharge amount'));
             const amountWrap=element('div',null,'fp-airtime-amount');
             const amount=document.createElement('input');amount.type='number';amount.inputMode='numeric';amount.min='100';amount.max='500000';amount.step='1';amount.value=state.amount;amount.setAttribute('aria-label','Recharge amount in FCFA');amount.oninput=()=>{state.amount=amount.value;quick.querySelectorAll('button').forEach(b=>b.classList.toggle('is-selected',b.dataset.amount===state.amount));};
