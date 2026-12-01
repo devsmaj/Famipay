@@ -16,7 +16,6 @@ public class FamipayContactsPlugin extends Plugin {
     @com.getcapacitor.PluginMethod
     public void pickPhoneNumber(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
-        intent.setType(ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE);
         startActivityForResult(call, intent, "contactPhonePicked");
     }
 
