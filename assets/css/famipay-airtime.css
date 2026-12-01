@@ -1,0 +1,28 @@
+/* FAMIPAY Airtime — focused, edge-to-edge recharge experience */
+.fp-airtime-page{--airtime-green:#00865F;--airtime-ink:#183b30;--airtime-muted:#718078;display:flex;flex-direction:column;gap:22px;width:100%;max-width:760px;min-height:calc(100dvh - 58px);margin:0 auto;padding:18px clamp(16px,4vw,28px) calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;background:#fff;color:var(--airtime-ink)}
+.fp-airtime-heading{display:grid;gap:5px}.fp-airtime-eyebrow{margin:0;color:var(--airtime-green);font-size:11px;font-weight:800;letter-spacing:.13em}.fp-airtime-heading h2{margin:0;font-size:25px;line-height:1.15;letter-spacing:-.7px;font-weight:750}.fp-airtime-subtitle{margin:0;color:var(--airtime-muted);font-size:14px;line-height:1.5}
+.fp-airtime-section{display:grid;gap:12px}.fp-airtime-section h3{margin:0;font-size:16px;font-weight:700}.fp-airtime-providers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fp-airtime-provider{display:flex;align-items:center;gap:11px;min-height:76px;padding:13px;border:1px solid #edf1ef;border-radius:17px;background:#fff;color:var(--airtime-ink);text-align:left;transition:border-color .15s,background .15s}
+.fp-airtime-provider.is-selected{border:1.7px solid var(--airtime-green);background:#f0faf5;box-shadow:0 0 0 2px #00865f12}.fp-airtime-provider strong{font-size:14px;line-height:1.25}
+.fp-airtime-wordmark{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:13px;color:#fff;font-size:25px;font-weight:850;letter-spacing:-1px}
+.fp-airtime-airtel{background:#e4002b}.fp-airtime-moov{background:#0066a6}
+.fp-airtime-phone,.fp-airtime-amount{display:flex;align-items:center;gap:10px;min-height:58px;padding:0 14px;border:1px solid #e8eeeb;border-radius:15px;background:#fff;box-sizing:border-box}
+.fp-airtime-prefix{flex:none;padding-right:12px;border-right:1px solid #e7ece9;font-size:15px;font-weight:650;white-space:nowrap}
+.fp-airtime-phone input,.fp-airtime-amount input{width:100%;min-width:0;min-height:54px;padding:0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:var(--airtime-ink);font:inherit;font-size:18px}
+.fp-airtime-phone input::placeholder{color:#a6b0aa}.fp-airtime-contact{flex:none;border:0;background:transparent;color:var(--airtime-green);font-size:12px;font-weight:750}
+.fp-airtime-own{display:flex;align-items:center;gap:9px;color:#596a61;font-size:13px}.fp-airtime-own input{width:18px;height:18px;accent-color:var(--airtime-green)}
+.fp-airtime-amount input{font-size:21px;font-weight:650}.fp-airtime-amount>span{color:var(--airtime-muted);font-weight:700}
+.fp-airtime-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.fp-airtime-quick-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:68px;border:1px solid #edf1ef;border-radius:14px;background:#fff;color:var(--airtime-ink);font-size:17px;font-weight:750}
+.fp-airtime-quick-button small{font-size:11px;font-weight:500;color:var(--airtime-muted)}
+.fp-airtime-quick-button.is-selected{border:1.6px solid var(--airtime-green);background:#eaf7f1;color:var(--airtime-green)}
+.fp-airtime-wallet{display:flex;align-items:center;gap:12px;padding:15px 2px;border-top:1px solid #f0f3f1;border-bottom:1px solid #f0f3f1}
+.fp-airtime-wallet-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#e9f7f1;color:var(--airtime-green);font-size:22px}
+.fp-airtime-wallet-name{font-size:15px;font-weight:750}.fp-airtime-wallet-state{margin-left:auto;color:var(--airtime-green);font-size:12px;font-weight:700}
+.fp-airtime-notice{margin:0;padding:12px 14px;border-radius:12px;background:#f5f8f6;color:#66756d;font-size:12px;line-height:1.5}
+.fp-airtime-footer{position:sticky;bottom:0;margin-top:auto;padding-top:4px;background:linear-gradient(180deg,#ffffffd9,#fff 28%)}
+.fp-airtime-continue{width:100%;min-height:54px;border:0;border-radius:15px;background:var(--airtime-green);color:#fff;font-size:16px;font-weight:750}
+.fp-airtime-review-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #eff3f1;font-size:13px}.fp-airtime-review-row span{color:var(--airtime-muted)}.fp-airtime-review-row strong{text-align:right}
+.app.fp-service-focused .fp-service-scroll:has(>.fp-airtime-page){padding:0!important;background:#fff}
+@media(max-width:380px){.fp-airtime-page{padding:14px 13px calc(20px + env(safe-area-inset-bottom));gap:18px}.fp-airtime-provider{padding:10px;gap:8px}.fp-airtime-provider strong{font-size:12px}.fp-airtime-wordmark{width:38px;height:38px}}
+@media(min-width:721px){.fp-airtime-page{padding-top:24px}}
