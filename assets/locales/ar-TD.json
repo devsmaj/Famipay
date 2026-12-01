@@ -1815,7 +1815,17 @@
         "No successful payment is recorded by this screen.": "لم تسجل هذه الشاشة أي دفعة ناجحة.",
         "Try Airtime again": "إعادة محاولة الشحن",
         "Airtel Chad": "Airtel Chad",
-        "Moov Africa": "Moov Africa"
+        "Moov Africa": "Moov Africa",
+        "Enter a valid 8-digit Chad phone number (+235).": "أدخل رقم هاتف تشاديًا صحيحًا من 8 أرقام (+235).",
+        "Select a valid 8-digit Chad phone number.": "اختر رقم هاتف تشاديًا صحيحًا من 8 أرقام.",
+        "Contact picker unavailable here. Enter the number manually in the field.": "اختيار جهات الاتصال غير متاح هنا. أدخل الرقم يدويًا في الحقل.",
+        "Contact selection cancelled. You can enter the number manually.": "تم إلغاء اختيار جهة الاتصال. يمكنك إدخال الرقم يدويًا.",
+        "Contact number selected.": "تم اختيار رقم جهة الاتصال.",
+        "Me": "أنا",
+        "Registered number": "الرقم المسجل",
+        "Recent": "الأخيرة",
+        "Recently used": "مستخدم مؤخرًا",
+        "No registered or recent numbers available.": "لا توجد أرقام مسجلة أو حديثة."
     },
     "preserved": [
         "FA-MINNA Express",
