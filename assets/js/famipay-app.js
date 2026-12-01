@@ -3364,10 +3364,6 @@
         if (id === 'airtime') {
             const page = element('section', null, 'fp-airtime-page');
             const state = {provider:'airtel', phone:'', amount:'1000'};
-            const heading = element('div',null,'fp-airtime-heading');
-            heading.append(element('p','MOBILE RECHARGE','fp-airtime-eyebrow'),element('h2','Stay connected'));
-            heading.append(element('p','Recharge an Airtel Chad or Moov Africa number.','fp-airtime-subtitle'));
-            page.append(heading);
             const phoneBlock=element('section',null,'fp-airtime-section fp-airtime-recipient-section');
             const rowShell=element('div',null,'fp-airtime-number-shell');
             const phoneWrap=element('div',null,'fp-airtime-number-row');
@@ -3428,7 +3424,7 @@
             const quick=element('div',null,'fp-airtime-quick');
             [100,200,500,1000,2000,5000].forEach(value=>{const button=element('button',value.toLocaleString('en-US'),'fp-airtime-quick-button'+(String(value)===state.amount?' is-selected':''));button.type='button';button.dataset.amount=String(value);button.append(element('small','FCFA'));button.onclick=()=>{state.amount=String(value);amount.value=state.amount;quick.querySelectorAll('button').forEach(b=>b.classList.toggle('is-selected',b===button));};quick.append(button);});
             amountBlock.append(quick);page.append(amountBlock);
-            const wallet=element('div',null,'fp-airtime-wallet');wallet.append(element('span','▣','fp-airtime-wallet-icon'),element('span','FAMIPAY Wallet','fp-airtime-wallet-name'),element('span','Selected','fp-airtime-wallet-state'));page.append(wallet);
+            const wallet=element('div',null,'fp-airtime-wallet');const walletLogo=document.createElement('img');walletLogo.src='assets/branding/famipay-mark.svg';walletLogo.alt='FAMIPAY';walletLogo.className='fp-airtime-wallet-icon';wallet.append(walletLogo,element('span','FAMIPAY Wallet','fp-airtime-wallet-name'),element('span','Selected','fp-airtime-wallet-state'));page.append(wallet);
             const notice=element('p','Live airtime provider integration is not enabled. You can review the details, but no payment or recharge can be submitted yet.','fp-airtime-notice');page.append(notice);
             const footer=element('div',null,'fp-airtime-footer');const next=element('button','Continue','fp-airtime-continue');next.type='button';next.onclick=()=>{if(!/^\d{8}$/.test(state.phone)){phoneError.textContent=translateText('Enter a valid 8-digit Chad phone number (+235).');phone.focus();return;}if(!/^\d+$/.test(state.amount)||Number(state.amount)<100){notice.textContent=translateText('Enter a valid 8-digit Chad number and an amount of at least 100 FCFA.');return;}try{sessionStorage.setItem('famipay-airtime-draft',JSON.stringify({provider:state.provider,phone:state.phone,amount:Number(state.amount)}));}catch{}navigate('airtime-review');};footer.append(next);page.append(footer);container.append(page);return;
         }
