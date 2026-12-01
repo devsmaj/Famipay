@@ -385,6 +385,18 @@ function createApp({
     res.json({ ok: true, customer_id: legacyUser.id });
   }));
   app.use("/api", authenticate);
+  // No airtime/data provider contract is configured yet. Keep the endpoint authenticated
+  // and fail closed rather than returning demo bundles or accepting a client-supplied price.
+  app.get("/api/mobile-data/catalog", run(async (req, res) => {
+    const operator = typeof req.query.operator === "string" ? req.query.operator : "";
+    const category = typeof req.query.category === "string" ? req.query.category : "Popular";
+    if (!["airtel", "moov"].includes(operator))
+      throw new ApiError(400, "Unsupported Chad mobile network.");
+    if (!["Popular", "Daily", "Weekly", "Monthly", "Night"].includes(category))
+      throw new ApiError(400, "Unsupported data bundle category.");
+    res.set("Cache-Control", "no-store");
+    throw new ApiError(503, "Mobile data bundle provider is not configured.");
+  }));
   app.get("/api/identity/status", run(async (req,res) => {
     if (!req.user.onboarding_complete) throw new ApiError(403,"Complete account setup first.");
     const status = await db.rpc("famipay_identity_status", {p_user:req.user.id}, null, true);
