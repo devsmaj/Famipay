@@ -40,7 +40,7 @@ test('bundle cards display allowance, validity and FCFA price with a compact thr
  assert.match(styles,/\[dir="rtl"\] \.fp-mobile-data-number-row/);
 });
 test('Mobile Data catalog backend requires authentication and fails closed without provider credentials',()=>{
- assert.match(api,/app\.get\("\\\/api\\\/mobile-data\\\/catalog"/);
+ assert.match(api,/app\.get\("\/api\/mobile-data\/catalog"/);
  assert.match(api,/Unsupported Chad mobile network/);
  assert.match(api,/Mobile data bundle provider is not configured/);
 });
