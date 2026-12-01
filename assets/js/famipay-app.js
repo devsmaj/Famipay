@@ -3300,7 +3300,9 @@
             }
         } else {
             const screen = byId[screenId];
-            main.append(buildServiceHeader(screen));
+            const serviceHeader = buildServiceHeader(screen);
+            if (['send-money','bank-transfer','notifications'].includes(screenId)) serviceHeader.classList.add('fp-service-header-compact');
+            main.append(serviceHeader);
             const scroll = element('div', null, 'fp-service-scroll' + (['send-money','bank-transfer','notifications'].includes(screenId) ? ' fp-service-bleed' : ''));
             if (screenId === 'notifications') {
                 renderNotifications(scroll);
