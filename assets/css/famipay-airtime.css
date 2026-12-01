@@ -222,3 +222,20 @@ body.fp-app .fp-mobile-money-header{box-sizing:border-box;min-height:56px;paddin
 body.fp-app .fp-mobile-money-back{width:44px;height:44px;padding:0;margin:0;color:#173b30;}
 body.fp-app .fp-mobile-money-back svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 [dir="rtl"] .fp-mobile-money-back svg{transform:rotate(180deg);}
+
+/* Airtime recipient: compact reference-style row, no cropped brand marks. */
+body.fp-app .fp-airtime-page{padding-top:0;}
+body.fp-app .fp-airtime-number-row{min-height:70px;padding:0 2px;gap:6px;}
+body.fp-app .fp-airtime-network-trigger{gap:5px;padding:0;}
+body.fp-app .fp-airtime-network-logo{width:36px;height:36px;box-sizing:border-box;object-fit:contain;border-radius:50%;padding:5px;background:#fff;}
+body.fp-app .fp-airtime-network-logo[alt="Airtel Chad"]{border:1px solid #f1e4e4;}
+body.fp-app .fp-airtime-chevron{font-size:0;width:14px;height:18px;display:grid;place-items:center;}
+body.fp-app .fp-airtime-chevron::after{content:"";width:7px;height:7px;border-right:2px solid #89968f;border-bottom:2px solid #89968f;transform:rotate(45deg);margin-top:-4px;}
+body.fp-app [aria-expanded="true"]>.fp-airtime-chevron::after{transform:rotate(225deg);margin-top:4px;}
+body.fp-app .fp-airtime-country-code{font-size:15px;padding-inline-start:7px;}
+body.fp-app .fp-airtime-number-row>input{font-size:16px;min-width:0;padding:0!important;background:transparent!important;}
+body.fp-app .fp-airtime-saved-trigger{width:24px;padding:0;}
+body.fp-app .fp-airtime-contact-avatar{width:36px;height:36px;padding:0;}
+body.fp-app .fp-airtime-contact-avatar svg{width:24px;height:24px;}
+body.fp-app img.fp-airtime-wallet-icon{width:40px;height:40px;object-fit:contain;padding:0;background:transparent;}
+@media(max-width:360px){body.fp-app .fp-airtime-number-row{gap:4px;}body.fp-app .fp-airtime-number-row>input{font-size:14px;}body.fp-app .fp-airtime-country-code{font-size:13px;}}
