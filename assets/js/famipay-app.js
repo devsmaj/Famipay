@@ -129,6 +129,8 @@
         'Identity Verification': ['Full legal name', 'Document type', 'Document reference'],
     };
     const iconPaths = {
+        'shield-check': 'M12 2 3 6v6c0 5 4 8 9 10 5-2 9-5 9-10V6ZM8 12l3 3 5-6',
+        search: 'M21 21l-5-5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
         shield: 'M12 2 3 6v6c0 5 4 8 9 10 5-2 9-5 9-10V6ZM8 12l3 3 5-6',
         gauge: 'M3 18a9 9 0 1 1 18 0ZM12 13l4-5',
         receipt: 'M5 3h14v18l-4-3-3 3-3-3-4 3ZM8 8h8M8 12h8',
