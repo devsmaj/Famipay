@@ -77,6 +77,16 @@ function createApp({
     /^whsec_[A-Za-z0-9_-]{26,}$/.test(env.MONERAILS_WEBHOOK_SECRET || "") &&
     paymentFee("deposit", 100) !== null && paymentFee("withdrawal", 100) !== null &&
     Boolean(env.SUPABASE_SERVICE_ROLE_KEY);
+  if (env.FAMIPAY_SANDBOX_PAYMENTS === "true") {
+    const missing = [];
+    if (!monerails.enabled) missing.push("MONERAILS_MODE / MONERAILS_API_KEY / MONERAILS_API_URL");
+    if (!/^whsec_[A-Za-z0-9_-]{26,}$/.test(env.MONERAILS_WEBHOOK_SECRET || "")) missing.push("MONERAILS_WEBHOOK_SECRET");
+    if (paymentFee("deposit", 100) === null) missing.push("MONERAILS_DEPOSIT_FEE_BPS");
+    if (paymentFee("withdrawal", 100) === null) missing.push("MONERAILS_WITHDRAWAL_FEE_BPS");
+    if (!env.SUPABASE_SERVICE_ROLE_KEY) missing.push("SUPABASE_SERVICE_ROLE_KEY");
+    if (missing.length) console.warn("Sandbox payment configuration invalid or missing: " + missing.join(", "));
+    else console.info("Sandbox payment configuration validated");
+  }
   app.disable("x-powered-by");
   const origins = (
     env.FRONTEND_ORIGINS ||
