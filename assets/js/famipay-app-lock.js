@@ -47,7 +47,9 @@
         input.value=''; input.focus();
       } finally { busy=false; button.disabled=false; button.removeAttribute('aria-busy'); button.textContent=originalLabel; }
     });
-    card.append(brand,title,hint,input,button,status); overlay.append(card); document.body.append(overlay);\n    if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error));\n    input.focus();
+    card.append(brand,title,hint,input,button,status); overlay.append(card); document.body.append(overlay);
+    if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error));
+    input.focus();
   }
   function lockForReturn() {
     if (!savedUser()) return;
