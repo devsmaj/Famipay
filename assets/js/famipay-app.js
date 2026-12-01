@@ -1673,9 +1673,16 @@
         feedback.setAttribute('role','alert');
         feedback.setAttribute('aria-live','polite');
         const showFeedback=(message,type='error')=>{
+            feedback.textContent='';
+            feedback.hidden=true;
+            if(!message)return;
+            if(window.FaminaNotifications?.show) {
+                window.FaminaNotifications.show(translateText(message),type);
+                return;
+            }
             feedback.textContent=translateText(message);
             feedback.dataset.state=type;
-            feedback.hidden=!message;
+            feedback.hidden=false;
         };
         feedback.hidden=true;
         const save=element('button',translateText('Save changes'),'fp-me-save');
@@ -1763,8 +1770,9 @@
                 const {data:updated,error}=await client.auth.updateUser({data});if(error)throw error;
                 profileAuthMetadata={...profileAuthMetadata,...(updated?.user?.user_metadata||{}),...data};
                 if(window.Famina?.user)window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...data};
+                privateToast('Changes saved to your FAMIPAY account.');
                 navigate('profile-details');
-            }catch(error){feedback.textContent=error?.message||translateText('Could not save changes.');}
+            }catch(error){privateToast(error?.message||'Could not save changes.',true);}
             finally{save.disabled=false;}
         };
         page.append(form);
@@ -1808,10 +1816,14 @@
         page.append(benefits);
     }
     function privateToast(message, isError = false) {
+        if (window.FaminaNotifications?.show) {
+            window.FaminaNotifications.show(translateText(message), isError ? 'error' : 'success');
+            return;
+        }
         let toast = document.querySelector('.fp-private-toast');
         if (!toast) {
             toast = element('div', null, 'fp-private-toast');
-            toast.setAttribute('role', 'status');
+            toast.setAttribute('role', isError ? 'alert' : 'status');
             toast.setAttribute('aria-live', 'polite');
             document.body.append(toast);
         }
@@ -1940,12 +1952,16 @@
             input.onchange=()=>{
                 const file=input.files?.[0];input.value='';
                 if(!file)return;
-                if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2*1024*1024) {
-                    privateToast('Choose a JPG, PNG or WebP image under 2 MB.',true);return;
+                const extension=file.name?.split('.').pop()?.toLowerCase()||'';
+                const extensionTypes={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'};
+                const imageType=['image/jpeg','image/png','image/webp'].includes(file.type)?file.type:extensionTypes[extension];
+                if(!imageType||file.size>50*1024*1024) {
+                    privateToast('Choose a JPG, PNG or WebP image under 50 MB.',true);return;
                 }
                 if(sourceUrl)URL.revokeObjectURL(sourceUrl);
                 source=file;sourceUrl=URL.createObjectURL(file);
                 photo.onload=()=>{scale=1;offsetX=0;offsetY=0;apply();};
+                photo.onerror=()=>{privateToast('This image could not be opened. Choose a JPG, PNG or WebP photo.',true);closePicker();};
                 photo.src=sourceUrl;
                 controls.hidden=true;picker.hidden=false;
             };

@@ -1,6 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { createApp } = require("./platform/app");
 
 async function withServer(fn) {
@@ -144,4 +146,20 @@ test("profile metadata accepts and persists a FAMIPAY avatar storage URL", async
     assert.equal(writes.length, 1);
     assert.equal(writes[0].options.body.profile_metadata.avatar_url, avatarUrl);
   });
+});
+
+
+test("profile photos accept up to 50 MB and report validation at the top of the screen", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../assets/js/famipay-app.js"), "utf8");
+  assert.match(source, /file\.size>50\*1024\*1024/);
+  assert.match(source, /image under 50 MB/);
+  assert.match(source, /window\.FaminaNotifications\?\.show/);
+  assert.match(source, /photo\.onerror=/);
+});
+
+test("profile field and address saves use the shared top notification instead of an inline success card", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../assets/js/famipay-app.js"), "utf8");
+  assert.match(source, /window\.FaminaNotifications\.show\(translateText\(message\),type\)/);
+  assert.match(source, /privateToast\('Changes saved to your FAMIPAY account\.'\)/);
+  assert.match(source, /privateToast\(error\?\.message\|\|'Could not save changes\.',true\)/);
 });
