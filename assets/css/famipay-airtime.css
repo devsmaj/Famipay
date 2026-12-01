@@ -30,3 +30,42 @@
 .fp-airtime-logo{display:block;width:48px;height:44px;flex:none;object-fit:contain;border-radius:8px;background:#fff}
 .fp-airtime-logo-airtel{width:42px;height:44px}
 .fp-airtime-logo-moov{width:58px;height:42px}
+
+/* Airtime recipient selector — one aligned row; scoped only to the number field */
+.fp-airtime-recipient-section{gap:0}
+.fp-airtime-number-shell{position:relative;width:100%;z-index:5}
+.fp-airtime-number-row{display:flex;align-items:center;gap:8px;width:100%;min-height:76px;padding:0 13px;box-sizing:border-box;background:#fff;border-bottom:1px solid #edf1ef}
+.fp-airtime-network-trigger,.fp-airtime-saved-trigger,.fp-airtime-contact-avatar{display:flex;align-items:center;justify-content:center;flex:none;border:0;background:transparent;cursor:pointer}
+.fp-airtime-network-trigger{gap:6px;padding:5px 2px;color:#84928a}
+.fp-airtime-network-trigger svg,.fp-airtime-saved-trigger svg{width:17px;height:17px;stroke-width:2}
+.fp-airtime-network-logo{display:block;width:44px;height:44px;object-fit:contain;border-radius:50%;background:#fff}
+.fp-airtime-country-code{flex:none;padding-left:10px;border-left:1px solid #dce5e0;color:#145d45;font-size:16px;font-weight:750;white-space:nowrap}
+.fp-airtime-number-row>input{flex:1 1 auto;width:0;min-width:30px;height:48px;padding:0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#233c32;font:inherit;font-size:16px;letter-spacing:.15px}
+.fp-airtime-number-row>input::placeholder{color:#9aa69f}
+.fp-airtime-saved-trigger{width:27px;height:42px;color:#829189}
+.fp-airtime-contact-avatar{width:46px;height:46px;border-radius:50%;background:#00865F;color:white;transition:transform .15s,background .15s}
+.fp-airtime-contact-avatar:active{transform:scale(.94);background:#006e4d}
+.fp-airtime-contact-avatar svg{width:29px;height:29px;stroke-width:2.3}
+.fp-airtime-popover{position:absolute;top:calc(100% + 8px);z-index:30;min-width:220px;max-width:min(330px,calc(100vw - 36px));padding:7px;border:1px solid #edf1ef;border-radius:16px;background:#fff;box-shadow:0 14px 36px #102b201c;animation:fp-airtime-pop-in .16s ease-out}
+.fp-airtime-popover[hidden]{display:none}
+.fp-airtime-network-menu{left:0}.fp-airtime-saved-menu{right:48px;min-width:255px}
+.fp-airtime-menu-option{display:flex;align-items:center;gap:11px;width:100%;min-height:53px;padding:8px 10px;border:0;border-radius:11px;background:#fff;color:#203c31;text-align:left;cursor:pointer}
+.fp-airtime-menu-option:hover,.fp-airtime-menu-option.is-selected{background:#eef8f3}
+.fp-airtime-menu-option>img{width:34px;height:34px;object-fit:contain;border-radius:50%;background:white}
+.fp-airtime-menu-option>strong{flex:1;font-size:14px;font-weight:700}
+.fp-airtime-menu-option>svg{width:18px;height:18px;color:#00865F}
+.fp-airtime-number-option{display:grid;grid-template-columns:auto 1fr;column-gap:9px;row-gap:2px;justify-items:start}
+.fp-airtime-number-option>strong{font-size:14px}
+.fp-airtime-number-option>small{grid-column:2;color:#839088;font-size:11px}
+.fp-airtime-number-tag{align-self:center;grid-row:1 / span 2;padding:4px 7px;border-radius:7px;background:#e9f7f0;color:#00865F;font-size:10px;font-weight:800}
+.fp-airtime-menu-empty{margin:0;padding:14px 10px;color:#738078;font-size:12px;line-height:1.45}
+.fp-airtime-phone-error{min-height:0;margin:0;padding:0 12px;color:#c63b45;font-size:12px}
+.fp-airtime-phone-error:empty{display:none}
+.fp-airtime-contact-note{margin:0;padding:0 12px;color:#66776d;font-size:11px}
+.fp-airtime-contact-note:empty{display:none}
+@keyframes fp-airtime-pop-in{from{opacity:0;transform:translateY(-5px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:390px){.fp-airtime-number-row{gap:5px;padding:0 9px}.fp-airtime-network-logo{width:39px;height:39px}.fp-airtime-country-code{padding-left:7px;font-size:15px}.fp-airtime-number-row>input{font-size:14px}.fp-airtime-contact-avatar{width:42px;height:42px}.fp-airtime-saved-menu{right:43px}}
+[dir="rtl"] .fp-airtime-number-row{direction:rtl}
+[dir="rtl"] .fp-airtime-country-code{border-left:0;border-right:1px solid #dce5e0;padding-left:0;padding-right:10px}
+[dir="rtl"] .fp-airtime-network-menu{left:auto;right:0}
+[dir="rtl"] .fp-airtime-saved-menu{right:auto;left:48px}
