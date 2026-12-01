@@ -64,6 +64,86 @@ test("Monerails webhook bypasses customer authentication but stays disabled with
   }
 });
 
+test("customers can review server-priced deposit quotes while provider authorization remains disabled", async () => {
+  const paymentId = "10000000-0000-4000-8000-000000000091";
+  const calls = [];
+  const db = {
+    configured: true,
+    authenticate: async () => ({
+      id, role: "customer", name: "Ada Customer", onboarding_complete: true,
+    }),
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      if (name === "famipay_sandbox_create_intent") {
+        return {
+          id: paymentId, user_id: id, direction: args.p_direction,
+          amount: args.p_amount, fee: args.p_fee, recipient: args.p_recipient,
+          idempotency_key: args.p_idempotency_key, client_reference: "fp_" + "b".repeat(32),
+          currency: "XAF", service: "mobile_money", environment: "test",
+          status: "initiated",
+        };
+      }
+      return {};
+    },
+  };
+  const server = createApp({
+    env: {
+      SUPABASE_SERVICE_ROLE_KEY: "server-only",
+      MONERAILS_DEPOSIT_FEE_BPS: "50",
+    },
+    db,
+  }).listen(0, "127.0.0.1");
+  await new Promise(resolve => server.once("listening", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: "Bearer valid",
+    "Idempotency-Key": "30000000-0000-4000-8000-000000000091",
+  };
+  try {
+    const config = await (await fetch(base + "/api/config")).json();
+    assert.equal(config.paymentQuotesEnabled, true);
+    assert.equal(config.payments.find(item => item.id === "moov_money").enabled, false);
+
+    const response = await fetch(base + "/api/payments/moov_money", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        direction: "deposit", phone: "23500000001", amount: 1000,
+      }),
+    });
+    assert.equal(response.status, 201);
+    const quote = await response.json();
+    assert.equal(quote.quote.fee, 5);
+    assert.equal(quote.quote.wallet_credit, 995);
+    assert.equal(quote.provider_enabled, false);
+    assert.equal(quote.sandbox, true);
+
+    const authorization = await fetch(base + `/api/payments/${paymentId}/authorize`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ payment_pin: "123456" }),
+    });
+    assert.equal(authorization.status, 503);
+    assert.deepEqual(calls.map(call => call.name), ["famipay_sandbox_create_intent"]);
+
+    const withdrawal = await fetch(base + "/api/payments/moov_money", {
+      method: "POST",
+      headers: {
+        ...headers,
+        "Idempotency-Key": "30000000-0000-4000-8000-000000000092",
+      },
+      body: JSON.stringify({
+        direction: "withdrawal", phone: "23500000001", amount: 1000,
+      }),
+    });
+    assert.equal(withdrawal.status, 503);
+    assert.deepEqual(calls.map(call => call.name), ["famipay_sandbox_create_intent"]);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test("sandbox Moov payment intents use server fees, PIN authorization, and provider idempotency", async () => {
       const pepper = "payment-test-pepper-0123456789abcdef";
       const salt = Buffer.from("0123456789abcdef");

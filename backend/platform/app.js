@@ -87,6 +87,9 @@ function createApp({
     if (missing.length) console.warn("Sandbox payment configuration invalid or missing: " + missing.join(", "));
     else console.info("Sandbox payment configuration validated");
   }
+  const paymentQuotesEnabled = db.configured &&
+    Boolean(env.SUPABASE_SERVICE_ROLE_KEY) &&
+    paymentFee("deposit", 100) !== null;
   app.disable("x-powered-by");
   const origins = (
     env.FRONTEND_ORIGINS ||
@@ -333,6 +336,7 @@ function createApp({
         { id: "airtel_money", enabled: false },
         { id: "moov_money", enabled: sandboxPaymentsEnabled, sandbox: true },
       ],
+      paymentQuotesEnabled,
     }),
   );
   app.get(
@@ -1212,11 +1216,15 @@ function createApp({
   app.post("/api/payments/:provider", role("customer"), run(async (req, res) => {
     if (req.params.provider !== "moov_money")
       throw new ApiError(404, "This payment provider is not available.");
-    if (!sandboxPaymentsEnabled)
+    if (!paymentQuotesEnabled && !sandboxPaymentsEnabled)
       throw new ApiError(503, "Moov Money sandbox payments are not configured.");
     const direction = req.body.direction;
     if (!["deposit", "withdrawal"].includes(direction))
       throw new ApiError(400, "Choose deposit or withdrawal.");
+    if (direction === "deposit" && !paymentQuotesEnabled)
+      throw new ApiError(503, "Payment quotes are unavailable until the server fee schedule and settlement database are configured.");
+    if (direction !== "deposit" && !sandboxPaymentsEnabled)
+      throw new ApiError(503, "Moov Money sandbox payments are not configured.");
     const amount = integer(req.body.amount, 100, 1000000);
     const fee = paymentFee(direction, amount);
     if (fee === null || (direction === "deposit" && amount <= fee))
@@ -1248,6 +1256,7 @@ function createApp({
         amount, fee, currency: "XAF", total_debit: totalDebit,
         wallet_credit: direction === "deposit" ? amount - fee : null,
       },
+      provider_enabled: sandboxPaymentsEnabled,
       sandbox: true,
     });
   }));

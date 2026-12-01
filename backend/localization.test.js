@@ -110,6 +110,7 @@ test('every locale key is populated and interpolation tokens match English', () 
             'text.Agriculture','text.Simple','text.Transparent','text.Mobile Money',
             'text.Notifications','text.Transactions','text.Internet','text.Album','text.FAMIPAY USSD',
             'text.Invitation','text.Photo','text.Province','text.Protection','text.Agent','text.Pause',
+            'text.FCFA',
             'patterns.{0} x{1}','patterns.{0} min','patterns.{0} - FA-MINNA Express',
             'patterns.Question {0}','patterns.{0} · FAMIPAY','patterns.{0} - FAMIPAY',
         ]),

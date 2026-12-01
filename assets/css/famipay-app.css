@@ -1052,6 +1052,413 @@ body.fp-app .app .main:has(.fp-premium-page) {
         height: auto;
         overflow: visible;
     }
+
+}
+
+/* Dedicated, full-screen Add Money flow; it does not render the app shell. */
+    body.fp-add-money-open {
+        min-height: 100dvh;
+        background: #fff;
+        color: #173b2d;
+        overflow-x: hidden;
+    }
+    body.fp-add-money-open #app {
+        width: 100%;
+        min-height: 100dvh;
+        margin: 0;
+        padding: 0;
+        background: #fff;
+    }
+    .fp-add-money-flow {
+        width: min(100%, 560px);
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0 auto;
+        padding: env(safe-area-inset-top) 22px calc(28px + env(safe-area-inset-bottom));
+        background: #fff;
+        color: #173b2d;
+        font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .fp-add-money-header {
+        position: sticky;
+        z-index: 3;
+        top: 0;
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) 44px;
+        align-items: center;
+        min-height: 66px;
+        margin: 0 -22px 18px;
+        padding: 6px 22px;
+        border-bottom: 1px solid #f1f3f1;
+        background: #fff;
+    }
+    .fp-add-money-header h1 {
+        overflow: visible;
+        margin: 0;
+        color: #173b2d;
+        font-size: 19px;
+        font-weight: 750;
+        line-height: 1.3;
+        text-align: center;
+    }
+    .fp-add-money-header-spacer { width: 40px; height: 40px; }
+    .fp-add-money-back {
+        display: grid;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        place-items: center;
+        border: 1px solid #dfe5e1;
+        border-radius: 50%;
+        background: #fff;
+        color: #173b2d;
+        cursor: pointer;
+    }
+    .fp-add-money-back:focus-visible,
+    .fp-add-money-flow button:focus-visible,
+    .fp-add-money-flow input:focus-visible {
+        outline: 3px solid #85c9ab;
+        outline-offset: 2px;
+    }
+    .fp-add-money-content { display: flex; flex-direction: column; gap: 18px; }
+    .fp-add-money-icon {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .fp-add-money-intro {
+        margin: -4px 0 0;
+        color: #65766e;
+        font-size: 14px;
+        line-height: 1.55;
+    }
+    .fp-add-money-account-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 19px 18px;
+        border: 1px solid #d9eee2;
+        border-radius: 18px;
+        background: #e8f5ee;
+    }
+    .fp-add-money-account-top {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: #4b6d5e;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .fp-add-money-account-top .fp-add-money-icon {
+        width: 21px;
+        height: 21px;
+        color: #00865f;
+    }
+    .fp-add-money-account-number {
+        color: #173b2d;
+        font-size: clamp(22px, 6vw, 28px);
+        font-weight: 750;
+        letter-spacing: .025em;
+        line-height: 1.25;
+        direction: ltr;
+        text-align: start;
+    }
+    .fp-add-money-account-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: #65766e;
+        font-size: 12px;
+    }
+    .fp-add-money-account-holder { color: #173b2d; font-size: 15px; font-weight: 700; }
+    .fp-add-money-account-meta { color: #65766e; font-size: 13px; }
+    .fp-add-money-copy-small {
+        min-height: 34px;
+        padding: 4px 12px;
+        border: 1px solid #8bbfa5;
+        border-radius: 9px;
+        background: #fff;
+        color: #00865f;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 650;
+        cursor: pointer;
+    }
+    .fp-add-money-copy-small:disabled { opacity: .5; cursor: not-allowed; }
+    .fp-add-money-section-title {
+        margin: 5px 0 -8px;
+        color: #173b2d;
+        font-size: 16px;
+        font-weight: 720;
+        line-height: 1.35;
+    }
+    .fp-add-money-methods { display: flex; flex-direction: column; gap: 11px; }
+    .fp-add-money-method {
+        display: flex;
+        width: 100%;
+        min-height: 76px;
+        align-items: center;
+        gap: 13px;
+        padding: 13px 15px;
+        border: 1px solid #dfe5e1;
+        border-radius: 15px;
+        background: #fff;
+        color: #173b2d;
+        text-align: start;
+        cursor: pointer;
+    }
+    .fp-add-money-method > .fp-add-money-icon {
+        flex: 0 0 43px;
+        width: 43px;
+        height: 43px;
+        padding: 10px;
+        border-radius: 13px;
+        background: #e8f5ee;
+        color: #00865f;
+    }
+    .fp-add-money-method-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
+    .fp-add-money-method-copy strong { color: #173b2d; font-size: 14px; font-weight: 700; }
+    .fp-add-money-method-copy small { color: #65766e; font-size: 12px; line-height: 1.4; }
+    .fp-add-money-method > .fp-add-money-icon:last-child { width: 20px; height: 20px; padding: 0; background: transparent; color: #65766e; }
+    .fp-add-money-method.unavailable { cursor: not-allowed; background: #fbfcfb; }
+    .fp-add-money-method.unavailable > .fp-add-money-icon { background: #f0f2f1; color: #9aa59f; }
+    .fp-add-money-method.unavailable .fp-add-money-method-copy strong,
+    .fp-add-money-method.unavailable .fp-add-money-method-copy small { color: #87918c; }
+    .fp-add-money-coming { flex: 0 0 auto; color: #8a9690; font-size: 11px; white-space: nowrap; }
+    .fp-add-money-primary,
+    .fp-add-money-secondary {
+        display: flex;
+        width: 100%;
+        min-height: 54px;
+        align-items: center;
+        justify-content: center;
+        padding: 12px 18px;
+        border-radius: 14px;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .fp-add-money-primary { border: 1px solid #00865f; background: #00865f; color: #fff; }
+    .fp-add-money-primary:disabled { opacity: .5; cursor: not-allowed; }
+    .fp-add-money-secondary { border: 1px solid #91bda5; background: #fff; color: #00865f; }
+    .fp-add-money-notice {
+        margin: 0;
+        padding: 13px 14px;
+        border: 1px solid #d9eee2;
+        border-radius: 13px;
+        background: #e8f5ee;
+        color: #315947;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+    .fp-add-money-notice.warning { border-color: #f0dfb9; background: #fff3d9; color: #785817; }
+    .fp-add-money-notice.error { border-color: #f0caca; background: #fce8e8; color: #a52e2e; }
+    .fp-add-money-notice.success { border-color: #d9eee2; background: #e8f5ee; color: #315947; }
+    .fp-add-money-message:empty { display: none; }
+    .fp-add-money-radio {
+        display: flex;
+        min-height: 48px;
+        align-items: center;
+        gap: 11px;
+        color: #173b2d;
+        font-size: 14px;
+    }
+    .fp-add-money-radio input {
+        width: 19px;
+        height: 19px;
+        margin: 0;
+        accent-color: #00865f;
+    }
+    .fp-add-money-radio input:disabled + span { color: #87918c; }
+    .fp-add-money-phone-control {
+        display: flex;
+        min-height: 56px;
+        align-items: center;
+        border: 1px solid #dfe5e1;
+        border-radius: 13px;
+        background: #fff;
+        overflow: hidden;
+    }
+    .fp-add-money-country {
+        display: flex;
+        min-height: 56px;
+        align-items: center;
+        gap: 8px;
+        padding: 0 13px;
+        border-inline-end: 1px solid #dfe5e1;
+        color: #173b2d;
+        direction: ltr;
+    }
+    .fp-add-money-flag { font-size: 20px; line-height: 1; }
+    .fp-add-money-phone-control input,
+    .fp-add-money-amount-control input {
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #173b2d;
+        font: inherit;
+    }
+    .fp-add-money-phone-control input { min-height: 54px; padding: 0 14px; direction: ltr; text-align: start; }
+    .fp-add-money-phone-control input:disabled { color: #65766e; opacity: 1; }
+    .fp-add-money-amount-control {
+        display: flex;
+        min-height: 78px;
+        align-items: center;
+        gap: 10px;
+        padding: 0 16px;
+        border: 1px solid #dfe5e1;
+        border-radius: 15px;
+        background: #fff;
+    }
+    .fp-add-money-amount-control input {
+        min-height: 70px;
+        font-size: clamp(28px, 8vw, 38px);
+        font-weight: 700;
+        direction: ltr;
+    }
+    .fp-add-money-amount-control input::placeholder { color: #a7b0ab; opacity: 1; }
+    .fp-add-money-amount-control strong { flex: 0 0 auto; color: #65766e; font-size: 14px; font-weight: 650; }
+    .fp-add-money-quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .fp-add-money-quick-amount {
+        min-height: 50px;
+        padding: 8px 10px;
+        border: 1px solid #dfe5e1;
+        border-radius: 12px;
+        background: #fff;
+        color: #173b2d;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 650;
+        cursor: pointer;
+    }
+    .fp-add-money-quick-amount.selected { border-color: #00865f; background: #e8f5ee; color: #00865f; }
+    .fp-add-money-feature-icon,
+    .fp-add-money-result-icon {
+        display: grid;
+        width: 82px;
+        height: 82px;
+        place-items: center;
+        margin: 9px auto 0;
+        border-radius: 50%;
+        background: #e8f5ee;
+        color: #00865f;
+    }
+    .fp-add-money-feature-icon .fp-add-money-icon,
+    .fp-add-money-result-icon .fp-add-money-icon { width: 37px; height: 37px; }
+    .fp-add-money-feature-icon.pending { background: #fff3d9; color: #b58124; }
+    .fp-add-money-label-centered { margin: 0; color: #65766e; font-size: 14px; text-align: center; }
+    .fp-add-money-review-amount {
+        display: block;
+        margin: -12px 0 3px;
+        color: #173b2d;
+        font-size: clamp(30px, 8vw, 39px);
+        font-weight: 780;
+        line-height: 1.2;
+        text-align: center;
+    }
+    .fp-add-money-summary,
+    .fp-add-money-receipt,
+    .fp-add-money-progress {
+        padding: 7px 16px;
+        border: 1px solid #dfe5e1;
+        border-radius: 16px;
+        background: #fff;
+    }
+    .fp-add-money-summary-row {
+        display: flex;
+        min-height: 49px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        padding: 10px 0;
+        border-bottom: 1px solid #edf0ee;
+        color: #65766e;
+        font-size: 13px;
+    }
+    .fp-add-money-summary-row:last-child { border-bottom: 0; }
+    .fp-add-money-summary-row strong {
+        min-width: 0;
+        color: #173b2d;
+        font-size: 13px;
+        font-weight: 650;
+        text-align: end;
+        overflow-wrap: anywhere;
+    }
+    .fp-add-money-status-title { margin: 0; color: #173b2d; font-size: 21px; font-weight: 750; text-align: center; }
+    .fp-add-money-progress { padding: 4px 16px; }
+    .fp-add-money-progress-row { display: flex; min-height: 56px; align-items: center; gap: 12px; border-bottom: 1px solid #edf0ee; color: #435c50; font-size: 13px; }
+    .fp-add-money-progress-row:last-child { border-bottom: 0; }
+    .fp-add-money-progress-icon { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border-radius: 50%; }
+    .fp-add-money-progress-icon.complete { background: #e8f5ee; color: #00865f; }
+    .fp-add-money-progress-icon.pending { background: #fff3d9; color: #b58124; }
+    .fp-add-money-progress-icon .fp-add-money-icon { width: 18px; height: 18px; }
+    .fp-add-money-live-status { margin: 0; color: #65766e; font-size: 13px; text-align: center; }
+    .fp-add-money-pin-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin: 8px 0; }
+    .fp-add-money-pin-box {
+        display: grid;
+        min-width: 0;
+        aspect-ratio: 1 / 1;
+        max-height: 62px;
+        place-items: center;
+        border: 1px solid #dfe5e1;
+        border-radius: 12px;
+        background: #fff;
+        color: #00865f;
+        font-size: 23px;
+    }
+    .fp-add-money-pin-box.filled { border-color: #00865f; background: #e8f5ee; }
+    .fp-add-money-keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+    .fp-add-money-key,
+    .fp-add-money-keypad-empty {
+        display: grid;
+        min-height: 58px;
+        place-items: center;
+        border: 0;
+        border-radius: 13px;
+        background: #f3f6f3;
+        color: #173b2d;
+        font: inherit;
+        font-size: 21px;
+        font-weight: 650;
+    }
+    .fp-add-money-key { cursor: pointer; }
+    .fp-add-money-key.delete { font-size: 14px; }
+    .fp-add-money-result-icon { width: 96px; height: 96px; }
+    .fp-add-money-result-icon .fp-add-money-icon { width: 45px; height: 45px; }
+    .fp-add-money-result-icon.failed { background: #fce8e8; color: #c43d3d; }
+    .fp-add-money-result-amount {
+        display: block;
+        color: #00865f;
+        font-size: clamp(31px, 8vw, 40px);
+        font-weight: 800;
+        text-align: center;
+    }
+    .fp-add-money-result-amount.failed { color: #c43d3d; }
+    @media (min-width: 700px) {
+        .fp-add-money-flow { border-inline: 1px solid #f1f3f1; padding-inline: 28px; }
+        .fp-add-money-header { margin-inline: -28px; padding-inline: 28px; }
+    }
+    @media (max-width: 360px) {
+        .fp-add-money-flow { padding-inline: 15px; }
+        .fp-add-money-header { margin-inline: -15px; padding-inline: 15px; }
+        .fp-add-money-account-card { padding: 16px 14px; }
+        .fp-add-money-method { gap: 9px; padding-inline: 11px; }
+        .fp-add-money-method > .fp-add-money-icon { flex-basis: 39px; width: 39px; height: 39px; padding: 9px; }
+        .fp-add-money-coming { font-size: 10px; }
+    }
+    [dir="rtl"] .fp-add-money-flow { direction: rtl; }
+    [dir="rtl"] .fp-add-money-phone-control input,
+    [dir="rtl"] .fp-add-money-amount-control input,
+    [dir="rtl"] .fp-add-money-account-number { direction: ltr; text-align: start; }
+@media (orientation: landscape) and (max-height: 500px) {
     .fp-dashboard-home .fp-classic-dashboard,
     .fp-dashboard-home .fp-classic-quick-title,
     .fp-dashboard-home .fp-classic-more-title,

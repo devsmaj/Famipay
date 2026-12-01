@@ -12,6 +12,12 @@
         {group:'Money',title:'Review Payment',id:'review-payment'},
         {group:'Money',title:'Transaction Receipt',id:'transaction-receipt'},
         {group:'Money',title:'Transaction History',id:'transaction-history'},
+        {group:'Money',title:'Account Details',id:'funding-account-details'},
+        {group:'Money',title:'Moov Money Deposit',id:'moov-money-deposit'},
+        {group:'Money',title:'Review Deposit',id:'review-deposit'},
+        {group:'Money',title:'Authorize Deposit',id:'authorize-deposit'},
+        {group:'Money',title:'Process Deposit',id:'process-deposit'},
+        {group:'Money',title:'Deposit Receipt',id:'deposit-receipt'},
         {group:'Payments',title:'Airtime',id:'airtime'},
         {group:'Payments',title:'Mobile Data',id:'mobile-data'},
         {group:'Payments',title:'Pay Bills',id:'pay-bills'},
@@ -404,6 +410,24 @@
     }
 
     const privateRouteStack = [];
+    const addMoneyFlowRoutes = new Set([
+        'add-money', 'funding-account-details', 'moov-money-deposit',
+        'review-deposit', 'authorize-deposit', 'process-deposit', 'deposit-receipt',
+    ]);
+    const addMoneyFlow = {
+        phoneMode: 'registered',
+        alternatePhone: '',
+        amount: 0,
+        idempotencyKey: null,
+        intent: null,
+        quote: null,
+        payment: null,
+        providerEnabled: false,
+        quoteEnabled: false,
+        statusMessage: '',
+        statusKind: 'info',
+        pollTimer: null,
+    };
     function navigate(id) {
         if (!byId[id] && id !== 'home') return;
         const current = decodeURIComponent(location.hash.slice(1) || 'home');
@@ -945,8 +969,8 @@
         load();
     }
 
-    function renderSandboxPayment(screenId, container) {
-        const direction = screenId === 'add-money' ? 'deposit' : 'withdrawal';
+    function renderSandboxPayment(container) {
+        const direction = 'withdrawal';
         const root = element('section', null, 'fp-native-card');
         root.style.cssText = 'width:100%;max-width:640px;min-height:calc(100dvh - 100px);border:0;box-shadow:none;background:white;box-sizing:border-box';
         root.style.marginInline = 'auto';
@@ -3116,8 +3140,8 @@
             const card = section(title, description);
             links.forEach(([label, destination]) => action(card, label, destination));
         };
-        if (id === 'add-money' || id === 'withdraw') {
-            renderSandboxPayment(id, container);
+        if (id === 'withdraw') {
+            renderSandboxPayment(container);
             return;
         }
         if (id === 'mobile-money') {
@@ -3246,11 +3270,670 @@
         container.append(nativeServiceForm(screen));
     }
 
+    function renderAddMoneyFlow(screenId) {
+        if (addMoneyFlow.pollTimer) clearTimeout(addMoneyFlow.pollTimer);
+        addMoneyFlow.pollTimer = null;
+        document.body.classList.add('fp-add-money-open');
+        const page = element('div', null, 'fp-add-money-flow');
+        page.dataset.screen = screenId;
+        app.replaceChildren(page);
+
+        const user = window.Famina?.user || {};
+        const rawPhone = user.phone || user.phone_number || '';
+        const phoneDigits = String(rawPhone).replace(/\D/g, '');
+        const registeredPhone = phoneDigits.length === 11 && phoneDigits.startsWith('235')
+            ? phoneDigits
+            : phoneDigits.length === 8 ? `235${phoneDigits}` : '';
+        const registeredPhoneVerified = Boolean(registeredPhone && user.phone_verified === true);
+        if (!registeredPhoneVerified && addMoneyFlow.phoneMode === 'registered')
+            addMoneyFlow.phoneMode = 'other';
+        const accountNumber = registeredPhone ? registeredPhone.slice(3) : '';
+        const accountHolder = profileDisplayName();
+        const titleByScreen = {
+            'add-money': 'Add money',
+            'funding-account-details': 'Account details',
+            'moov-money-deposit': 'Moov Money',
+            'review-deposit': 'Review payment',
+            'authorize-deposit': 'Authorize payment',
+            'process-deposit': 'Payment processing',
+            'deposit-receipt': 'Payment receipt',
+        };
+        const heading = element('header', null, 'fp-add-money-header');
+        const back = element('button', null, 'fp-add-money-back');
+        back.type = 'button';
+        back.setAttribute('aria-label', translateText('Back'));
+        back.append(addMoneyIcon('back'));
+        back.onclick = () => navigateBack();
+        heading.append(back);
+        heading.append(element('h1', translateText(titleByScreen[screenId] || 'Add money')));
+        heading.append(element('span', null, 'fp-add-money-header-spacer'));
+        page.append(heading);
+
+        const content = element('main', null, 'fp-add-money-content');
+        page.append(content);
+        const t = translateText;
+        const money = value => Number.isSafeInteger(Number(value))
+            ? (window.i18n?.formatCurrency(Number(value), 'XAF') || `${Number(value).toLocaleString()} FCFA`)
+            : t('Unavailable');
+        const displayAccount = accountNumber
+            ? accountNumber.replace(/(\d{2})(?=\d)/g, '$1 ')
+            : t('Account number unavailable');
+        const normalizedPhone = value => {
+            const digits = String(value || '').replace(/\D/g, '');
+            if (digits.length === 11 && digits.startsWith('235')) return digits;
+            if (digits.length === 8) return `235${digits}`;
+            if (digits.length === 13 && digits.startsWith('00235')) return digits.slice(2);
+            return '';
+        };
+        const notice = (message, kind = 'info') => {
+            const node = element('p', t(message), `fp-add-money-notice ${kind}`);
+            node.setAttribute(kind === 'error' ? 'role' : 'aria-live', kind === 'error' ? 'alert' : 'polite');
+            return node;
+        };
+        const actionButton = (label, handler, secondary = false) => {
+            const button = element('button', t(label), secondary ? 'fp-add-money-secondary' : 'fp-add-money-primary');
+            button.type = 'button';
+            button.onclick = handler;
+            return button;
+        };
+        const copyText = async value => {
+            try {
+                if (navigator.clipboard?.writeText) {
+                    try {
+                        await navigator.clipboard.writeText(value);
+                        return true;
+                    } catch {}
+                }
+                {
+                    const input = document.createElement('textarea');
+                    input.value = value;
+                    input.setAttribute('readonly', '');
+                    input.style.position = 'fixed';
+                    input.style.opacity = '0';
+                    page.append(input);
+                    input.select();
+                    const copied = document.execCommand('copy');
+                    input.remove();
+                    if (!copied) throw new Error('copy_failed');
+                }
+                return true;
+            } catch {
+                return false;
+            }
+        };
+        const accountCard = (details = false) => {
+            const card = element('section', null, 'fp-add-money-account-card');
+            const top = element('div', null, 'fp-add-money-account-top');
+            if (details) top.append(addMoneyIcon('wallet'));
+            top.append(element('span', t(details ? 'FAMIPAY account number' : 'Your FAMIPAY account')));
+            card.append(top);
+            const number = element('strong', displayAccount, 'fp-add-money-account-number');
+            number.setAttribute('translate', 'no');
+            card.append(number);
+            if (details) {
+                card.append(element('span', accountHolder, 'fp-add-money-account-holder'));
+                card.append(element('span', t('Chad · XAF'), 'fp-add-money-account-meta'));
+            } else {
+                const row = element('div', null, 'fp-add-money-account-row');
+                row.append(element('span', t('Personal account · Chad')));
+                const copy = element('button', t('Copy'), 'fp-add-money-copy-small');
+                copy.type = 'button';
+                copy.disabled = !accountNumber;
+                copy.onclick = async () => {
+                    const copied = await copyText(accountNumber);
+                    messageArea.replaceChildren(notice(copied ? 'Account number copied.' : 'Unable to copy the account number.', copied ? 'success' : 'error'));
+                };
+                row.append(copy);
+                card.append(row);
+            }
+            return card;
+        };
+        const messageArea = element('div', null, 'fp-add-money-message');
+
+        if (screenId === 'add-money') {
+            content.append(element('p', t('Choose how you want to fund your FAMIPAY wallet.'), 'fp-add-money-intro'));
+            content.append(accountCard(false));
+            const methodTitle = element('h2', t('Funding methods'), 'fp-add-money-section-title');
+            content.append(methodTitle);
+            const methods = element('div', null, 'fp-add-money-methods');
+            const method = (title, description, icon, {enabled = false, onClick} = {}) => {
+                const button = element('button', null, `fp-add-money-method${enabled ? '' : ' unavailable'}`);
+                button.type = 'button';
+                button.disabled = !enabled;
+                button.append(addMoneyIcon(icon));
+                const copy = element('span', null, 'fp-add-money-method-copy');
+                copy.append(element('strong', t(title)), element('small', t(description)));
+                button.append(copy);
+                if (enabled) button.append(addMoneyIcon('chevron'));
+                else button.append(element('span', t('Coming soon'), 'fp-add-money-coming'));
+                if (enabled) button.onclick = onClick;
+                methods.append(button);
+            };
+            method('Moov Money', 'Deposit from a mobile money wallet.', 'phone', {
+                enabled: true,
+                onClick: () => navigate('moov-money-deposit'),
+            });
+            method('Receive from FAMIPAY', 'Share your account number.', 'receive-money', {
+                enabled: true,
+                onClick: () => navigate('funding-account-details'),
+            });
+            method('Airtel Money', 'Mobile money deposits.', 'phone-muted');
+            method('Bank transfer', 'Fund your wallet from a bank.', 'bank-muted');
+            method('Debit or credit card', 'Fund your wallet by card.', 'card-muted');
+            content.append(methods);
+            content.append(messageArea);
+        } else if (screenId === 'funding-account-details') {
+            content.append(element('p', t('Share your account number with another FAMIPAY customer.'), 'fp-add-money-intro'));
+            content.append(accountCard(true));
+            content.append(actionButton('Copy account number', async () => {
+                const copied = accountNumber ? await copyText(accountNumber) : false;
+                messageArea.replaceChildren(notice(copied ? 'Account number copied.' : 'Unable to copy the account number.', copied ? 'success' : 'error'));
+            }, true));
+            content.append(notice('For internal FAMIPAY transfers only. Not an external bank account.'));
+            content.append(messageArea);
+        } else if (screenId === 'moov-money-deposit') {
+            content.append(notice('Sandbox testing — no real funds used.', 'sandbox'));
+            const form = element('form', null, 'fp-add-money-form');
+            form.noValidate = true;
+            const phoneTitle = element('h2', t('Funding phone number'), 'fp-add-money-section-title');
+            form.append(phoneTitle);
+            const registeredOption = element('label', null, 'fp-add-money-radio');
+            const registeredRadio = document.createElement('input');
+            registeredRadio.type = 'radio';
+            registeredRadio.name = 'funding-phone';
+            registeredRadio.value = 'registered';
+            registeredRadio.checked = addMoneyFlow.phoneMode === 'registered' && registeredPhoneVerified;
+            registeredRadio.disabled = !registeredPhoneVerified;
+            registeredOption.append(registeredRadio, element('span', t('Use my registered phone number')));
+            form.append(registeredOption);
+            const otherOption = element('label', null, 'fp-add-money-radio');
+            const otherRadio = document.createElement('input');
+            otherRadio.type = 'radio';
+            otherRadio.name = 'funding-phone';
+            otherRadio.value = 'other';
+            otherRadio.checked = !registeredRadio.checked;
+            otherOption.append(otherRadio, element('span', t('Use another Moov Money number')));
+            form.append(otherOption);
+            if (!registeredPhoneVerified) form.append(notice('A verified phone number is not available on your account. Enter another Moov Money number.', 'warning'));
+            const phoneControl = element('div', null, 'fp-add-money-phone-control');
+            const country = element('span', null, 'fp-add-money-country');
+            country.append(element('span', '🇹🇩', 'fp-add-money-flag'), element('strong', '+235'));
+            const phoneInput = document.createElement('input');
+            phoneInput.type = 'tel';
+            phoneInput.inputMode = 'numeric';
+            phoneInput.autocomplete = 'tel-national';
+            phoneInput.maxLength = 8;
+            phoneInput.placeholder = '00 00 00 00';
+            phoneInput.setAttribute('aria-label', t('Eight-digit Chad mobile number'));
+            const currentPhone = addMoneyFlow.phoneMode === 'registered'
+                ? (registeredPhoneVerified ? registeredPhone.slice(3) : '')
+                : addMoneyFlow.alternatePhone;
+            phoneInput.value = currentPhone;
+            phoneInput.disabled = addMoneyFlow.phoneMode === 'registered' && registeredPhoneVerified;
+            phoneControl.append(country, phoneInput);
+            form.append(phoneControl);
+
+            const amountTitle = element('h2', t('Amount to deposit'), 'fp-add-money-section-title');
+            form.append(amountTitle);
+            const amountControl = element('div', null, 'fp-add-money-amount-control');
+            const amountInput = document.createElement('input');
+            amountInput.type = 'text';
+            amountInput.inputMode = 'numeric';
+            amountInput.autocomplete = 'off';
+            amountInput.placeholder = '0';
+            amountInput.setAttribute('aria-label', t('Amount to deposit'));
+            amountInput.value = addMoneyFlow.amount ? String(addMoneyFlow.amount) : '';
+            amountControl.append(amountInput, element('strong', 'FCFA'));
+            form.append(amountControl);
+            const quickAmounts = element('div', null, 'fp-add-money-quick-amounts');
+            const amountButtons = [];
+            [1000, 2500, 5000, 10000].forEach(value => {
+                const button = element('button', money(value), 'fp-add-money-quick-amount');
+                button.type = 'button';
+                button.setAttribute('aria-pressed', String(addMoneyFlow.amount === value));
+                button.classList.toggle('selected', addMoneyFlow.amount === value);
+                button.onclick = () => {
+                    addMoneyFlow.amount = value;
+                    amountInput.value = String(value);
+                    amountButtons.forEach(([amount, item]) => {
+                        item.classList.toggle('selected', amount === value);
+                        item.setAttribute('aria-pressed', String(amount === value));
+                    });
+                    addMoneyFlow.idempotencyKey = null;
+                };
+                amountButtons.push([value, button]);
+                quickAmounts.append(button);
+            });
+            amountInput.addEventListener('input', () => {
+                const digits = amountInput.value.replace(/\D/g, '');
+                addMoneyFlow.amount = digits ? Number(digits) : 0;
+                addMoneyFlow.idempotencyKey = null;
+                amountButtons.forEach(([amount, item]) => {
+                    item.classList.toggle('selected', addMoneyFlow.amount === amount);
+                    item.setAttribute('aria-pressed', String(addMoneyFlow.amount === amount));
+                });
+            });
+            quickAmounts.classList.add('fp-add-money-quick-grid');
+            form.append(quickAmounts);
+            form.append(notice('Funds will be credited to your FAMIPAY account after provider confirmation.', 'info'));
+            const providerNotice = element('div', null, 'fp-add-money-message');
+            form.append(providerNotice);
+            let providerCheck = false;
+            window.Famina?.api?.('/config', {method:'GET', background:true}).then(config => {
+                if (!form.isConnected) return;
+                providerCheck = true;
+                addMoneyFlow.providerEnabled = Boolean(config?.payments?.some(item =>
+                    item.id === 'moov_money' && item.enabled && item.sandbox));
+                addMoneyFlow.quoteEnabled = config?.paymentQuotesEnabled === true;
+                if (!addMoneyFlow.providerEnabled) {
+                    providerNotice.replaceChildren(notice(
+                        addMoneyFlow.quoteEnabled
+                            ? 'Moov Money sandbox authorization is currently unavailable. You can still review the server-calculated fee; no deposit can be authorized.'
+                            : 'Moov Money sandbox is unavailable and the server fee schedule is not configured. No deposit can be submitted.',
+                        'warning',
+                    ));
+                }
+            }).catch(() => {
+                providerCheck = true;
+                addMoneyFlow.providerEnabled = false;
+                addMoneyFlow.quoteEnabled = false;
+                if (form.isConnected) providerNotice.replaceChildren(notice('Payment provider status could not be loaded. You may review your details, but no deposit will be submitted.', 'warning'));
+            });
+            registeredRadio.addEventListener('change', () => {
+                if (!registeredRadio.checked) return;
+                addMoneyFlow.phoneMode = 'registered';
+                phoneInput.value = registeredPhoneVerified ? registeredPhone.slice(3) : '';
+                phoneInput.disabled = registeredPhoneVerified;
+            });
+            otherRadio.addEventListener('change', () => {
+                if (!otherRadio.checked) return;
+                addMoneyFlow.phoneMode = 'other';
+                addMoneyFlow.alternatePhone = '';
+                phoneInput.value = '';
+                phoneInput.disabled = false;
+                phoneInput.focus();
+            });
+            phoneInput.addEventListener('input', () => {
+                if (addMoneyFlow.phoneMode === 'other') {
+                    addMoneyFlow.alternatePhone = phoneInput.value.replace(/\D/g, '').slice(0, 8);
+                    phoneInput.value = addMoneyFlow.alternatePhone;
+                }
+            });
+            form.append(actionButton('Continue', async () => {}));
+            const continueButton = form.querySelector('.fp-add-money-primary');
+            continueButton.type = 'submit';
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (continueButton.disabled) return;
+                const phone = addMoneyFlow.phoneMode === 'registered'
+                    ? (registeredPhoneVerified ? registeredPhone : '')
+                    : normalizedPhone(`235${phoneInput.value}`);
+                const amount = Number(String(amountInput.value).replace(/\D/g, ''));
+                if (!phone) {
+                    providerNotice.replaceChildren(notice('Enter a valid eight-digit Chad mobile number.', 'error'));
+                    phoneInput.focus();
+                    return;
+                }
+                if (!Number.isSafeInteger(amount) || amount < 100 || amount > 1000000) {
+                    providerNotice.replaceChildren(notice('Enter an amount between 100 and 1,000,000 FCFA.', 'error'));
+                    amountInput.focus();
+                    return;
+                }
+                if (!window.Famina?.api) {
+                    providerNotice.replaceChildren(notice('Payment service is unavailable. No deposit was submitted.', 'error'));
+                    return;
+                }
+                if (!addMoneyFlow.idempotencyKey) addMoneyFlow.idempotencyKey = makePaymentIdempotencyKey();
+                continueButton.disabled = true;
+                continueButton.textContent = t('Getting secure payment quote…');
+                providerNotice.replaceChildren();
+                try {
+                    const response = await window.Famina.api('/payments/moov_money', {
+                        method: 'POST',
+                        headers: {'Idempotency-Key': addMoneyFlow.idempotencyKey},
+                        body: {direction: 'deposit', phone, amount},
+                    });
+                    if (!response?.payment || response.sandbox !== true ||
+                        !Number.isSafeInteger(Number(response.quote?.amount)) ||
+                        !Number.isSafeInteger(Number(response.quote?.fee)) ||
+                        !Number.isSafeInteger(Number(response.quote?.wallet_credit))) {
+                        throw new Error('The server did not return a valid payment quote. No payment was submitted.');
+                    }
+                    addMoneyFlow.intent = response.payment;
+                    addMoneyFlow.quote = response.quote;
+                    addMoneyFlow.payment = response.payment;
+                    addMoneyFlow.providerEnabled = response.provider_enabled === true;
+                    navigate('review-deposit');
+                } catch (error) {
+                    providerNotice.replaceChildren(notice(error?.message || 'Payment quote is unavailable. No deposit was submitted.', 'error'));
+                } finally {
+                    continueButton.disabled = false;
+                    continueButton.textContent = t('Continue');
+                    if (providerCheck && !addMoneyFlow.providerEnabled && !addMoneyFlow.quoteEnabled && !providerNotice.childNodes.length) {
+                        providerNotice.replaceChildren(notice('Provider and fee configuration are unavailable. No deposit was submitted.', 'warning'));
+                    }
+                }
+            });
+            content.append(form);
+        } else if (screenId === 'review-deposit') {
+            const quote = addMoneyFlow.quote;
+            const intent = addMoneyFlow.intent;
+            if (!quote || !intent) {
+                content.append(notice('Payment quote is unavailable. No deposit was submitted.', 'error'));
+                content.append(actionButton('Back', () => navigate('moov-money-deposit'), true));
+            } else {
+                const icon = element('div', null, 'fp-add-money-feature-icon');
+                icon.append(addMoneyIcon('wallet'));
+                content.append(icon);
+                content.append(element('p', t('Amount to deposit'), 'fp-add-money-label-centered'));
+                content.append(element('strong', money(quote.amount), 'fp-add-money-review-amount'));
+                const summary = element('section', null, 'fp-add-money-summary');
+                const rows = [
+                    ['Payment method', 'Moov Money'],
+                    ['Funding number', intent.recipient || ''],
+                    ['Receiving account', displayAccount],
+                    ['Transaction fee', money(quote.fee)],
+                    ['You receive', money(quote.wallet_credit)],
+                ];
+                rows.forEach(([label, value]) => {
+                    const row = element('div', null, 'fp-add-money-summary-row');
+                    row.append(element('span', t(label)));
+                    const output = element('strong', String(value));
+                    if (label === 'Funding number' || label === 'Receiving account') output.setAttribute('translate', 'no');
+                    row.append(output);
+                    summary.append(row);
+                });
+                content.append(summary);
+                content.append(notice('Check your details before authorizing the deposit.', 'info'));
+                if (!addMoneyFlow.providerEnabled) content.append(notice('Moov Money sandbox authorization is currently unavailable. You can still review the server-calculated fee; no deposit can be authorized.', 'warning'));
+                content.append(actionButton('Confirm deposit', () => navigate('authorize-deposit')));
+            }
+        } else if (screenId === 'authorize-deposit') {
+            if (!addMoneyFlow.providerEnabled || !addMoneyFlow.intent) {
+                const icon = element('div', null, 'fp-add-money-feature-icon');
+                icon.append(addMoneyIcon('lock'));
+                content.append(icon);
+                content.append(element('p', t('Payment authorization is unavailable'), 'fp-add-money-label-centered'));
+                content.append(element('strong', addMoneyFlow.quote ? money(addMoneyFlow.quote.amount) : '—', 'fp-add-money-review-amount'));
+                content.append(notice('Moov Money sandbox authorization is not enabled. No payment PIN was requested and no payment was submitted.', 'warning'));
+                content.append(actionButton('Back to review', () => navigate('review-deposit'), true));
+            } else {
+                const icon = element('div', null, 'fp-add-money-feature-icon');
+                icon.append(addMoneyIcon('lock'));
+                content.append(icon);
+                content.append(element('p', t('Enter payment PIN'), 'fp-add-money-label-centered'));
+                const pinBoxRow = element('div', null, 'fp-add-money-pin-boxes');
+                const boxes = Array.from({length: 6}, (_, index) => {
+                    const box = element('span', ' ', 'fp-add-money-pin-box');
+                    box.setAttribute('aria-label', `${t('PIN digit')} ${index + 1}`);
+                    pinBoxRow.append(box);
+                    return box;
+                });
+                content.append(pinBoxRow);
+                let enteredPin = '';
+                const pinError = element('div', null, 'fp-add-money-message');
+                content.append(pinError);
+                const keypad = element('div', null, 'fp-add-money-keypad');
+                const updatePin = () => {
+                    boxes.forEach((box, index) => {
+                        box.textContent = enteredPin[index] ? '●' : '';
+                        box.classList.toggle('filled', Boolean(enteredPin[index]));
+                    });
+                    authorize.disabled = enteredPin.length !== 6 || busy;
+                };
+                const digit = value => {
+                    if (enteredPin.length < 6) enteredPin += value;
+                    updatePin();
+                };
+                const keyNames = ['1','2','3','4','5','6','7','8','9','', '0','delete'];
+                keyNames.forEach(value => {
+                    if (!value) {
+                        keypad.append(element('span', null, 'fp-add-money-keypad-empty'));
+                        return;
+                    }
+                    const key = element('button', value === 'delete' ? t('Delete') : value, 'fp-add-money-key');
+                    key.type = 'button';
+                    key.setAttribute('aria-label', value === 'delete' ? t('Delete last digit') : `${t('Digit')} ${value}`);
+                    if (value === 'delete') key.classList.add('delete');
+                    key.onclick = () => {
+                        enteredPin = value === 'delete' ? enteredPin.slice(0, -1) : enteredPin + value;
+                        if (enteredPin.length > 6) enteredPin = enteredPin.slice(0, 6);
+                        updatePin();
+                    };
+                    keypad.append(key);
+                });
+                content.append(keypad);
+                let busy = false;
+                const authorize = actionButton('Authorize payment', async () => {
+                    if (busy || enteredPin.length !== 6) return;
+                    busy = true;
+                    const paymentPin = enteredPin;
+                    enteredPin = '';
+                    updatePin();
+                    pinError.replaceChildren(notice('Authorizing payment…'));
+                    try {
+                        const result = await window.Famina.api(`/payments/${encodeURIComponent(addMoneyFlow.intent.id)}/authorize`, {
+                            method: 'POST',
+                            body: {payment_pin: paymentPin},
+                        });
+                        if (!result?.payment || result.sandbox !== true) throw new Error('Payment status is unavailable.');
+                        addMoneyFlow.payment = result.payment;
+                        if (result.payment.status === 'successful' || ['failed','expired','cancelled'].includes(result.payment.status)) {
+                            refreshSettledPaymentData();
+                            navigate('deposit-receipt');
+                        } else {
+                            navigate('process-deposit');
+                        }
+                    } catch (error) {
+                        pinError.replaceChildren(notice(error?.message || 'Payment authorization failed. No success has been confirmed.', 'error'));
+                    } finally {
+                        busy = false;
+                        updatePin();
+                    }
+                });
+                authorize.disabled = true;
+                content.append(authorize);
+                updatePin();
+            }
+        } else if (screenId === 'process-deposit') {
+            const payment = addMoneyFlow.payment;
+            if (!payment) {
+                content.append(notice('Payment status is unavailable. Do not start another deposit.', 'error'));
+                content.append(actionButton('Back to home', () => navigate('home')));
+            } else {
+                const terminal = status => status === 'successful' || ['failed','expired','cancelled'].includes(status);
+                const icon = element('div', null, 'fp-add-money-feature-icon pending');
+                icon.append(addMoneyIcon('clock'));
+                content.append(icon);
+                const statusTitle = element('h2', t('Awaiting confirmation'), 'fp-add-money-status-title');
+                content.append(statusTitle);
+                content.append(element('strong', money(payment.amount), 'fp-add-money-review-amount'));
+                content.append(element('p', t('Approve the request on your Moov Money phone. Complete any provider authorization step to continue.'), 'fp-add-money-intro'));
+                const progress = element('section', null, 'fp-add-money-progress');
+                const renderProgress = current => {
+                    progress.replaceChildren();
+                    const rows = [
+                        ['Payment request created', true],
+                        ['FAMIPAY authorization', current.status !== 'initiated' && current.status !== 'authorized'],
+                        ['Provider confirmation pending', !terminal(current.status)],
+                    ];
+                    rows.forEach(([label, complete]) => {
+                        const row = element('div', null, 'fp-add-money-progress-row');
+                        const indicator = element('span', null, `fp-add-money-progress-icon${complete ? ' complete' : ' pending'}`);
+                        indicator.append(addMoneyIcon(complete ? 'check' : 'clock'));
+                        row.append(indicator, element('span', t(label)));
+                        progress.append(row);
+                    });
+                };
+                renderProgress(payment);
+                content.append(progress);
+                const liveStatus = element('p', t('Checking payment status…'), 'fp-add-money-live-status');
+                content.append(liveStatus);
+                const refreshStatus = actionButton('Check status', async () => poll(true), true);
+                content.append(refreshStatus);
+                let pollCount = 0;
+                let pollBusy = false;
+                const poll = async manual => {
+                    if (pollBusy || !page.isConnected || terminal(addMoneyFlow.payment?.status)) return;
+                    if (!manual && pollCount++ >= 60) {
+                        liveStatus.textContent = t('Status checks paused. Check again before retrying; do not submit another deposit.');
+                        return;
+                    }
+                    pollBusy = true;
+                    refreshStatus.disabled = true;
+                    try {
+                        const result = await window.Famina.api(`/payments/${encodeURIComponent(addMoneyFlow.payment.id)}`, {method:'GET', background:true});
+                        if (!result?.payment || result.sandbox !== true) throw new Error('Invalid payment status');
+                        addMoneyFlow.payment = result.payment;
+                        renderProgress(result.payment);
+                        liveStatus.textContent = t('Payment status:') + ' ' + translateText(paymentStatusLabel(result.payment.status));
+                        if (terminal(result.payment.status)) {
+                            if (result.payment.status === 'successful' || ['failed','expired','cancelled'].includes(result.payment.status)) refreshSettledPaymentData();
+                            navigate('deposit-receipt');
+                            return;
+                        }
+                    } catch {
+                        liveStatus.textContent = t('Payment status could not be refreshed yet. Do not start another deposit.');
+                    } finally {
+                        pollBusy = false;
+                        refreshStatus.disabled = false;
+                    }
+                    if (page.isConnected && !terminal(addMoneyFlow.payment?.status)) {
+                        addMoneyFlow.pollTimer = setTimeout(() => poll(false), 5000);
+                    }
+                };
+                addMoneyFlow.pollTimer = setTimeout(() => poll(false), 2500);
+            }
+        } else if (screenId === 'deposit-receipt') {
+            const payment = addMoneyFlow.payment;
+            const success = payment?.status === 'successful';
+            const failed = payment && ['failed','expired','cancelled'].includes(payment.status);
+            if (!payment || (!success && !failed)) {
+                content.append(notice('Payment has not reached a confirmed final status. Your receipt is not available yet.', 'warning'));
+                content.append(actionButton('Check payment status', () => navigate('process-deposit')));
+            } else {
+                const icon = element('div', null, `fp-add-money-result-icon${success ? '' : ' failed'}`);
+                icon.append(addMoneyIcon(success ? 'check' : 'close'));
+                content.append(icon);
+                content.append(element('h2', t(success ? 'Money added successfully' : 'Deposit unsuccessful'), 'fp-add-money-status-title'));
+                content.append(element('strong', money(payment.amount), `fp-add-money-result-amount${success ? '' : ' failed'}`));
+                content.append(element('p', t(success
+                    ? 'Your deposit was confirmed and your sandbox wallet was updated.'
+                    : 'Your FAMIPAY balance has not changed.'), 'fp-add-money-intro'));
+                const receipt = element('section', null, 'fp-add-money-receipt');
+                [
+                    ['Status', t(success ? 'Successful' : paymentStatusLabel(payment.status))],
+                    ['Method', 'Moov Money'],
+                    ['Account', displayAccount],
+                    ['Reference', String(payment.client_reference || payment.id)],
+                    ['Environment', 'Sandbox'],
+                ].forEach(([label, value]) => {
+                    const row = element('div', null, 'fp-add-money-summary-row');
+                    row.append(element('span', t(label)));
+                    const output = element('strong', String(value));
+                    if (label === 'Account' || label === 'Reference') output.setAttribute('translate', 'no');
+                    row.append(output);
+                    receipt.append(row);
+                });
+                content.append(receipt);
+                content.append(actionButton('Copy receipt', async () => {
+                    const receiptText = [
+                        'FAMIPAY — ' + t('Payment receipt'),
+                        t('Status') + ': ' + t(success ? 'Successful' : paymentStatusLabel(payment.status)),
+                        t('Method') + ': Moov Money',
+                        t('Amount') + ': ' + money(payment.amount),
+                        t('Account') + ': ' + displayAccount,
+                        t('Reference') + ': ' + String(payment.client_reference || payment.id),
+                        t('Environment') + ': Sandbox',
+                    ].join('\n');
+                    const copied = await copyText(receiptText);
+                    messageArea.replaceChildren(notice(copied ? 'Receipt copied.' : 'Unable to copy the receipt.', copied ? 'success' : 'error'));
+                }, true));
+                content.append(actionButton('Back to home', () => {
+                    addMoneyFlow.intent = null;
+                    addMoneyFlow.quote = null;
+                    addMoneyFlow.payment = null;
+                    addMoneyFlow.idempotencyKey = null;
+                    navigate('home');
+                }));
+                content.append(messageArea);
+            }
+        }
+
+        document.title = `${t(titleByScreen[screenId] || 'Add money')} · FAMIPAY`;
+        window.i18n?.updatePageTranslations();
+        window.scrollTo({top: 0, behavior: 'instant'});
+    }
+
+    function addMoneyIcon(name) {
+        const paths = {
+            back: 'M15 18l-6-6 6-6M20 12H9',
+            chevron: 'M9 18l6-6-6-6',
+            phone: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 18h4',
+            'phone-muted': 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 18h4',
+            'receive-money': 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+            'bank-muted': 'M3 9l9-6 9 6H3Zm2 2v8m7-8v8m7-8v8M3 21h18',
+            'card-muted': 'M3 6h18v12H3zM3 10h18m-14 4h5',
+            wallet: 'M4 6h16v15H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14v3m2 4h-6a2 2 0 0 0 0 4h6v-4Zm-6 2h.01',
+            lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2',
+            clock: 'M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+            check: 'm5 12 4 4L19 6',
+            close: 'm6 6 12 12M18 6 6 18',
+        };
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        svg.classList.add('fp-add-money-icon');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', paths[name] || '');
+        svg.append(path);
+        return svg;
+    }
+
+    function makePaymentIdempotencyKey() {
+        if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+        const bytes = new Uint8Array(16);
+        window.crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+        const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+        return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+    }
+
+    function paymentStatusLabel(status) {
+        return ({
+            initiated: 'Awaiting authorization',
+            authorized: 'Awaiting authorization',
+            pending: 'Payment pending',
+            processing: 'Payment processing',
+            requires_otp: 'Complete authorization on your phone',
+            successful: 'Successful',
+            failed: 'Failed',
+            expired: 'Expired',
+            cancelled: 'Cancelled',
+            reversed: 'Reversed',
+            reconciliation_required: 'Payment status is being reconciled',
+        })[status] || 'Status unavailable';
+    }
+
+    function refreshSettledPaymentData() {
+        window.dispatchEvent(new Event('famipay-wallet-updated'));
+        window.Famina?.api?.('/wallet', {method:'GET', background:true}).catch(() => {});
+        window.Famina?.api?.('/transactions', {method:'GET', background:true}).catch(() => {});
+    }
+
     function render() {
         activeIdentityCleanup?.();
         activeIdentityCleanup = null;
         const id = decodeURIComponent(location.hash.slice(1) || 'home');
         const screenId = byId[id] ? id : (id === 'home' ? 'home' : 'home');
+        if (role === 'customer' && addMoneyFlowRoutes.has(screenId)) {
+            renderAddMoneyFlow(screenId);
+            return;
+        }
+        document.body.classList.remove('fp-add-money-open');
+        if (shell.parentNode !== app) app.replaceChildren(shell);
         const isPrimary = screenId === 'home' || tabRoutes.includes(screenId);
         shell.classList.toggle('fp-service-focused', !isPrimary);
         shell.classList.toggle('fp-dashboard-home', screenId === 'home' && role === 'customer');
