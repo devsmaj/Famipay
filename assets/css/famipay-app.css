@@ -2195,3 +2195,84 @@ body.fp-app .fp-notifications-redesign{--fp-notif-green:#08795c;--fp-notif-ink:#
 .fp-service-header:not(.fp-service-header-compact) .fp-service-history{
   height:auto;min-height:44px;max-height:none;
 }
+
+
+/* Send Money mobile: remove the narrow content gutters and native input frames */
+@media(max-width:600px){
+  .fp-service-scroll.fp-service-bleed:has(>.fp-transfer-page){
+    width:100vw;
+    max-width:100vw;
+    margin-left:calc(50% - 50vw);
+    margin-right:calc(50% - 50vw);
+    padding-left:0;
+    padding-right:0;
+    box-sizing:border-box;
+  }
+  .fp-service-scroll.fp-service-bleed:has(>.fp-transfer-page)>.fp-transfer-page{
+    width:100%;
+    max-width:none;
+    margin:0;
+    padding:10px 8px calc(18px + env(safe-area-inset-bottom));
+    gap:12px;
+    box-sizing:border-box;
+  }
+  .fp-service-scroll.fp-service-bleed:has(>.fp-transfer-page) .fp-transfer-banner,
+  .fp-service-scroll.fp-service-bleed:has(>.fp-transfer-page) .fp-transfer-entry,
+  .fp-service-scroll.fp-service-bleed:has(>.fp-transfer-page) .fp-transfer-recipients,
+  .fp-service-scroll.fp-service-bleed:has(>.fp-transfer-page) .fp-transfer-wallet{
+    width:100%;
+    max-width:none;
+    box-sizing:border-box;
+  }
+}
+.fp-transfer-input-wrap input,
+.fp-transfer-search-wrap input,
+.fp-transfer-search-wrap input[type="search"]{
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:42px;
+  margin:0;
+  padding:0;
+  border:0 !important;
+  outline:0 !important;
+  border-radius:0;
+  background:transparent !important;
+  box-shadow:none !important;
+  appearance:none;
+  -webkit-appearance:none;
+  color:var(--fp-transfer-navy,#193346);
+  font:inherit;
+}
+.fp-transfer-input-wrap input:focus,
+.fp-transfer-search-wrap input:focus,
+.fp-transfer-search-wrap input[type="search"]:focus{
+  border:0 !important;
+  outline:0 !important;
+  box-shadow:none !important;
+}
+.fp-transfer-search-wrap{
+  min-height:50px;
+  padding:0 15px;
+  border:1px solid #e8efeb;
+  border-radius:13px;
+  background:#f4f7f5;
+  box-shadow:none;
+}
+.fp-transfer-search-wrap>svg{width:19px;height:19px;color:var(--fp-transfer-green,#087052)}
+.fp-transfer-input-wrap{
+  border:1px solid #e6eeea;
+  background:#f5f8f6;
+  box-shadow:none;
+}
+.fp-transfer-input-wrap input[type="tel"]{font-size:19px;letter-spacing:.07em}
+.fp-transfer-input-wrap input::placeholder,
+.fp-transfer-search-wrap input::placeholder{opacity:1;color:#aab8b0}
+.fp-transfer-search-wrap input[type="search"]::-webkit-search-decoration,
+.fp-transfer-search-wrap input[type="search"]::-webkit-search-cancel-button,
+.fp-transfer-search-wrap input[type="search"]::-webkit-search-results-button,
+.fp-transfer-search-wrap input[type="search"]::-webkit-search-results-decoration{
+  -webkit-appearance:none;
+  appearance:none;
+  display:none;
+}
