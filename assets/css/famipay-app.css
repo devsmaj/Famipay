@@ -2732,3 +2732,9 @@ body.fp-app .app.fp-dashboard-home .main{--fp-home-header-height:calc(72px + env
 body.fp-app .app.fp-dashboard-home .main > .fp-classic-masthead{position:fixed!important;inset-block-start:0!important;inset-inline:0!important;width:100%!important;max-width:1200px!important;margin-inline:auto!important;z-index:40;box-sizing:border-box;height:var(--fp-home-header-height)!important;min-height:var(--fp-home-header-height)!important;max-height:var(--fp-home-header-height)!important;background:#fff!important;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 12px!important;border-bottom:1px solid #edf1ef;}
 body.fp-app .app.fp-dashboard-home .main:has(> .fp-classic-masthead)::before{content:"";display:block;flex:0 0 var(--fp-home-header-height);height:var(--fp-home-header-height);pointer-events:none;}
 body.fp-app .app.fp-dashboard-home,body.fp-app .app.fp-dashboard-home .main,body.fp-app #app:has(.fp-dashboard-home){overflow:visible!important;}
+
+/* Home service cards only: emerald border without changing tile dimensions. */
+body.fp-app .app.fp-dashboard-home .main .fp-classic-grid .card,
+body.fp-app .app.fp-dashboard-home .main .fp-shortcut-area .fp-premium-service {
+  box-shadow: inset 0 0 0 1.5px #00865F !important;
+}
