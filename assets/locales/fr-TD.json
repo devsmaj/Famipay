@@ -1852,7 +1852,7 @@
         "Data allowance": "Volume Internet",
         "Validity": "Validité",
         "Bundle price": "Prix du forfait",
-        "Total": "Total",
+        "Total": "Total à payer",
         "Unavailable until an approved provider fee schedule is connected.": "Indisponible tant qu’un barème de frais agréé n’est pas connecté.",
         "Payment is disabled. FAMIPAY has no approved data-vend provider or server fee schedule configured. No wallet debit will occur.": "Le paiement est désactivé. Aucun fournisseur Internet agréé ni barème de frais n’est configuré. Aucun débit du portefeuille ne sera effectué.",
         "Continue to payment": "Continuer vers le paiement"
