@@ -381,6 +381,29 @@ function createApp({
     res.json({ ok: true, customer_id: legacyUser.id });
   }));
   app.use("/api", authenticate);
+  // Receive Money endpoints. Requests are records only; they never credit a wallet.
+  app.get("/api/receiving/account", run(async (req, res) => {
+    const phone = chadPhone(req.user.phone || req.user.phone_number || "");
+    if (!phone) throw new ApiError(409, "Add a verified Chad mobile number to your profile first.");
+    res.set("Cache-Control", "no-store").json({
+      account: { phone: "+" + phone, currency: "XAF", sandbox: true },
+    });
+  }));
+  app.post("/api/receiving/requests", role("customer"), run(async (req, res) => {
+    const amount = integer(req.body.amount, 1, 100000000);
+    const note = typeof req.body.note === "string" ? req.body.note.trim().slice(0, 140) : "";
+    const request = await db.rpc("famipay_receive_request_create", {
+      p_user: req.user.id, p_amount: amount, p_note: note || null,
+    }, req.token);
+    res.status(201).set("Cache-Control", "no-store").json({ request, sandbox: true });
+  }));
+  app.get("/api/receiving/requests", role("customer"), run(async (req, res) => {
+    const rows = await db.rows("famipay_receive_requests",
+      "select=id,amount,currency,note,status,created_at&user_id=eq." +
+      encodeURIComponent(req.user.id) + "&order=created_at.desc&limit=100", req.token);
+    res.set("Cache-Control", "no-store").json({ requests: rows, sandbox: true });
+  }));
+
   app.get("/api/identity/status", run(async (req,res) => {
     if (!req.user.onboarding_complete) throw new ApiError(403,"Complete account setup first.");
     const status = await db.rpc("famipay_identity_status", {p_user:req.user.id}, null, true);
