@@ -93,6 +93,7 @@ async function authenticateFirebase(token, { env, db, verify = verifyFirebaseTok
     profile: { ...profile, email: decoded.email || null, email_verified: Boolean(decoded.email_verified), phone_verified: Boolean(decoded.phone_number) },
     supabaseToken: mintSupabaseToken(customerId, env),
     firebaseUid: uid,
+    authTime: Number.isSafeInteger(decoded.auth_time) ? decoded.auth_time : null,
   };
 }
 

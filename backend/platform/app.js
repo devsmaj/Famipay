@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const { createSupabase, ApiError, apiErrorCode } = require("./supabase");
 const { authenticateFirebase, verifyFirebaseToken } = require("./firebase-auth");
+const { createNotificationService } = require("./notifications");
 const { roadRoute, validPoint } = require("./routing");
 const { createMonerailsMoovAdapter, verifyMonerailsWebhook, normalizeCollection, normalizePayout } = require("./monerails-moov");
 const scrypt = promisify(crypto.scrypt);
@@ -61,6 +62,7 @@ function createApp({
   fetch: fetchImplementation = globalThis.fetch,
 } = {}) {
   const app = express();
+  const notificationService = createNotificationService(db);
   const monerails = createMonerailsMoovAdapter({ env, request: fetchImplementation });
   const paymentFee = (direction, amount) => {
     const raw = env[direction === "deposit" ? "MONERAILS_DEPOSIT_FEE_BPS" : "MONERAILS_WITHDRAWAL_FEE_BPS"];
@@ -172,6 +174,10 @@ function createApp({
         // Supabase JWT whose subject is the explicitly linked customer UUID.
         req.token = firebase.supabaseToken;
         req.firebaseUid = firebase.firebaseUid;
+        if (firebase.authTime) {
+          notificationService.create({ customerId: firebase.profile.id, category: "security", eventType: "successful_login", translationKey: "notifications.login.success", dedupeKey: `firebase-login:${firebase.firebaseUid}:${firebase.authTime}` })
+            .catch(error => console.warn("Login notification could not be persisted:", apiErrorCode(error?.status || 503)));
+        }
       } else {
         req.user = await db.authenticate(req.token);
       }
@@ -371,6 +377,73 @@ function createApp({
     if (!["unverified","pending","verified","rejected"].includes(status)) throw new ApiError(503,"Identity status unavailable.");
     res.json({status});
   }));
+  app.get("/api/notifications", run(async (req, res) => {
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30));
+    const offset = Math.max(0, Math.min(100000, Number.parseInt(req.query.offset, 10) || 0));
+    const allowed = new Set(["security","account","transaction","support","system"]);
+    const category = typeof req.query.category === "string" && allowed.has(req.query.category) ? req.query.category : null;
+    const read = req.query.read === "true" ? "not.is.null" : req.query.read === "false" ? "is.null" : null;
+    let query = "select=id,user_id,order_id,message,category,event_type,translation_key,params,related_reference,created_at,read_at&user_id=eq." + encodeURIComponent(req.user.id) + "&order=created_at.desc,id.desc&limit=" + limit + "&offset=" + offset;
+    if (category) query += "&category=eq." + encodeURIComponent(category);
+    if (read) query += "&read_at=" + read;
+    const rows = await db.rows("notifications", query, req.token);
+    const unreadCount = await db.rpc("famipay_notification_unread_count", {}, req.token);
+    res.set("Cache-Control", "no-store").json({ notifications: rows, unread_count: Number(unreadCount) || 0, limit, offset });
+  }));
+  app.get("/api/notifications/unread-count", run(async (req, res) => {
+    const count = await db.rpc("famipay_notification_unread_count", {}, req.token);
+    res.set("Cache-Control", "no-store").json({ unread_count: Number(count) || 0 });
+  }));
+  app.patch("/api/notifications/:id/read", run(async (req, res) => {
+    const id = uuid(req.params.id);
+    const rows = await db.call("/rest/v1/notifications?id=eq." + id + "&user_id=eq." + encodeURIComponent(req.user.id), {
+      method: "PATCH", token: req.token, body: { read_at: new Date().toISOString() },
+      extraHeaders: { Prefer: "return=representation" },
+    });
+    if (!Array.isArray(rows) || !rows.length) throw new ApiError(404, "Notification not found.");
+    res.json({ notification: rows[0] });
+  }));
+  app.post("/api/notifications/read-all", run(async (req, res) => {
+    await db.call("/rest/v1/notifications?user_id=eq." + encodeURIComponent(req.user.id) + "&read_at=is.null", {
+      method: "PATCH", token: req.token, body: { read_at: new Date().toISOString() },
+      extraHeaders: { Prefer: "return=minimal" },
+    });
+    const count = await db.rpc("famipay_notification_unread_count", {}, req.token);
+    res.json({ ok: true, unread_count: Number(count) || 0 });
+  }));
+  app.post("/api/notifications/devices", run(async (req, res) => {
+    const token = req.body?.token;
+    const platform = req.body?.platform;
+    if (typeof token !== "string" || token.length < 40 || token.length > 4096 || !["android","web"].includes(platform))
+      throw new ApiError(400, "Invalid push device registration.");
+    await db.call("/rest/v1/notification_devices?on_conflict=fcm_token", {
+      method: "POST", service: true,
+      body: { customer_id: req.user.id, fcm_token: token, platform, updated_at: new Date().toISOString(), last_seen_at: new Date().toISOString() },
+      extraHeaders: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    });
+    res.status(201).json({ ok: true });
+  }));
+  app.delete("/api/notifications/devices", run(async (req, res) => {
+    const token = req.body?.token;
+    if (typeof token !== "string" || token.length < 40 || token.length > 4096) throw new ApiError(400, "Invalid push device registration.");
+    await db.call("/rest/v1/notification_devices?customer_id=eq." + encodeURIComponent(req.user.id) + "&fcm_token=eq." + encodeURIComponent(token), {
+      method: "DELETE", service: true,
+    });
+    res.json({ ok: true });
+  }));
+  app.post("/api/auth/logout", run(async (req, res) => {
+    try {
+      await notificationService.create({
+        customerId: req.user.id, category: "security", eventType: "successful_logout",
+        translationKey: "notifications.logout.success",
+        dedupeKey: "logout:" + req.user.id + ":" + (typeof req.body?.event_id === "string" && /^[0-9a-f-]{36}$/i.test(req.body.event_id) ? req.body.event_id : crypto.randomUUID()),
+      });
+    } catch (error) {
+      console.warn("Logout notification could not be persisted:", apiErrorCode(error?.status || 503));
+    }
+    await db.call("/auth/v1/logout", { token: req.token, method: "POST" });
+    res.json({ ok: true });
+  }));
   app.get("/api/auth/session", (req, res) => {
     res.set("Cache-Control", "no-store").json({ access_token: req.token, expires_in: 240 });
   });
@@ -532,13 +605,6 @@ function createApp({
       res.json({ id, status: verification.status, ...result });
     }),
   );
-  app.post(
-    "/api/auth/logout",
-    run(async (req, res) => {
-      await db.call("/auth/v1/logout", { token: req.token, method: "POST" });
-      res.json({ ok: true });
-    }),
-  );
   app.put(
     "/api/profile",
     run(async (req, res) => {
@@ -558,17 +624,13 @@ function createApp({
             "Enter a valid phone number with country code (for Chad: +235 followed by 8 digits).",
             "phone",
           );
-        res.json(
-          await db.rpc(
-            "update_personal_details",
-            {
-              p_first_name: firstName,
-              p_last_name: lastName,
-              p_phone: phone,
-            },
-            req.token,
-          ),
+        const updated = await db.rpc(
+          "update_personal_details",
+          { p_first_name: firstName, p_last_name: lastName, p_phone: phone },
+          req.token,
         );
+        notificationService.create({ customerId: req.user.id, category: "account", eventType: "profile_updated", translationKey: "notifications.profile.updated", dedupeKey: "profile-update:" + req.user.id + ":" + crypto.randomUUID() }).catch(() => {});
+        res.json(updated);
         return;
       }
       res.json(

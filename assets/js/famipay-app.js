@@ -360,12 +360,9 @@
     function loadUnreadNotifications() {
         if (!window.Famina?.user) { unreadCount=0; updateNotificationBadge(); return; }
         const account=window.Famina.user.id || window.Famina.user.user_id;
-        fetchNotificationItems().then(notifications => {
+        window.Famina.api('/notifications/unread-count',{background:true}).then(result => {
             if (!window.Famina?.user || account !== (window.Famina.user.id || window.Famina.user.user_id)) return;
-            if (!Array.isArray(notifications)) throw new TypeError('Invalid notification response.');
-            unreadCount = notifications.filter(notification =>
-                notification.read_at == null && notification.is_read !== true && notification.read !== true
-            ).length;
+            unreadCount = Math.max(0, Number(result?.unread_count) || 0);
             updateNotificationBadge();
         }).catch(error => console.error('Could not load the unread notification count:', error));
     }
@@ -1003,10 +1000,13 @@
         });
     }
 
-    async function fetchNotificationItems() {
+    async function fetchNotificationItems(options = {}) {
         let timer;
         try {
-            const response=await Promise.race([Promise.resolve().then(async()=>{await window.Famina?.ready;if(!window.Famina?.api)throw Error('Unavailable');return window.Famina.api('/notifications',{background:true});}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Timeout')),12000);})]);
+            const query = new URLSearchParams({limit:String(options.limit || 30),offset:String(options.offset || 0)});
+            if(options.category)query.set('category',options.category);
+            if(options.read)query.set('read',options.read);
+            const response=await Promise.race([Promise.resolve().then(async()=>{await window.Famina?.ready;if(!window.Famina?.api)throw Error('Unavailable');return window.Famina.api('/notifications?'+query.toString(),{background:true});}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Timeout')),12000);})]);
             const items=Array.isArray(response)?response:response?.notifications;
             if(!Array.isArray(items))throw Error('Invalid notification response');
             return items;
@@ -1014,12 +1014,38 @@
     }
     function renderNotifications(container) {
         const root=element('section');root.style.cssText='background:#f5f7f6;padding:12px;min-height:65dvh';container.append(root);
-        const draw=async()=>{root.replaceChildren(element('div',translateText('Loading notifications…'),'fp-empty-state'));try{
-            const items=await fetchNotificationItems();if(!root.isConnected)return;
-            root.replaceChildren();const refresh=element('button',translateText('Refresh'),'fp-native-primary');refresh.type='button';refresh.onclick=draw;root.append(refresh);
-            if(!items.length)root.append(element('div',translateText('No notifications'),'fp-empty-state'));
-            items.forEach(item=>{const row=element('article',null,'fp-list-row');row.style.cssText='background:white;border-radius:12px;padding:14px;margin:10px 0;display:grid;gap:7px';const unread=item.read_at==null&&item.is_read!==true&&item.read!==true;const title=element('strong',translateText(item.title||item.type||'Notification'));if(unread){title.style.borderInlineStart='4px solid #dc2626';title.style.paddingInlineStart='8px';}row.append(title,element('span',translateText(item.message||item.body||'')));if(item.created_at){const d=new Date(item.created_at);if(!Number.isNaN(d.getTime()))row.append(element('small',d.toLocaleString(document.documentElement.lang||'en')));}root.append(row);});loadUnreadNotifications();
-        }catch(_){if(!root.isConnected)return;root.replaceChildren(element('div',translateText('Notifications could not be loaded.'),'fp-empty-state'));const retry=element('button',translateText('Try again'),'fp-native-primary');retry.type='button';retry.onclick=draw;root.append(retry);}};
+        let offset=0, category='', read='', busy=false;
+        const draw=async(reset=true)=>{
+            if(busy)return;busy=true;if(reset)offset=0;
+            root.replaceChildren(element('div',translateText('Loading notifications…'),'fp-empty-state'));
+            try{
+                const items=await fetchNotificationItems({limit:30,offset,category,read});
+                if(!root.isConnected)return;root.replaceChildren();
+                const toolbar=element('div',null,'fp-notification-toolbar');
+                const refresh=element('button',translateText('Refresh'),'fp-native-primary');refresh.type='button';refresh.onclick=()=>draw(true);toolbar.append(refresh);
+                const markAll=element('button',translateText('Mark all as read'),'fp-native-primary');markAll.type='button';markAll.onclick=async()=>{markAll.disabled=true;try{await window.Famina.api('/notifications/read-all',{method:'POST',background:true});loadUnreadNotifications();await draw(true);}catch(_){markAll.disabled=false;window.FaminaNotifications?.show(translateText('Notifications could not be loaded.'),'error');}};toolbar.append(markAll);root.append(toolbar);
+                const filters=element('div',null,'fp-notification-filters');
+                [['All',''],['Security','security'],['Account','account'],['Transactions','transaction'],['Support','support']].forEach(([label,value])=>{const b=element('button',translateText(label));b.type='button';b.setAttribute('aria-pressed',String(category===value));b.onclick=()=>{category=value;draw(true);};filters.append(b);});
+                root.append(filters);
+                if(!items.length&&offset===0)root.append(element('div',translateText('No notifications'),'fp-empty-state'));
+                const groups=new Map(),now=new Date(),today=now.toLocaleDateString(document.documentElement.lang||'en'),yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1).toLocaleDateString(document.documentElement.lang||'en');
+                items.forEach(item=>{
+                    const d=new Date(item.created_at),day=Number.isNaN(d.getTime())?'':d.toLocaleDateString(document.documentElement.lang||'en');
+                    const heading=day===today?'Today':day===yesterday?'Yesterday':'Earlier';
+                    if(!groups.has(heading)){groups.set(heading,element('div'));groups.get(heading).append(element('h3',translateText(heading)));root.append(groups.get(heading));}
+                    const row=element('article',null,'fp-list-row');row.style.cssText='background:white;border-radius:12px;padding:13px;margin:7px 0;display:grid;gap:6px;border:1px solid #e8eeeb';
+                    const unread=item.read_at==null;const title=element('strong',translateText(item.translation_key||item.message||'Notification'));
+                    if(unread){title.style.borderInlineStart='3px solid #dc2626';title.style.paddingInlineStart='8px';row.style.background='#fbfefc';}
+                    row.append(title,element('span',translateText(item.message||'')));
+                    if(item.created_at)row.append(element('small',d.toLocaleString(document.documentElement.lang||'en')));
+                    if(unread){const mark=element('button',translateText('Mark as read'));mark.type='button';mark.onclick=async()=>{mark.disabled=true;try{await window.Famina.api('/notifications/'+encodeURIComponent(item.id)+'/read',{method:'PATCH',background:true});row.remove();loadUnreadNotifications();}catch(_){mark.disabled=false;}};row.append(mark);}
+                    groups.get(heading).append(row);
+                });
+                if(items.length===30){const more=element('button',translateText('Load more'),'fp-native-primary');more.type='button';more.onclick=()=>{offset+=30;draw(false);};root.append(more);}
+                loadUnreadNotifications();
+            }catch(_){if(!root.isConnected)return;root.replaceChildren(element('div',translateText('Notifications could not be loaded.'),'fp-empty-state'));const retry=element('button',translateText('Try again'),'fp-native-primary');retry.type='button';retry.onclick=()=>draw(true);root.append(retry);}
+            finally{busy=false;}
+        };
         draw();
     }
     window.addEventListener('focus',loadUnreadNotifications);
@@ -1320,6 +1346,9 @@
             no.disabled=yes.disabled=true;yes.textContent=translateText('Signing out…');
             try{
                 const client=window.Famina?.client;if(!client?.auth?.signOut)throw Error('Authentication unavailable');
+                const logoutEventId=crypto.randomUUID();
+                try { await window.Famina.api('/auth/logout',{method:'POST',body:{event_id:logoutEventId},background:true}); }
+                catch (error) { if(error?.status===401) throw error; console.warn('Server logout audit was unavailable; continuing local sign-out.'); }
                 const {error}=await client.auth.signOut();if(error)throw error;
                 await window.FaminaDeviceLock?.disableOnSignOut?.();
                 window.FaminaSession?.clear();
