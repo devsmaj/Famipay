@@ -11,7 +11,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  await context.exposeBinding('testProfileUpdate',(_,id,data)=>{writes++;if(failSave)return{error:{message:'offline'}};records[id].user_metadata={...records[id].user_metadata,...data};return{data:{user:structuredClone(records[id])},error:null};});
  await context.addInitScript(()=>localStorage.setItem('language','en'));
  await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
- await context.route('**/assets/js/platform.js',r=>r.fulfill({contentType:'text/javascript',body:`
+ await context.route('**/assets/js/platform.js*',r=>r.fulfill({contentType:'text/javascript',body:`
  const id=new URL(location.href).searchParams.get('user')||'alice';
  const user={id,role:new URL(location.href).searchParams.get('role')||'customer',name:id==='alice'?'Amina Hassan':'Bob',email:'test@example.invalid',email_verified:true,onboarding_complete:true};
  window.Famina={user,authState:'authenticated',ready:Promise.resolve(),config:{},escape:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money:v=>String(v),safeImage:v=>v||'',notify:()=>{},refreshUser:async()=>{},api:async()=>[],client:{auth:{getSession:async()=>({data:{session:null},error:null}),getUser:()=>window.testProfileGet(id),updateUser:({data})=>window.testProfileUpdate(id,data),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({error:null})}}};`}));
