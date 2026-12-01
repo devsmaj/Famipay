@@ -11,8 +11,8 @@ alter table public.notifications
 
 update public.notifications set read_at = created_at where read_at is null;
 
-create unique index if not exists notifications_dedupe_key_uidx
-  on public.notifications(dedupe_key) where dedupe_key is not null;
+drop index if exists public.notifications_dedupe_key_uidx;
+create unique index notifications_dedupe_key_uidx on public.notifications(dedupe_key);
 create index if not exists notifications_user_created_idx
   on public.notifications(user_id, created_at desc, id desc);
 create index if not exists notifications_user_unread_idx
