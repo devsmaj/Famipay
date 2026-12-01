@@ -1817,3 +1817,17 @@ body.fp-app .fp-security-flow .fp-security-submit:hover{background:#007753!impor
 body.fp-app .fp-me-arrow,
 body.fp-app .fp-settings-chevron,
 body.fp-app .fp-premium-chevron { display:none !important; }
+
+
+/* Customer dashboard shortcuts and existing service catalog only. */
+body.fp-app .fp-shortcut-area {padding: 16px; background:#f5f7f6;}
+body.fp-app .fp-shortcut-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 12px;color:#46534e;font-size:14px;}
+body.fp-app .fp-shortcut-heading button {border:0;background:transparent;color:#00835f;font:inherit;font-weight:600;padding:8px;cursor:pointer;}
+body.fp-app .fp-shortcut-area .fp-premium-service-grid, body.fp-app .fp-premium-catalog .fp-premium-service-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;}
+body.fp-app .fp-shortcut-area .fp-premium-service, body.fp-app .fp-premium-catalog .fp-premium-service {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:80px;padding:10px 3px;background:#fff;border:0;border-radius:13px;color:#172923;font-size:12px;font-weight:600;text-align:center;overflow-wrap:anywhere;}
+body.fp-app .fp-shortcut-area .fp-dashboard-service-icon, body.fp-app .fp-premium-catalog .fp-dashboard-service-icon {width:26px;height:26px;color:#18342a;fill:none;stroke:currentColor;}
+body.fp-app .fp-premium-catalog .fp-premium-service-icon {width:28px;height:28px;background:transparent;display:grid;place-items:center;}
+body.fp-app .fp-shortcut-mark {position:absolute;inset-inline-end:2px;top:2px;background:#e5f3eb;color:#087957;border-radius:5px;padding:1px 5px;}
+body.fp-app .fp-shortcut-rewards {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+body.fp-app .fp-shortcut-reward {background:#fff;border-radius:14px;padding:15px;display:grid;gap:8px;min-width:0;}
+body.fp-app .fp-shortcut-reward .fp-shortcut-heading {margin:4px 0;padding:8px 0;border-bottom:1px solid #edf1ee;overflow-wrap:anywhere;}
