@@ -569,33 +569,66 @@
     }
 
     function transferRecipientForm(screen) {
-        const root=element('section');root.style.cssText='display:flex;flex-direction:column;gap:12px;width:100%;min-height:70dvh;background:#f5f6f8;padding:12px;box-sizing:border-box';
-        const card=()=>{const c=element('section');c.style.cssText='background:white;border-radius:16px;padding:18px';return c;};
-        const btn=(label,fn)=>{const b=element('button',translateText(label),'fp-native-primary');b.type='button';b.style.cssText='width:100%;border-radius:30px;margin-top:16px;min-height:48px';b.onclick=fn;return b;};
-        const banner=card();banner.style.background='#dff5eb';banner.style.color='#006b4b';banner.append(svgIcon('shield'),element('h3',translateText('Send money with confidence')),element('p',translateText('Check your recipient before transferring.')));
-        const recipient=card();recipient.append(element('h2',translateText('Recipient Account')));
-        const input=document.createElement('input');input.inputMode='numeric';input.autocomplete='off';input.maxLength=34;input.placeholder=translateText(screen.id==='send-money'?'Recipient phone (+235)':'Enter account number');input.setAttribute('aria-label',input.placeholder);input.style.cssText='width:100%;padding:20px 0;border:0;border-bottom:1px solid #e9efec;background:white;font:inherit;box-sizing:border-box';
-        const bank=element('button',translateText(screen.id==='send-money'?'FAMIPAY':'Select Bank'));bank.type='button';bank.style.cssText='width:100%;padding:18px 0;background:white;border:0;border-bottom:1px solid #eee;text-align:start;color:#008653';
-        function unavailable(){const sheet=openBottomSheet('Account lookup unavailable',[]);sheet.append(element('p',translateText('An authorized account-resolution provider is required. No recipient has been verified and no money was sent.')),btn('OK',()=>sheet.parentElement.remove()));}
-        bank.onclick=()=>{
- const banks=['Banque Commerciale du Chari (BCC)','Banque de l’Habitat du Tchad (BHT)','BSIC Tchad','Commercial Bank Tchad (CBT)','Coris Bank International Tchad','Ecobank Tchad','Orabank Tchad','UBA Tchad','Vista Bank Tchad'];
- const overlay=element('section');overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:white;overflow:auto;padding:24px 18px;box-sizing:border-box;color:#25322e';
- overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
- const header=element('div');header.style.cssText='display:flex;align-items:center;gap:18px;margin-bottom:24px';
- const close=element('button','×');close.type='button';close.setAttribute('aria-label',translateText('Close'));close.style.cssText='background:none;border:0;font-size:30px';close.onclick=()=>{overlay.remove();bank.focus();};header.append(close,element('h2',translateText('Select Bank')));
- const search=document.createElement('input');search.type='search';search.placeholder=translateText('Search Bank Name');search.setAttribute('aria-label',search.placeholder);search.style.cssText='width:100%;background:#f5f6f8;border:0;border-radius:12px;padding:18px;font:inherit;box-sizing:border-box';
- const list=element('div');const note=element('p',translateText('Chad bank directory — account matching and transfer availability are not verified.'));note.style.color='#66736e';
- function choose(name){bank.textContent=name;overlay.remove();bank.focus();}
- function paint(){list.replaceChildren();const q=search.value.trim().toLowerCase();let last='';banks.filter(n=>n.toLowerCase().includes(q)).forEach(name=>{if(name[0]!==last){last=name[0];const h=element('div',last);h.style.cssText='background:#f5f6f8;padding:10px;margin-top:12px';list.append(h);}const b=element('button');b.type='button';b.style.cssText='display:flex;align-items:center;gap:14px;width:100%;padding:18px 4px;border:0;border-bottom:1px solid #eee;background:white;text-align:start;font:inherit';const badge=element('span');badge.style.cssText='display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#def5e9;color:#008653;flex-shrink:0';badge.append(svgIcon('bank'));b.append(badge,element('span',name));b.onclick=()=>choose(name);list.append(b);});if(!list.children.length)list.append(element('p',translateText('No matching banks.')));}
- search.oninput=paint;overlay.append(header,search,note,list);document.body.append(overlay);paint();search.focus();
-};
-        const next=btn('Next',unavailable);next.disabled=true;
-        input.oninput=()=>{input.value=input.value.replace(/[^0-9+]/g,'');next.disabled=input.value.replace(/\D/g,'').length<8;};
-        recipient.append(input,bank,next);
-        const monitor=card();monitor.append(svgIcon('gauge'),element('h3',translateText('Transfer service status')),element('p',translateText('Live provider availability is not connected.')));
-        const recent=card();const tabs=element('div');tabs.style.cssText='display:flex;gap:24px;align-items:center;border-bottom:1px solid #eee';const content=element('p',translateText('No verified recent recipients.'));
-        ['Recents','Connections'].forEach((label,i)=>{const b=element('button',translateText(label));b.type='button';b.style.cssText='background:none;border:0;padding:12px 0;color:'+(i?'#66736e':'#008653');b.onclick=()=>{[...tabs.querySelectorAll('button')].forEach(x=>x.style.color='#66736e');b.style.color='#008653';content.textContent=translateText(i?'No saved connections.':'No verified recent recipients.');};tabs.append(b);});
-        recent.append(tabs,content);root.append(banner,recipient,monitor,recent);return root;
+        const isBank=screen.id==='bank-transfer';
+        const root=element('section',null,'fp-transfer-page');
+        const banner=element('div',null,'fp-transfer-banner');
+        const bannerIcon=element('span',null,'fp-transfer-banner-icon');bannerIcon.append(svgIcon('shield'));
+        const bannerCopy=element('div',null,'fp-transfer-banner-copy');
+        bannerCopy.append(element('strong',translateText(isBank?'Transfer securely':'Send money with confidence')),element('span',translateText('Check the recipient details before you continue.')));
+        banner.append(bannerIcon,bannerCopy);
+        const source=element('section',null,'fp-transfer-source');
+        const sourceLabel=element('div',translateText('Paying from'),'fp-transfer-label');
+        const sourceMain=element('div',null,'fp-transfer-source-main');
+        const sourceMark=element('span','FP','fp-transfer-source-mark');
+        const sourceInfo=element('div',null,'fp-transfer-source-info');
+        sourceInfo.append(element('strong',translateText('FAMIPAY Wallet')),element('span',translateText('Available balance')));
+        const sourceBalance=element('strong','••••••','fp-transfer-source-balance');
+        const balanceToggle=element('button',null,'fp-transfer-eye');balanceToggle.type='button';balanceToggle.setAttribute('aria-label',translateText('Show balance'));balanceToggle.append(svgIcon('eye-off'));
+        let balanceValue=null,masked=true;
+        const paintBalance=()=>{sourceBalance.textContent=masked?'••••••':balanceValue===null?'—':(window.i18n?.formatCurrency(balanceValue,'XAF')||balanceValue.toLocaleString()+' FCFA');balanceToggle.replaceChildren(svgIcon(masked?'eye-off':'eye'));balanceToggle.setAttribute('aria-label',translateText(masked?'Show balance':'Hide balance'));};
+        balanceToggle.onclick=()=>{masked=!masked;paintBalance();};
+        sourceMain.append(sourceMark,sourceInfo,sourceBalance,balanceToggle);source.append(sourceLabel,sourceMain);
+        window.Famina?.api?.('/wallet',{method:'GET',background:true}).then(wallet=>{if(!source.isConnected||wallet?.sandbox!==true||!Number.isSafeInteger(Number(wallet.available)))return;balanceValue=Number(wallet.available);paintBalance();}).catch(()=>{});
+        const entry=element('section',null,'fp-transfer-entry');
+        entry.append(element('div',translateText(isBank?'Enter recipient’s account number':'Enter recipient’s phone number'),'fp-transfer-label'));
+        const inputWrap=element('div',null,'fp-transfer-input-wrap');
+        const input=document.createElement('input');input.type='tel';input.inputMode='numeric';input.autocomplete='off';input.maxLength=isBank?24:16;input.placeholder=translateText(isBank?'000 000 0000':'+235 00 00 00 00');input.setAttribute('aria-label',input.placeholder);
+        inputWrap.append(input);entry.append(inputWrap);
+        const provider=element('button',null,'fp-transfer-provider');
+        provider.type='button';provider.append(element('span',null,'fp-transfer-provider-mark'),element('span',translateText(isBank?'Select recipient bank':'FAMIPAY'),'fp-transfer-provider-name'),svgIcon('chevron-down'));
+        let providerName=isBank?'': 'FAMIPAY';
+        if(isBank){
+            provider.firstChild.textContent='BK';provider.firstChild.className='fp-transfer-provider-mark';
+            provider.onclick=()=>{
+                const banks=['Banque Commerciale du Chari (BCC)','Banque de l’Habitat du Tchad (BHT)','BSIC Tchad','Commercial Bank Tchad (CBT)','Coris Bank International Tchad','Ecobank Tchad','Orabank Tchad','UBA Tchad','Vista Bank Tchad'];
+                const overlay=element('section',null,'fp-transfer-bank-sheet');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
+                const top=element('div',null,'fp-transfer-bank-top');const close=element('button','×','fp-transfer-close');close.type='button';close.onclick=()=>overlay.remove();top.append(close,element('strong',translateText('Select bank')));
+                const search=document.createElement('input');search.type='search';search.placeholder=translateText('Search banks');search.className='fp-transfer-search';
+                const list=element('div',null,'fp-transfer-bank-list');
+                const paint=()=>{list.replaceChildren();const q=search.value.toLowerCase();banks.filter(n=>n.toLowerCase().includes(q)).forEach(n=>{const row=element('button',null,'fp-transfer-bank-option');row.type='button';row.append(element('span','BK','fp-transfer-provider-mark'),element('span',n));row.onclick=()=>{providerName=n;provider.querySelector('.fp-transfer-provider-name').textContent=n;overlay.remove();};list.append(row);});if(!list.children.length)list.append(element('p',translateText('No matching banks.')));};
+                search.oninput=paint;overlay.append(top,search,list);document.body.append(overlay);paint();search.focus();
+            };
+        }else{provider.firstChild.textContent='FP';provider.firstChild.className='fp-transfer-provider-mark';provider.disabled=true;}
+        entry.append(provider);
+        const recipients=element('section',null,'fp-transfer-recipients');
+        const recipientTop=element('div',null,'fp-transfer-recipient-top');recipientTop.append(element('strong',translateText('Select recipient')));
+        const searchWrap=element('div',null,'fp-transfer-search-wrap');searchWrap.append(svgIcon('search'));
+        const recipientSearch=document.createElement('input');recipientSearch.type='search';recipientSearch.placeholder=translateText('Search accounts');recipientSearch.setAttribute('aria-label',recipientSearch.placeholder);searchWrap.append(recipientSearch);
+        const tabs=element('div',null,'fp-transfer-tabs');let activeTab='Recent';
+        const empty=element('div',null,'fp-transfer-empty');empty.append(svgIcon('users'),element('strong',translateText('No saved recipients yet')),element('span',translateText('Recipients you use will appear here when available.')));
+        const tabButtons=[];
+        ['Recent','Saved'].forEach(name=>{const tab=element('button',translateText(name),'fp-transfer-tab'+(name===activeTab?' is-active':''));tab.type='button';tab.onclick=()=>{activeTab=name;tabButtons.forEach((x,i)=>x.classList.toggle('is-active',['Recent','Saved'][i]===name));};tabButtons.push(tab);tabs.append(tab);});
+        const viewAll=element('button',translateText('View all'),'fp-transfer-view-all');viewAll.type='button';viewAll.onclick=()=>{activeTab='Saved';tabButtons.forEach((x,i)=>x.classList.toggle('is-active',['Recent','Saved'][i]==='Saved'));};
+        recipientTop.append(viewAll);recipients.append(recipientTop,searchWrap,tabs,empty);
+        recipientSearch.addEventListener('input',()=>{empty.lastChild.textContent=recipientSearch.value.trim()?translateText('No matching saved recipients.'):translateText('Recipients you use will appear here when available.');});
+        const footer=element('div',null,'fp-transfer-footer');
+        const next=element('button',translateText('Next'),'fp-transfer-next');next.type='button';next.disabled=true;
+        const validate=()=>{const digits=input.value.replace(/\D/g,'');next.disabled=digits.length<(isBank?8:8)||(isBank&&!providerName);};
+        input.addEventListener('input',()=>{input.value=input.value.replace(/[^0-9+ ]/g,'');validate();});
+        next.onclick=()=>{const sheet=openBottomSheet('Recipient verification unavailable',[]);sheet.append(element('p',translateText('A verified recipient lookup and authorized payment provider are not connected. No transfer has been made.')));const ok=element('button',translateText('OK'),'fp-transfer-next');ok.type='button';ok.onclick=()=>sheet.parentElement.remove();sheet.append(ok);};
+        footer.append(next);
+        root.append(banner,source,entry,recipients,footer);
+        return root;
     }
 
     function nativeServiceForm(screen) {
