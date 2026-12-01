@@ -948,7 +948,7 @@
     function renderSandboxPayment(screenId, container) {
         const direction = screenId === 'add-money' ? 'deposit' : 'withdrawal';
         const root = element('section', null, 'fp-native-card');
-        root.style.maxWidth = '640px';
+        root.style.cssText = 'width:100%;max-width:640px;min-height:calc(100dvh - 100px);border:0;box-shadow:none;background:white;box-sizing:border-box';
         root.style.marginInline = 'auto';
         const sandbox = element('p', translateText('Sandbox testing only — no real funds are used.'), 'fp-inline-status');
         sandbox.dataset.kind = 'sandbox';
@@ -981,6 +981,26 @@
         };
         const phone = field(direction === 'deposit' ? 'Moov Money phone number' : 'Recipient phone number', 'tel', 'phone', 'tel');
         phone.placeholder = '+235';
+        const local = /^(?:235)?(\d{8})$/.exec(String(window.Famina?.user?.phone || '').replace(/[^\d]/g,''))?.[1];
+        if (direction === 'deposit' && local) {
+            root.append(element('p', translateText('FAMIPAY account number') + ': ' + local));
+            phone.value = '+235' + local;
+        }
+        const heading = root.querySelector('h2');
+        const showStep = (title, panel) => {
+            heading.textContent = translateText(title);
+            form.style.display = 'none';
+            root.querySelectorAll('.fp-payment-review, .fp-payment-status-card').forEach(node => node.remove());
+            panel.style.cssText = 'border:0;box-shadow:none;padding:0;min-height:55vh';
+            root.append(panel, status);
+            root.scrollIntoView({block:'start'});
+        };
+        const showForm = () => {
+            heading.textContent = translateText(direction === 'deposit' ? 'Add Money' : 'Withdraw');
+            form.style.display = '';
+            root.querySelectorAll('.fp-payment-review, .fp-payment-status-card').forEach(node => node.remove());
+            form.append(status, submit, cancel);
+        };
         const recipientName = direction === 'withdrawal'
             ? field('Recipient name', 'text', 'recipient_name')
             : null;
@@ -1057,7 +1077,7 @@
                 panel.append(history);
                 window.dispatchEvent(new Event('famipay-wallet-updated'));
             }
-            root.append(panel);
+            showStep(labels[current.status] || 'Payment status unavailable', panel);
         };
         const poll = async () => {
             if (!payment || !root.isConnected || pollCount++ >= 30) return;
@@ -1088,17 +1108,22 @@
             pin.maxLength = 6;
             pin.placeholder = translateText('Six-digit payment PIN');
             pin.setAttribute('aria-label', pin.placeholder);
+            pin.style.display = 'none';
             panel.append(pin);
             const authorize = element('button', translateText('Authorize payment'), 'fp-native-primary');
             authorize.type = 'button';
             const back = element('button', translateText('Back'), 'fp-native-secondary');
             back.type = 'button';
-            panel.append(authorize, back);
-            root.append(panel);
+            authorize.style.display = 'none';
+            const next = element('button', translateText('Continue'), 'fp-native-primary');
+            next.type = 'button';
+            next.onclick = () => { heading.textContent = translateText('Authorize payment'); [...panel.children].forEach(n => { n.style.display = n === pin || n === authorize || n === back ? '' : 'none'; }); pin.focus(); };
+            panel.append(next, authorize, back);
+            showStep('Review payment', panel);
             cancel.hidden = false;
             cancel.onclick = () => {
                 payment = null;
-                root.querySelectorAll('.fp-payment-review').forEach(node => node.remove());
+                showForm();
                 cancel.hidden = true;
                 submit.disabled = false;
                 setStatus('Payment was not authorized.');
