@@ -11,6 +11,7 @@ if (Capacitor.isNativePlatform()) {
     window.FaminaNativeApp = App;
     window.FaminaDeviceLock = registerPlugin('FamipayDeviceLock');
     window.FaminaNativeRuntime = registerPlugin('FamipayRuntime');
+    window.FaminaNativeContacts = registerPlugin('FamipayContacts');
     window.FaminaNativeCamera = Camera;
     window.FaminaNativeAuthStorage = createSecureAuthStorage(window.FaminaNativeRuntime);
     window.FaminaNativeFirebaseAuth = FirebaseAuthentication;
