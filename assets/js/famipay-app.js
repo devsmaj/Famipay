@@ -360,9 +360,12 @@
     function loadUnreadNotifications() {
         if (!window.Famina?.user) { unreadCount=0; updateNotificationBadge(); return; }
         const account=window.Famina.user.id || window.Famina.user.user_id;
-        window.Famina.api('/notifications/unread-count',{background:true}).then(result => {
+        window.Famina.api('/notifications/unread-count',{background:true}).then(async result => {
             if (!window.Famina?.user || account !== (window.Famina.user.id || window.Famina.user.user_id)) return;
-            unreadCount = Math.max(0, Number(result?.unread_count) || 0);
+            if (Array.isArray(result)) {
+                const legacy = await fetchNotificationItems();
+                unreadCount = legacy.filter(item => item.read_at == null && item.is_read !== true && item.read !== true).length;
+            } else unreadCount = Math.max(0, Number(result?.unread_count) || 0);
             updateNotificationBadge();
         }).catch(error => console.error('Could not load the unread notification count:', error));
     }
