@@ -1069,7 +1069,7 @@
                 more.onclick=()=>showMenu(more,[
                     actionButton('Select notifications','list-check',()=>{items.forEach(item=>selected.add(item.id));draw(false);}),
                     actionButton('Mark all as read','mail-check',async()=>{try{await api('/notifications/read-all',{method:'POST'});loadUnreadNotifications();await draw(true);}catch(_){window.FaminaNotifications?.show(translateText('Notifications could not be updated.'),'error');}}),
-                    actionButton('Delete all notifications','trash-2',()=>confirmDelete(items.map(item=>item.id)),true)
+                    actionButton('Delete all notifications','trash-2',async()=>{if(!window.confirm(translateText('Delete all notifications? This cannot be undone.')))return;try{await api('/notifications',{method:'DELETE'});selected.clear();loadUnreadNotifications();await draw(true);}catch(_){window.FaminaNotifications?.show(translateText('Notifications could not be deleted.'),'error');}},true)
                 ]);
                 tools.append(refreshButton,markAll,more);toolbar.append(left,tools);root.append(toolbar);
                 const filterRail=element('div',null,'fp-notif-filter-rail');filterRail.setAttribute('aria-label',translateText('Notification categories'));
