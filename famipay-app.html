@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="assets/css/famipay-loading.css">
     <link rel="stylesheet" href="assets/css/notifications.css">
     <link rel="stylesheet" href="assets/css/famipay-identity.css">
-    <link rel="stylesheet" href="assets/css/famipay-card.css?v=20261129-premium">
+    <link rel="stylesheet" href="assets/css/famipay-card.css?v=20261129-premium">\n    <link rel="stylesheet" href="assets/css/famipay-receive.css?v=20261201">
     <script src="assets/js/famipay-card.js?v=20261129-premium"></script>
 </head>
 <body class="fp-app">
@@ -79,7 +79,7 @@
                 return new Promise((resolve, reject) => {
                     const script = document.createElement('script');
                     script.src = 'assets/js/famipay-app.js?v=20261201-profile-photo-toast-50mb';
-                    script.onload = resolve;
+                    script.onload = () => {\n                        resolve();\n                        const receive = document.createElement('script');\n                        receive.src = 'assets/js/famipay-receive.js?v=20261201';\n                        document.body.append(receive);\n                    };
                     script.onerror = () => {
                         renderedRole = null;
                         reject(new Error('Unable to load your account.'));
