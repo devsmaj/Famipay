@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FamipayDeviceLockPlugin.class);
         registerPlugin(FamipayRuntimePlugin.class);
+        registerPlugin(FamipayContactsPlugin.class);
         super.onCreate(savedInstanceState);
         getBridge().getWebView().setWebChromeClient(new TrustedWebChromeClient(getBridge()));
         deviceLock = new DeviceLockController(this);
