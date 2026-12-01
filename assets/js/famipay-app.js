@@ -621,6 +621,23 @@
             button.addEventListener('click', fn);
             return button;
         };
+        const providerLogos = {
+            'FAMIPAY':'assets/branding/famipay-mark.svg',
+            'UBA':'https://www.ubagroup.com/wp-content/uploads/2018/11/UBA-Logo.svg',
+            'Ecobank':'https://commons.wikimedia.org/wiki/Special:FilePath/Ecobank_logo.svg',
+            'Airtel Money':'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg',
+            'MTN Mobile Money':'https://commons.wikimedia.org/wiki/Special:FilePath/MTN_Logo.svg'
+        };
+        const providerMark = name => {
+            const mark = element('span', null, 'fp-transfer-provider-mark');
+            const fallback = () => mark.replaceChildren(svgIcon('bank'));
+            if (!providerLogos[name]) { fallback(); return mark; }
+            const img = document.createElement('img');
+            img.src = providerLogos[name]; img.alt = ''; img.referrerPolicy = 'no-referrer';
+            img.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain;border-radius:6px';
+            img.addEventListener('error', fallback, {once:true});
+            mark.append(img); return mark;
+        };
         const go = step => { state.step = step; state.previewNotice = false; render(); };
         const shell = (title, subtitle) => {
             const heading = element('div', null, 'fp-transfer-stage-heading');
@@ -678,17 +695,19 @@
             const inputWrap = element('div', null, 'fp-transfer-input-wrap');
             inputWrap.append(account); entry.append(inputWrap);
             const bankButton = makeButton(state.bank || (isBank ? 'Select recipient bank' : 'FAMIPAY'), 'fp-transfer-provider', () => {
-                const choices = ['FAMIPAY', 'OPay', 'UBA', 'Ecobank', 'Airtel Money', 'MTN Mobile Money'];
+                const choices = ['FAMIPAY', 'UBA', 'Ecobank', 'Airtel Money', 'MTN Mobile Money'];
                 const sheet = openBottomSheet('Select provider', []);
                 choices.forEach(name => {
                     const option = makeButton(name, 'fp-transfer-provider-option', () => {
                         state.bank = name; sheet.parentElement.remove();
                         if (state.account.length >= 8) go(1); else render();
                     });
+                    option.prepend(providerMark(name));
+                    option.style.gap = '12px';
                     sheet.append(option);
                 });
             });
-            bankButton.prepend(element('span', 'FP', 'fp-transfer-provider-mark'));
+            bankButton.prepend(providerMark(state.bank));
             bankButton.append(svgIcon('chevron-down'));
             entry.append(bankButton);
             root.append(entry);
