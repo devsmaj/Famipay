@@ -1855,7 +1855,19 @@
         "Total": "Total",
         "Unavailable until an approved provider fee schedule is connected.": "Unavailable until an approved provider fee schedule is connected.",
         "Payment is disabled. FAMIPAY has no approved data-vend provider or server fee schedule configured. No wallet debit will occur.": "Payment is disabled. FAMIPAY has no approved data-vend provider or server fee schedule configured. No wallet debit will occur.",
-        "Continue to payment": "Continue to payment"
+        "Continue to payment": "Continue to payment",
+        "Mobile Money History": "Mobile Money History",
+        "Move money with Moov Money": "Move money with Moov Money",
+        "Add money to your FAMIPAY wallet or withdraw securely through Moov Money.": "Add money to your FAMIPAY wallet or withdraw securely through Moov Money.",
+        "Add money to your FAMIPAY wallet.": "Add money to your FAMIPAY wallet.",
+        "Withdraw securely to your Moov Money number.": "Withdraw securely to your Moov Money number.",
+        "Chad · XAF / FCFA": "Chad · XAF / FCFA",
+        "Checking availability…": "Checking availability…",
+        "Moov Money sandbox available": "Moov Money sandbox available",
+        "Moov Money sandbox unavailable": "Moov Money sandbox unavailable",
+        "Provider availability unavailable": "Provider availability unavailable",
+        "Sandbox transactions only. Real-money payments remain disabled.": "Sandbox transactions only. Real-money payments remain disabled.",
+        "Mobile money transfers illustration": "Mobile money transfers illustration"
     },
     "preserved": [
         "FA-MINNA Express",
