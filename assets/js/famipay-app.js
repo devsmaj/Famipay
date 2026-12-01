@@ -990,6 +990,7 @@
         const showStep = (title, panel) => {
             heading.textContent = translateText(title);
             form.style.display = 'none';
+            if (direction === 'deposit') chooser.style.display = 'none';
             root.querySelectorAll('.fp-payment-review, .fp-payment-status-card').forEach(node => node.remove());
             panel.style.cssText = 'border:0;box-shadow:none;padding:0;min-height:55vh';
             root.append(panel, status);
@@ -1000,6 +1001,7 @@
             form.style.display = '';
             root.querySelectorAll('.fp-payment-review, .fp-payment-status-card').forEach(node => node.remove());
             form.append(status, submit, cancel);
+            if (direction === 'deposit') depositPage(2);
         };
         const recipientName = direction === 'withdrawal'
             ? field('Recipient name', 'text', 'recipient_name')
@@ -1022,6 +1024,45 @@
         cancel.hidden = true;
         form.append(status, submit, cancel);
         root.append(form);
+        let depositStage = 0;
+        const chooser = element('section');
+        const stepButton = (label, action, secondary = false) => {
+            const b = element('button', translateText(label), secondary ? 'fp-native-secondary' : 'fp-native-primary');
+            b.type = 'button'; b.onclick = action; return b;
+        };
+        const phoneLabel = phone.parentElement, amountLabel = amount.parentElement;
+        const fundingNext = stepButton('Continue', () => {
+            if (!/^\+?235\d{8}$/.test(phone.value.replace(/[\s().-]/g,''))) {
+                setStatus('Enter a valid Chad phone number.', 'error'); return;
+            }
+            depositPage(2);
+        });
+        const previous = stepButton('Back', () => depositPage(depositStage - 1), true);
+        const depositPage = stage => {
+            depositStage = stage;
+            heading.textContent = translateText(['Add Money','Funding phone number','Enter amount'][stage]);
+            chooser.style.display = stage === 0 ? 'grid' : 'none';
+            form.style.display = stage === 0 ? 'none' : '';
+            phoneLabel.style.display = stage === 1 ? '' : 'none';
+            amountLabel.style.display = quickAmounts.style.display = submit.style.display = stage === 2 ? '' : 'none';
+            fundingNext.style.display = stage === 1 ? '' : 'none';
+            previous.style.display = stage === 0 ? 'none' : '';
+            root.append(status);
+            root.scrollIntoView({block:'start'});
+        };
+        if (direction === 'deposit') {
+            chooser.style.cssText = 'display:grid;gap:16px;padding:16px 0';
+            chooser.append(element('p', translateText('Choose how to fund your FAMIPAY wallet.')));
+            chooser.append(stepButton('Moov Money', () => depositPage(1)));
+            ['Airtel Money','Bank transfer','Debit or credit card'].forEach(name => {
+                const b = stepButton(name + ' — ' + translateText('Coming soon'), () => {}, true);
+                b.disabled = true; chooser.append(b);
+            });
+            root.insertBefore(chooser, form);
+            form.append(fundingNext, previous);
+            depositPage(0);
+        }
+
         container.append(root);
 
         let submissionKey = null;
@@ -1123,6 +1164,7 @@
             cancel.hidden = false;
             cancel.onclick = () => {
                 payment = null;
+                submissionKey = null;
                 showForm();
                 cancel.hidden = true;
                 submit.disabled = false;
