@@ -1831,3 +1831,12 @@ body.fp-app .fp-shortcut-mark {position:absolute;inset-inline-end:2px;top:2px;ba
 body.fp-app .fp-shortcut-rewards {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 body.fp-app .fp-shortcut-reward {background:#fff;border-radius:14px;padding:15px;display:grid;gap:8px;min-width:0;}
 body.fp-app .fp-shortcut-reward .fp-shortcut-heading {margin:4px 0;padding:8px 0;border-bottom:1px solid #edf1ee;overflow-wrap:anywhere;}
+
+
+/* All Services and service search: match dashboard shortcut tiles exactly. */
+body.fp-app .fp-all-services .fp-premium-catalog {background:#f5f7f6!important;padding:8px 16px 20px;}
+body.fp-app .fp-all-services .fp-premium-service-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding-bottom:0;border:0;}
+body.fp-app .fp-all-services .fp-premium-service {background:#fff!important;border-radius:13px!important;min-height:80px!important;padding:10px 3px!important;gap:9px!important;color:#172923!important;font-size:12px!important;font-weight:600!important;overflow-wrap:anywhere;}
+body.fp-app .fp-all-services .fp-premium-service-icon {display:contents!important;background:transparent!important;}
+body.fp-app .fp-all-services .fp-premium-service-icon svg, body.fp-app .fp-all-services .fp-dashboard-service-icon {display:block;width:26px!important;height:26px!important;color:#18342a!important;fill:none;stroke:currentColor;flex-shrink:0;}
+body.fp-app .fp-all-services .fp-premium-section-title {font-size:14px;font-weight:500;color:#46534e;margin:20px 0 12px;}
