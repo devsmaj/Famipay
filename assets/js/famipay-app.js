@@ -260,7 +260,8 @@
         svg.setAttribute('stroke-linecap', 'round');
         svg.setAttribute('stroke-linejoin', 'round');
         svg.classList.add('fp-dashboard-service-icon');
-        svg.innerHTML = dashboardIconShapes[id];
+        const outlines = {"send-money":"<path d=\"M4 8h15m-5-5 5 5-5 5M20 16H5m5-5-5 5 5 5\"/>","receive-money":"<path d=\"M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5\"/>","mobile-money":"<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"3\"/><path d=\"M10 18h4\"/>","bank-transfer":"<path d=\"m3 8 9-5 9 5H3Zm2 3v7m7-7v7m7-7v7M3 21h18\"/>","withdraw":"<rect x=\"3\" y=\"3\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M12 15v7m-4-4 4 4 4-4\"/>","qr-payment":"<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><path d=\"M14 14h3v3h4v4h-7v-3\"/>","airtime":"<path d=\"m7 3-3 2c-2 4 8 16 13 16l3-3-5-4-2 2c-3-1-5-3-6-6l2-2-2-5ZM14 3h7v7m0-7-7 7\"/>","mobile-data":"<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\"/><path d=\"M10 18h4\"/>","pay-bills":"<path d=\"M5 3h14v19l-3-2-4 2-4-2-3 2V3Zm4 5h6m-6 4h6m-6 4h3\"/>","restaurants":"<path d=\"M4 3v6a3 3 0 0 0 6 0V3M7 3v19M19 3c-5 2-5 10 0 10h1V3h-1Zm1 10v9\"/>","online-shop":"<rect x=\"3\" y=\"7\" width=\"18\" height=\"15\" rx=\"3\"/><path d=\"M8 8V6a4 4 0 0 1 8 0v2\"/>","agriculture":"<path d=\"M12 22V11M12 16C4 16 2 11 2 5c6 0 10 4 10 11Zm0-4C12 5 16 2 22 2c0 7-4 10-10 10Z\"/>","more":"<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/>"};
+        if (outlines[id]) { svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('fill','none'); svg.setAttribute('stroke','currentColor'); svg.setAttribute('stroke-width','1.8'); svg.innerHTML=outlines[id]; } else svg.innerHTML = dashboardIconShapes[id];
         return svg;
     }
 
@@ -804,7 +805,7 @@
         const button = element('button', null, 'fp-premium-service');
         button.type = 'button';
         const symbol = element('span', null, 'fp-premium-service-icon');
-        if (dashboardIconShapes[id]) symbol.append(dashboardServiceIcon(id));
+        if (dashboardIconShapes[id] || id === 'mobile-data' || id === 'more') symbol.append(dashboardServiceIcon(id));
         else if (iconPaths[id]) symbol.append(svgIcon(id));
         else symbol.textContent = screenSymbols[id] || '•';
         button.append(symbol, element('span', translateText(label || byId[id].title)));
@@ -2034,8 +2035,8 @@
             }
             page.append(header);
             const sections = [
-                ['Money & Transfers', [['send-money','Send Money'],['receive-money','Receive Money'],['mobile-money','Mobile Money'],['bank-transfer','Bank Transfer'],['withdraw','Withdraw'],['qr-payment','QR Payment']]],
-                ['Bills & Payments', [['airtime','Airtime'],['mobile-data','Mobile Data'],['pay-bills','Pay Bills']]],
+                ['Money & Transfers', [['send-money','Send'],['receive-money','Receive'],['mobile-money','Mobile Money'],['bank-transfer','Bank Transfer'],['withdraw','Withdraw'],['qr-payment','QR Payment']]],
+                ['Bills & Payments', [['airtime','Airtime'],['mobile-data','Data'],['pay-bills','Pay Bills']]],
                 ['Shopping & Lifestyle', [['restaurants','Food Delivery'],['online-shop','Online Shop'],['agriculture','Agriculture']]],
             ];
 
@@ -2045,12 +2046,12 @@
             search.className = 'fp-premium-search';
             search.placeholder = translateText('What service are you looking for?');
             search.setAttribute('aria-label', translateText('Search services'));
-            if (searching) page.append(search);
+            page.append(search);
             page.append(catalog);
             const updateCatalog = () => {
                 catalog.replaceChildren();
                 const query = search.value.trim().toLowerCase();
-                if (searching && !query) return;
+                
                 sections.forEach(([title,items]) => {
                     const filtered = items.filter(([id,label]) => byId[id] && [label,translateText(label),byId[id].title].join(' ').toLowerCase().includes(query));
                     if (!filtered.length) return;
@@ -2600,20 +2601,21 @@
             balance.append(balanceTop, balanceBottom);
             dashboard.append(masthead, balance);
             main.append(dashboard);
-            main.append(element('h2', translateText('Quick Services'), 'fp-classic-quick-title'));
-            const quick = ['send-money', 'receive-money', 'mobile-money', 'airtime', 'pay-bills', 'qr-payment'];
-            const more = ['restaurants', 'online-shop', 'agriculture'];
-            const quickGrid = cards(quick.map(id => byId[id]).filter(Boolean));
-            quickGrid.classList.add('fp-classic-grid');
-            main.append(quickGrid);
-            main.append(element('h2', translateText('More Services'), 'fp-classic-more-title'));
-            const moreGrid = cards(more.map(id => byId[id]).filter(Boolean));
-            moreGrid.classList.add('fp-classic-grid');
-            main.append(moreGrid);
-            for (const button of main.querySelectorAll('.fp-classic-grid .card')) {
-                const id = [...quick, ...more].find(id => byId[id]?.title === button.querySelector('strong').textContent);
-                if (id) button.firstChild.replaceChildren(dashboardServiceIcon(id));
-            }
+            const available = ["send-money","receive-money","mobile-money","bank-transfer","withdraw","qr-payment","airtime","mobile-data","pay-bills","restaurants","online-shop","agriculture"].filter(id=>byId[id]);
+            const labels = {'send-money':'Send','receive-money':'Receive','mobile-data':'Data','qr-payment':'QR Pay','online-shop':'Shop'};
+            const defaults = ['send-money','receive-money','mobile-money','airtime','mobile-data','pay-bills','qr-payment'];
+            const account = window.Famina?.user?.id;
+            const key = account ? 'famipay-shortcuts:'+account : null;
+            let selected = defaults.filter(id=>available.includes(id));
+            try { const saved=key && JSON.parse(localStorage.getItem(key)); if(Array.isArray(saved)) selected=[...new Set(saved)].filter(id=>available.includes(id)).slice(0,7); } catch {}
+            const area=element('section',null,'fp-shortcut-area');
+            main.append(area);
+            const tile=(grid,id,action,mark)=>{ const btn=element('button',null,'fp-premium-service');btn.type='button';btn.append(dashboardServiceIcon(id),element('span',translateText(labels[id]||byId[id]?.title||'More')));if(mark)btn.append(element('b',mark,'fp-shortcut-mark'));btn.onclick=action;grid.append(btn); };
+            const draw=()=>{area.replaceChildren();const head=element('div',null,'fp-shortcut-heading');const edit=element('button',translateText('Edit'));edit.onclick=manage;head.append(element('span',translateText('Services')),edit);area.append(head);const grid=element('div',null,'fp-premium-service-grid');selected.forEach(id=>tile(grid,id,()=>navigate(id)));tile(grid,'more',()=>navigate('express-home'));area.append(grid);
+            const rewards=element('div',null,'fp-shortcut-heading');rewards.append(element('span',translateText('Rewards')));area.append(rewards);const rewardGrid=element('div',null,'fp-shortcut-rewards');['Cashback','Referrals'].forEach(label=>{const box=element('div',null,'fp-shortcut-reward');box.append(element('span',translateText(label)),element('strong','— FCFA'));rewardGrid.append(box);});area.append(rewardGrid);
+            const recent=element('div',null,'fp-shortcut-heading');const all=element('button',translateText('View All'));all.onclick=()=>navigate('transaction-history');recent.append(element('span',translateText('Recent transactions')),all);area.append(recent);const list=element('div',null,'fp-shortcut-reward');area.append(list);list.append(element('p',translateText('Loading transactions…')));Promise.resolve().then(()=>window.Famina.api('/transactions',{method:'GET'})).then(rows=>{if(!Array.isArray(rows))throw Error();list.replaceChildren();if(!rows.length)list.append(element('p',translateText('No transactions yet.')));rows.slice(0,3).forEach(t=>{const row=element('div',null,'fp-shortcut-heading');row.append(element('span',String(t.recipient||t.service||'')),element('strong',String(t.amount)+' '+String(t.currency||'XAF')));list.append(row);});}).catch(()=>list.replaceChildren(element('p',translateText('Transactions unavailable'))));};
+            function manage(){let draft=[...selected];const paint=()=>{area.replaceChildren();area.append(element('h2',translateText('Manage shortcuts')));const grid=element('div',null,'fp-premium-service-grid');draft.forEach(id=>tile(grid,id,()=>{draft=draft.filter(x=>x!==id);paint();},'−'));area.append(grid,element('p',translateText(draft.length>=7?'Remove some items to add new ones to shortcuts':'Available services')));const other=element('div',null,'fp-premium-service-grid');available.filter(id=>!draft.includes(id)).forEach(id=>tile(other,id,()=>{if(draft.length<7){draft.push(id);paint();}},'+'));area.append(other);const actions=element('div',null,'fp-shortcut-heading');const cancel=element('button',translateText('Cancel'));cancel.onclick=draw;const save=element('button',translateText('Save'));save.onclick=()=>{selected=draft;try{if(key)localStorage.setItem(key,JSON.stringify(selected));}catch{}draw();};actions.append(cancel,save);area.append(actions);};paint();}
+            draw();
         } else if (screenId === 'home') {
             main.append(buildHeader());
             const walletHeader = element('section', null, 'fp-wallet-overview');
