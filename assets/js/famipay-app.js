@@ -4377,7 +4377,7 @@
         main.replaceChildren();
 
         if (screenId === 'my-cards') {
-            main.append(premiumCustomerPage(screenId));
+            premiumCustomerPage(screenId);
         } else if (screenId === 'mobile-money') {
             renderMobileMoneyHome(main);
         } else if (screenId === 'qr-payment') {
