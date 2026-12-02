@@ -723,7 +723,7 @@ function createApp({
       res.json(
         await db.rows(
           "identity_verifications",
-          "select=id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note&order=created_at.desc&limit=10",
+          `user_id=eq.${uuid(req.user.id)}&select=id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note&order=created_at.desc&limit=10`,
           req.token,
         ),
       ),
