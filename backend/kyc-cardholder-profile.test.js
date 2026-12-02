@@ -34,5 +34,7 @@ test('KYC profile rejects impossible dates, expired identity and invalid country
   assert.throws(() => validateKycCardholderProfile({ ...profile, nationality: 'TCD' }), /country code/);
   assert.equal(validateKycCardholderProfile({ ...profile, phone: '66123456' }).phone, '+23566123456');
   assert.equal(validateKycCardholderProfile({ ...profile, phone: '23566123456' }).phone, '+23566123456');
+  assert.equal(validateKycCardholderProfile({ ...profile, country_of_residence: 'NG', phone: '09236974210' }).phone, '+2349236974210');
+  assert.equal(validateKycCardholderProfile({ ...profile, country_of_residence: 'NG', phone: '9236974210' }).phone, '+2349236974210');
   assert.throws(() => validateKycCardholderProfile({ ...profile, phone: '123' }), /international phone/);
 });
