@@ -1,2 +1,11 @@
-/* Real virtual-card workflow is mounted only for authenticated FAMIPAY API responses. */
-.fp-card-detail{gap:12px}.fp-card-detail .fp-card-submit{margin-top:8px}.fp-card-save-status[role=status]{font-size:14px}.fp-card-detail label{display:flex;align-items:flex-start;gap:8px}.fp-card-detail label input{margin-top:3px}
+/* Virtual card interface additions; follows the existing green card visual language. */
+.fp-card-detail{display:grid;gap:12px;padding:16px;margin-block:12px;background:#fff;border:1px solid #dfe9e3;border-radius:16px;color:#183d32}
+.fp-card-detail h2,.fp-card-detail h3{margin:0;color:#087957}
+.fp-card-detail p{line-height:1.5;margin:0}
+.fp-card-detail .fp-card-form{display:grid;gap:12px}
+.fp-card-detail .fp-card-field{display:grid;gap:6px}
+.fp-card-detail .fp-card-field input,.fp-card-detail input:not([type=checkbox]),.fp-card-detail select{min-height:44px;padding:10px 12px;border:1px solid #cad9d3;border-radius:10px;font:inherit;box-sizing:border-box}
+.fp-card-detail .fp-card-submit{padding:12px 16px;border:0;border-radius:12px;background:#008653;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.fp-card-detail .fp-card-submit:disabled{opacity:.55;cursor:wait}
+.fp-card-save-status{min-height:1.3em;color:#526c60}
+@media(prefers-color-scheme:dark){.fp-card-detail{background:#142a23;color:#effaf4;border-color:#486155}}
