@@ -18,6 +18,7 @@ const PROFILE_FIELDS = Object.freeze([
 ]);
 
 function clean(value, field, max, required = true) {
+  if (value === undefined || value === null) { if (!required) return ''; throw new ApiError(400, `Invalid ${field}.`, field); }
   if (typeof value !== 'string') throw new ApiError(400, `Invalid ${field}.`, field);
   const result = value.trim().normalize('NFC');
   if ((required && !result) || result.length > max) throw new ApiError(400, `Invalid ${field}.`, field);
