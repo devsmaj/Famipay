@@ -187,6 +187,16 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
       });
       return normalizeCollection(data, { amount, phone: normalizedPhone, clientReference });
     },
+    async findCollection({ clientReference, amount, phone }) {
+      assertEnabled();
+      if (!REF_RE.test(clientReference || '') || !validAmount(amount) || !normalizePhone(phone))
+        throw new ApiError(400, 'Invalid collection recovery details.');
+      const result = await call('/collections?limit=2&client_reference=' + encodeURIComponent(clientReference));
+      if (result?.object !== 'list' || !Array.isArray(result.data) || result.has_more !== false || result.data.length > 1)
+        throw new ApiError(502, 'Ambiguous collection recovery result.');
+      if (!result.data.length) return null;
+      return normalizeCollection(result.data[0], { clientReference, amount, phone: normalizePhone(phone) });
+    },
     async getCollection(id) {
       assertEnabled();
       if (!UUID_RE.test(id || '')) throw new ApiError(400, 'Invalid collection identifier.');
