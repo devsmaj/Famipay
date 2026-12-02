@@ -197,7 +197,7 @@
 
     function element(tag, text, className) {
         const node = document.createElement(tag);
-        if (text !== null) node.textContent = text;
+        if (text !== null && text !== undefined) node.textContent = text;
         if (className) node.className = className;
         return node;
     }
@@ -1603,7 +1603,7 @@
         const header = element('div',null,'fp-card-header');
         header.append(element('h1',translateText('Cards')));
         const help = element('button',translateText('Q&A'),'fp-card-help');
-        help.type='button'; help.onclick=()=>showDetail('help');
+        help.type='button'; help.onclick=()=>{showDetail('help');};
         header.append(help);
         const switcher=element('div',null,'fp-card-tabs');
         const content=element('div',null,'fp-card-body');
@@ -1643,7 +1643,7 @@
                 merchants:['Online Merchants','Connected merchant controls become available after issuance.'],
                 transactions:['Card Transactions','Card transactions become available after issuance.'],
                 support:['Card Support','Tell us what you need help with.'],
-                apply:['Card Application','Enter your contact and delivery details. Card issuing is not yet available.']
+                apply:['Card Application',type==='virtual'?'Request a virtual card for online payments.':'Physical card delivery is not available yet.']
             };
             const [title,description]=definitions[id];
             content.replaceChildren();
@@ -1675,7 +1675,7 @@
                     const review=element('p',translateText('Identity verification and issuer approval are required before a card can be created.'));
                     detail.append(review);
                 }
-                const notice=element('div',translateText('This feature requires an issued card and a connected card provider.'),'fp-card-notice');
+                const notice=element('div',translateText(id==='apply'?'Card applications are not available yet. No application has been submitted and no funds have been deducted.':'This feature requires an issued card and a connected card provider.'),'fp-card-notice');
                 detail.append(notice);
             }
             content.append(detail);
@@ -1713,7 +1713,7 @@
             status.append(element('span',translateText('No active '+type+' card')),element('span',translateText('Not issued')));
             content.append(status);
             const request=element('button',translateText('＋  Request '+(type==='physical'?'Physical':'Virtual')+' Card'),'fp-card-request');
-            request.type='button';request.onclick=()=>showDetail('apply');content.append(request);
+            request.type='button';request.onclick=()=>{showDetail('apply');};content.append(request);
             content.append(element('h2',translateText('Card Services'),'fp-card-services-heading'));
             const grid=element('div',null,'fp-card-services');
             services.filter(([, ,id])=>type==='virtual'||!['fund','withdraw','freeze'].includes(id)).forEach(([label,icon,id])=>{
@@ -1735,7 +1735,7 @@
                 svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
                 svg.innerHTML=paths[icon]||paths['credit-card'];badge.append(svg);
                 item.append(badge,element('span',translateText(label)));
-                item.onclick=()=>showDetail(id);grid.append(item);
+                item.onclick=()=>{showDetail(id);};grid.append(item);
             });
             content.append(grid);
         }
