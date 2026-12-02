@@ -13,7 +13,16 @@ function createMonerailsCardsAdapter({env=process.env,request=fetch}={}){
   if(method==='POST'){headers['Content-Type']='application/json';headers['Idempotency-Key']=key;}
   let res;try{res=await request('https://api.monerails.com/v1'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});}catch{throw new ApiError(503,'Card provider unavailable; reconcile before retrying.');}
   let data;try{data=await res.json();}catch{throw new ApiError(502,'Invalid card provider response.');}
-  if(!res.ok)throw new ApiError(res.status===429?429:res.status>=500?503:res.status,'Card provider rejected request.');
+  if(!res.ok){
+   const e=data?.error||data||{};
+   const codes=['parameter_missing','parameter_invalid','document_invalid','phone_invalid','country_unsupported','cardholder_underage','id_document_unsupported','permission_denied','cardholder_exists','identity_already_registered','verification_declined','rate_limited','test_limit_reached'];
+   const code=codes.includes(e.code)?e.code:'provider_rejected';
+   const fields=['first_name','last_name','email','phone','country','birth_date','id_document','id_number','place_of_birth','address.line1','address.city','address.state','address.postal_code','documents.front','documents.back','documents'];
+   const field=fields.includes(e.param)?e.param:null;
+   const stage=path==='/cardholders'?'registration':path.endsWith('/verification')?'verification':'card request';
+   console.warn('Monerails failure',{stage,status:res.status,code,field});
+   throw new ApiError(res.status>=500?503:res.status,'Issuer '+stage+': '+code.replaceAll('_',' ')+(field?' ('+field+')':''),field,'issuer_'+code);
+  }
   return {pending:res.status===202,data};
  }
  function card(r,expected){const d=r.data;if(d?.object!=='card'||d.livemode!==false||d.currency!=='USD'||d.type!=='customer'||!UUID.test(d.id||'')||!UUID.test(d.cardholder||'')||(expected&&d.id!==expected)||!['pending','active','frozen','failed','terminated'].includes(d.status)||!['visa','mastercard'].includes(d.network)||!Number.isSafeInteger(d.balance)||d.balance<0)throw new ApiError(502,'Unexpected card response.');return {pending:r.pending,id:d.id,cardholder:d.cardholder,status:d.status,network:d.network,balance:d.balance,currency:d.currency,last4:/^\d{4}$/.test(d.last4||'')?d.last4:null};}
