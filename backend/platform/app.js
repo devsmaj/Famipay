@@ -229,7 +229,9 @@ function createApp({
     );
     if (typeof result?.signedURL !== "string")
       throw new ApiError(503, "Private document access is unavailable.");
-    return new URL(result.signedURL, db.url).toString();
+    const signed = new URL(result.signedURL.startsWith("/object/") ? "/storage/v1" + result.signedURL : result.signedURL, db.url);
+    if (signed.origin !== new URL(db.url).origin) throw new ApiError(503, "Invalid private document URL.");
+    return signed.toString();
   }
   async function runIdentityProvider(verification) {
     if (!identityProviderReady)
