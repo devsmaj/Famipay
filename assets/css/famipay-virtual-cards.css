@@ -1,0 +1,2 @@
+/* Real virtual-card workflow is mounted only for authenticated FAMIPAY API responses. */
+.fp-card-detail{gap:12px}.fp-card-detail .fp-card-submit{margin-top:8px}.fp-card-save-status[role=status]{font-size:14px}.fp-card-detail label{display:flex;align-items:flex-start;gap:8px}.fp-card-detail label input{margin-top:3px}
