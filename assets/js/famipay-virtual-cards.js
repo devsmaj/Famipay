@@ -36,61 +36,65 @@
 
   async function renderApplication(target) {
     target.replaceChildren();
-    const style=node('style',`@keyframes fpCardCheckSpin{to{transform:rotate(360deg)}} .fp-card-check-spinner{display:inline-block;width:20px;height:20px;border:3px solid #dcebe3;border-top-color:#087c50;border-radius:50%;animation:fpCardCheckSpin .7s linear infinite;margin-right:10px;vertical-align:middle}.fp-card-confirm-field{padding:12px 0;border-bottom:1px solid #e2e9e5;display:grid;gap:5px}.fp-card-confirm-field small{color:#63736b}.fp-card-confirm-panel{border:1px solid #dce6e0;border-radius:16px;padding:18px;margin:16px 0}.fp-card-confirm-title{color:#087c50;font-size:20px;font-weight:700}`);target.append(style);
-    const status = statusLine(); status.textContent = 'Checking your verified identity and cardholder status…'; const spinner=node('span',null,'fp-card-check-spinner');spinner.setAttribute('aria-hidden','true');target.append(spinner,status);
-    try {
-      const identity = await api('/identity/status');
-      if (!target.isConnected) return;
-      status.textContent = `FAMIPAY identity: ${identity.status || 'unavailable'}`;
-      if (identity.status !== 'verified') { target.append(node('p', 'Complete identity verification before applying for a card.')); const link = node('a', 'Open identity verification'); link.href = '#settings-identity-verification'; target.append(link); return; }
-      spinner.remove();
-      status.textContent = '✓ Identity successfully verified'; status.style.color='#087c50';
-      const verified = identity.profile || identity.user || identity.identity || {};
-      const verifiedAddress = verified.address || {};
-      const verifiedFields = { first_name: verified.first_name, last_name: verified.last_name, date_of_birth: verified.date_of_birth, email: verified.email, phone: verified.phone, street: verifiedAddress.line1 || verified.street, city: verifiedAddress.city || verified.city, region: verifiedAddress.state || verified.region, postal_code: verifiedAddress.postal_code || verified.postal_code };
-      const panel=node('section',null,'fp-card-confirm-panel');
-      panel.append(node('h3','Confirm your information','fp-card-confirm-title'));
-        for (const [label,value] of Object.entries(verifiedFields)) {
-          const row=node('div',null,'fp-card-confirm-field');row.append(node('small',label.replaceAll('_',' ')),node('strong',value || 'Not available in saved profile'));panel.append(row);
-        }
-      target.append(panel);
-      const holderResult = await api('/cards/cardholder');
-      const holder = holderResult.cardholder;
-      if (!holder || ['pending','rejected'].includes(holder.status)) {
-        panel.replaceChildren(node('h3','Confirm your information','fp-card-confirm-title'));
-        const details={};
-        const profile=holderResult.profile||{};
-        const cardFields=[['first_name','First name',String(profile.given_names||'').trim()],['last_name','Surname',profile.surname],['email','Email',profile.email],['phone','Phone (international)',profile.phone],['birth_date','Date of birth',profile.date_of_birth],['country','Country of residence (2-letter code)',profile.country_of_residence],['id_number','Document number',profile.document_number],['place_of_birth','Place of birth',profile.place_of_birth],['street','Residential address',profile.residential_address],['city','City',profile.city],['region','Region / province',profile.region],['postal_code','Postal code (optional)',profile.postal_code]];
-        for(const [name,label,value] of cardFields){const labelEl=node('label',label,'fp-card-confirm-field');const input=document.createElement('input');input.type=name==='birth_date'?'date':name==='email'?'email':name==='phone'?'tel':'text';input.value=name==='country'?countryCode(value):value||'';input.autocomplete='off';input.readOnly=true;input.setAttribute('aria-readonly','true');labelEl.append(input);panel.append(labelEl);details[name]=input;}
-        panel.append(node('p','These details are loaded from your saved, approved encrypted KYC profile. If anything is incorrect, update your identity profile and complete review before continuing.'));
-        const consent=document.createElement('input');consent.type='checkbox';const consentLabel=node('label',' I confirm my details and authorize sharing my approved identity documents with Monerails for card issuance.');consentLabel.prepend(consent);panel.append(consentLabel);
-        const feedback=statusLine();feedback.setAttribute('role','alert');feedback.style.color='#a52b28';panel.prepend(feedback);const idem=newKey();
-        panel.append(button('Confirm and register cardholder',async event=>{
-          if(!consent.checked){feedback.textContent='Please confirm your consent.';return;}
-          const values=Object.fromEntries(Object.entries(details).map(([k,v])=>[k,v.value.trim()]));
-          values.country=countryCode(values.country);
-          if(!/^[A-Z]{2}$/.test(values.country)){feedback.textContent='Enter your country of residence as a two-letter code (TD for Chad, NG for Nigeria).';feedback.scrollIntoView({block:'center'});return;}
-          if(Object.entries(values).some(([k,v])=>k!=='postal_code'&&!v)){feedback.textContent='Complete the missing required information.';return;}
-          const control=event.currentTarget;control.disabled=true;const loading=node('span',null,'fp-card-check-spinner');control.prepend(loading);feedback.textContent='Registering securely with the card issuer…';
-          try{await api('/cards/cardholder',{method:'POST',headers:{'Idempotency-Key':idem},body:{consent:true}});await renderApplication(target);}catch(error){feedback.textContent=error.message||'Registration could not be confirmed.';feedback.scrollIntoView({block:'center'});}finally{loading.remove();control.disabled=false;}
-        }));
-        return;
+    const account=window.Famina?.user?.id;
+    const overlay=node('section',null,'fp-card-application-full');
+    overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#fff;color:#19372e;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;';
+    target.append(overlay);
+    const style=node('style',`
+      .fp-card-application-full *{box-sizing:border-box}
+      .fp-card-application-full header{display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid #e5ebe7;background:#fff;position:sticky;top:0;z-index:1}
+      .fp-card-application-full main{padding:20px 16px;max-width:680px;margin:auto;background:#fff}
+      .fp-card-application-full h2{font-size:25px;margin:14px 0 8px;color:#19372e}
+      .fp-card-application-full p{font-size:14px;line-height:1.5;color:#687b71}
+      .fp-card-application-full label{display:block;font-size:13px;color:#65766c;margin:12px 0}
+      .fp-card-application-full input:not([type=checkbox]){display:block;width:100%;height:44px;padding:10px 12px;border:1px solid #dce4df;border-radius:8px;background:#fff;color:#19372e;font-size:16px;margin-top:6px}
+      .fp-card-application-full input[readonly]{background:#f6f9f7}
+      .fp-card-application-full .fp-card-submit{width:100%;min-height:49px;background:#087d49;color:white;border:0;border-radius:9px;margin-top:16px;font-weight:700}
+      .fp-card-application-full button:disabled{opacity:.5}
+      .fp-card-application-full .fp-app-row{display:flex;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px solid #e6ece8}
+      .fp-card-application-full .fp-app-verified{background:#eaf6ee;color:#087d49;padding:12px;border-radius:8px;margin:16px 0}
+      .fp-card-application-full .fp-app-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:340px;margin:24px auto}
+      .fp-card-application-full .fp-app-keys button{height:58px;border:0;background:#f4f8f5;border-radius:12px;font-size:24px;color:#19372e}
+      .fp-card-application-full footer{text-align:center;padding:20px;color:#687b71;font-size:12px}
+    `);overlay.append(style);
+    const head=node('header');const back=button('←',()=>{if(busy)return;if(step>1){pin='';show(step-1);}else{overlay.remove();const outer=target.closest('.fp-operation-screen');outer?.querySelector('.fp-op-header button')?.click();}},'fp-op-secondary');back.setAttribute('aria-label','Back');const title=node('strong','Virtual card application');head.append(back,title,node('span','✓'));overlay.append(head);
+    const main=node('main');overlay.append(main,node('footer','Secured by FAMIPAY'));
+    let step=1, busy=false, pin='', amount='10', holder=null, profile={}, consent=false, issueKey=null, issueAttempted=false;
+    const selected=target.closest('.fp-cards-redesign')?.querySelector('.fp-card-tab.active')?.getAttribute('aria-label')?.toLowerCase();
+    const network=selected==='mastercard'?'mastercard':'visa';
+    const active=()=>overlay.isConnected&&window.Famina?.user?.id===account;
+    const feedback=statusLine();
+    const row=(label,value)=>{const r=node('div',null,'fp-app-row');r.append(node('span',label),node('strong',value));return r;};
+    const field=(label,value,type='text')=>{const l=node('label',label);const i=node('input');i.type=type;i.value=value||'';i.readOnly=true;l.append(i);return l;};
+    const verified=()=>holder?.status==='verified'||holder?.provider_status==='verified';
+    function show(n){
+      if(!active())return;step=n;main.replaceChildren();overlay.scrollTop=0;title.textContent=n===3?'Payment authorization':'Virtual card application';
+      const progress=node('div');progress.style.cssText='display:flex;gap:6px;margin-bottom:12px';for(let j=1;j<=3;j++){const bar=node('span');bar.style.cssText='height:4px;flex:1;border-radius:4px;background:'+(j<=n?'#087d49':'#e4ebe6');progress.append(bar);}main.append(progress,node('small','STEP '+n+' OF 3'));feedback.textContent='';
+      if(n===1){
+        main.append(node('h2','Personal information'),node('p','Confirm the information retrieved from your KYC profile.'),node('div','Identity verification approved','fp-app-verified'));
+        const fields=[['First name',profile.given_names||profile.first_name],['Last name',profile.surname||profile.last_name],['Date of birth',profile.date_of_birth,'date'],['Email address',profile.email],['Phone number',profile.phone],['Country of residence',profile.country_of_residence],['Street address',profile.residential_address||profile.street],['City',profile.city],['Region / Province',profile.region],['Postal code (optional)',profile.postal_code]];
+        fields.forEach(([l,v,t],i)=>{if(i===5)main.append(node('h2','Residential address'));main.append(field(l,v,t));});
+        const missing=fields.slice(0,-1).some(x=>!x[1]);
+        if(missing)main.append(node('p','Some approved KYC information is missing. Update your identity verification before continuing.'));
+        if(!verified()){const l=node('label',' I authorize sharing my approved identity documents with Monerails for card issuance.');const c=node('input');c.type='checkbox';c.checked=consent;c.onchange=()=>{consent=c.checked;};l.prepend(c);main.append(l);}
+        const next=button('Continue',async()=>{if(busy)return;if(missing){feedback.textContent='Complete your approved KYC profile first.';return;}if(verified()){show(2);return;}if(!consent){feedback.textContent='Please confirm your consent.';return;}busy=true;next.disabled=true;try{const r=await api('/cards/cardholder',{method:'POST',headers:{'Idempotency-Key':newKey()},body:{consent:true}});const fresh=await api('/cards/cardholder');holder=fresh.cardholder||r.cardholder;if(verified())show(2);else feedback.textContent='Issuer verification is pending. Refresh status before continuing.';}catch(e){feedback.textContent=e.message||'Registration could not be confirmed.';}finally{busy=false;next.disabled=false;}});
+        main.append(next,feedback);if(missing)main.append(button('Update identity verification',()=>{overlay.remove();location.hash='settings-identity-verification';},'fp-op-secondary'));return;
       }
-      status.textContent = `Cardholder verification status: ${holder.status || holder.provider_status || 'unknown'}.`;
-      if (holder.status !== 'verified' && holder.provider_status !== 'verified') { target.append(node('p', 'Card issuer verification is in progress.'),button('Refresh issuer status',()=>renderApplication(target))); return; }
-      target.append(node('p', 'The sandbox card API accepts a provider-funded USD initial load. This does not debit your FAMIPAY XAF wallet.'));
-      const network = document.createElement('select'); network.setAttribute('aria-label', 'Card network'); for (const value of ['visa','mastercard']) { const option = document.createElement('option'); option.value = value; option.textContent = value === 'visa' ? 'Visa' : 'Mastercard'; network.append(option); }
-      const amount = document.createElement('input'); amount.type = 'number'; amount.min = '100'; amount.step = '1'; amount.value = '100'; amount.setAttribute('aria-label', 'Initial load in USD cents');
-      target.append(network, node('p', 'Minimum load USD 1. The provider may charge a separate issuance fee; verify current fees in the provider dashboard before confirming.'), amount);
-      const pin = document.createElement('input'); pin.type = 'password'; pin.inputMode = 'numeric'; pin.maxLength = 6; pin.autocomplete = 'off'; pin.placeholder = 'Six-digit payment PIN'; pin.setAttribute('aria-label', pin.placeholder); target.append(pin);
-      const feedback = statusLine(); target.append(button('Issue virtual card', async event => {
-        const cents = Number(amount.value); if (!Number.isSafeInteger(cents) || cents < 100 || !/^\d{6}$/.test(pin.value)) { feedback.textContent = 'Enter a USD amount of at least 100 cents and your six-digit payment PIN.'; return; }
-        const action = event.currentTarget; action.disabled = true;
-        try { const result = await api('/cards', { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { network: network.value, initial_deposit_cents: cents, payment_pin: pin.value } }); pin.value = ''; feedback.textContent = `Provider card status: ${result.card?.status || 'pending'} · balance ${money(result.balance)}.`; window.dispatchEvent(new Event('famipay-cards-updated')); }
-        catch (error) { pin.value = ''; feedback.textContent = error.message || 'Card issuance was not confirmed.'; }
-        finally { action.disabled = false; }
-      }), feedback);
-    } catch (error) { const feedback=statusLine();feedback.textContent=error.message || 'The card application could not be loaded.';feedback.setAttribute('role','alert');target.append(feedback,button('Retry',()=>renderApplication(target))); } finally { spinner.remove(); }
+      if(n===2){
+        main.append(node('h2','Complete your application'),node('p','Choose your initial balance and review the application details.'),node('div','Cardholder information reviewed','fp-app-verified'));
+        const l=node('label','Initial card balance (USD)');const input=node('input');input.type='number';input.min='1';input.step='0.01';input.value=amount;input.style.cssText='height:68px;font-size:30px;font-weight:650';l.append(input);main.append(l,node('p','Minimum initial balance: $1.00'),node('h3','Application summary'),row('Card type','Virtual '+network),row('Initial balance',money(Math.round(Number(amount)*100))),row('Issuance fee','Confirm with issuer'),row('Total payable','Not quoted'),node('p','Sandbox provider-funded load only. Your XAF wallet is not debited. Confirm any separate issuer fee before continuing.'));
+        const balance=main.querySelectorAll('.fp-app-row')[1].lastChild;input.oninput=()=>{amount=input.value;balance.textContent=money(Math.round(Number(amount)*100));};
+        main.append(button('Confirm & continue',()=>{const cents=Math.round(Number(amount)*100);if(!input.checkValidity()||!Number.isSafeInteger(cents)||cents<100){feedback.textContent='Enter at least USD 1.00.';return;}if(!issueAttempted)issueKey=newKey();show(3);}),feedback);return;
+      }
+      main.append(node('h2','Enter payment PIN'),node('p','Enter your six-digit payment PIN to authorize your virtual card application.'),row('Initial balance',money(Math.round(Number(amount)*100))));
+      const dots=node('div');dots.style.cssText='text-align:center;letter-spacing:15px;font-size:26px;color:#087d49;margin:32px 0';dots.setAttribute('aria-live','polite');main.append(dots);
+      const keys=node('div',null,'fp-app-keys');const authorize=button('Authorize & issue card',async()=>{if(busy||!/^\\d{6}$/.test(pin)||!verified())return;busy=true;authorize.disabled=true;issueAttempted=true;const secret=pin;pin='';update();try{const result=await api('/cards',{method:'POST',headers:{'Idempotency-Key':issueKey},body:{network,initial_deposit_cents:Math.round(Number(amount)*100),payment_pin:secret}});if(!active())return;main.replaceChildren(node('h2',result.card?.status==='active'?'Virtual card issued':'Application status'),node('p','Issuer status: '+(result.card?.status||'pending')),button('Back to cards',()=>{overlay.remove();target.closest('.fp-operation-screen')?.querySelector('.fp-op-header button')?.click();window.dispatchEvent(new Event('famipay-cards-updated'));}));}catch(e){feedback.textContent=e.message||'Card issuance was not confirmed. Retry with the same application.';}finally{busy=false;update();}});
+      function update(){dots.textContent='●'.repeat(pin.length)+'○'.repeat(6-pin.length);dots.setAttribute('aria-label',pin.length+' of 6 digits entered');authorize.disabled=busy||pin.length!==6;}
+      for(const k of ['1','2','3','4','5','6','7','8','9','','0','⌫']){if(!k){keys.append(node('span'));continue;}keys.append(button(k,()=>{if(busy)return;pin=k==='⌫'?pin.slice(0,-1):(pin+k).slice(0,6);update();},'fp-app-key'));}
+      main.append(keys,authorize,feedback);update();
+    }
+    main.append(node('h2','Retrieving your information'),node('p','Securely checking your saved KYC profile…'));
+    try{const identity=await api('/identity/status');if(!active())return;if(identity.status!=='verified'){main.replaceChildren(node('h2','Identity verification required'),node('p','Complete identity verification before applying for a card.'));return;}const r=await api('/cards/cardholder');if(!active())return;holder=r.cardholder;profile={...(identity.profile||identity.user||identity.identity||{}),...(r.profile||{})};show(1);}catch(e){if(active())main.replaceChildren(node('p',e.message||'Unable to retrieve your profile.'),button('Retry',()=>renderApplication(target)));}
   }
 
   async function loadCards() {
