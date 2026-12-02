@@ -206,7 +206,7 @@ function createApp({
     }
   };
   const role = (wanted) => (req, res, next) =>
-    req.user.role === wanted
+    (req.user.role === wanted || (wanted === 'customer' && req.user.role === 'admin'))
       ? next()
       : next(new ApiError(403, "Access denied."));
   const identityBucket = "famipay-identity-documents";
