@@ -2838,3 +2838,12 @@ body.fp-app .app:has(.fp-cards-redesign .fp-card-detail) .bottom{display:none!im
 .fp-cards-redesign .fp-card-services>.fp-card-service>span:last-child{max-width:100%;overflow-wrap:anywhere}
 .fp-cards-redesign .fp-card-secondary-links{display:grid;gap:8px;margin-top:18px}
 .fp-cards-redesign .fp-card-secondary-links button{text-align:start;border:1px solid #e0e3df;border-radius:10px;padding:12px;background:#fff}
+
+
+/* Cards only: edge-to-edge surface, preserving safe areas and bottom navigation */
+body.fp-app:has(.fp-cards-redesign),body.fp-app .app:has(.fp-cards-redesign){background:#f5f8f6!important}
+body.fp-app .app:has(.fp-cards-redesign) .main{background:#f5f8f6!important;width:100%!important;max-width:none!important;box-sizing:border-box!important;margin:0!important;padding-inline:0!important;padding-top:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+body.fp-app .app .main > .fp-premium-page.fp-cards-redesign{display:block!important;width:100%!important;max-width:none!important;min-height:100%!important;box-sizing:border-box!important;margin:0!important;padding:0 0 12px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#f5f8f6!important}
+body.fp-app .fp-cards-redesign .fp-card-header{padding:12px 8px 8px!important;margin:0!important;background:transparent!important}
+body.fp-app .fp-cards-redesign .fp-card-body{width:100%!important;max-width:none!important;box-sizing:border-box!important;margin:0!important;padding:0 8px!important;background:transparent!important}
+body.fp-app .fp-cards-redesign .fp-card-body>.fp-realistic-card{width:100%!important;max-width:none!important;margin-inline:0!important}
