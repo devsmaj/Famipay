@@ -59,9 +59,11 @@
       if (!holder || ['pending','rejected'].includes(holder.status)) {
         panel.replaceChildren(node('h3','Confirm your information','fp-card-confirm-title'));
         const details={};
-        for(const [name,label,value] of [['first_name','First name',verified.first_name],['last_name','Last name',verified.last_name],['email','Email',verified.email],['phone','Phone',verified.phone],['birth_date','Date of birth',verified.date_of_birth],['country','Country of residence (two-letter code)',verified.country],['id_number','Document number',''],['place_of_birth','Place of birth',''],['street','Residential address',verifiedFields.street],['city','City',verifiedFields.city],['region','Region',verifiedFields.region],['postal_code','Postal code (optional)',verifiedFields.postal_code]]) {
-          const labelEl=node('label',label,'fp-card-confirm-field');const input=document.createElement('input');input.type=name==='birth_date'?'date':'text';input.value=name==='country'?countryCode(value):value||'';input.autocomplete='off';input.readOnly=Boolean(value)&&['first_name','last_name','email','phone'].includes(name);labelEl.append(input);panel.append(labelEl);details[name]=input;
-        }
+        const details={};
+        const profile=holderResult.profile||{};
+        const cardFields=[['first_name','First name',String(profile.given_names||'').trim()],['last_name','Surname',profile.surname],['email','Email',profile.email],['phone','Phone (international)',profile.phone],['birth_date','Date of birth',profile.date_of_birth],['country','Country of residence (2-letter code)',profile.country_of_residence],['id_number','Document number',profile.document_number],['place_of_birth','Place of birth',profile.place_of_birth],['street','Residential address',profile.residential_address],['city','City',profile.city],['region','Region / province',profile.region],['postal_code','Postal code (optional)',profile.postal_code]];
+        for(const [name,label,value] of cardFields){const labelEl=node('label',label,'fp-card-confirm-field');const input=document.createElement('input');input.type=name==='birth_date'?'date':name==='email'?'email':name==='phone'?'tel':'text';input.value=name==='country'?countryCode(value):value||'';input.autocomplete='off';input.readOnly=true;input.setAttribute('aria-readonly','true');labelEl.append(input);panel.append(labelEl);details[name]=input;}
+        panel.append(node('p','These details are loaded from your saved, approved encrypted KYC profile. If anything is incorrect, update your identity profile and complete review before continuing.'));
         const consent=document.createElement('input');consent.type='checkbox';const consentLabel=node('label',' I confirm my details and authorize sharing my approved identity documents with Monerails for card issuance.');consentLabel.prepend(consent);panel.append(consentLabel);
         const feedback=statusLine();feedback.setAttribute('role','alert');feedback.style.color='#a52b28';panel.prepend(feedback);const idem=newKey();
         panel.append(button('Confirm and register cardholder',async event=>{
@@ -71,7 +73,7 @@
           if(!/^[A-Z]{2}$/.test(values.country)){feedback.textContent='Enter your country of residence as a two-letter code (TD for Chad, NG for Nigeria).';feedback.scrollIntoView({block:'center'});return;}
           if(Object.entries(values).some(([k,v])=>k!=='postal_code'&&!v)){feedback.textContent='Complete the missing required information.';return;}
           const control=event.currentTarget;control.disabled=true;const loading=node('span',null,'fp-card-check-spinner');control.prepend(loading);feedback.textContent='Registering securely with the card issuer…';
-          try{await api('/cards/cardholder',{method:'POST',headers:{'Idempotency-Key':idem},body:{details:values,consent:true}});await renderApplication(target);}catch(error){feedback.textContent=error.message||'Registration could not be confirmed.';feedback.scrollIntoView({block:'center'});}finally{loading.remove();control.disabled=false;}
+          try{await api('/cards/cardholder',{method:'POST',headers:{'Idempotency-Key':idem},body:{consent:true}});await renderApplication(target);}catch(error){feedback.textContent=error.message||'Registration could not be confirmed.';feedback.scrollIntoView({block:'center'});}finally{loading.remove();control.disabled=false;}
         }));
         return;
       }
