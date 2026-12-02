@@ -24,6 +24,45 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
   function rateConfig(){const numerator=Number(env.FAMIPAY_CARD_RATE_XAF_NUMERATOR),denominator=Number(env.FAMIPAY_CARD_RATE_USD_DENOMINATOR),feeBps=Number(env.FAMIPAY_CARD_FX_FEE_BPS),providerFund=Number(env.FAMIPAY_CARD_PROVIDER_FUND_FEE_CENTS),providerWithdraw=Number(env.FAMIPAY_CARD_PROVIDER_WITHDRAW_FEE_CENTS),verifiedAt=env.FAMIPAY_CARD_RATE_VERIFIED_AT,source=env.FAMIPAY_CARD_RATE_SOURCE;const date=Date.parse(verifiedAt||'');if(!Number.isSafeInteger(numerator)||numerator<=0||!Number.isSafeInteger(denominator)||denominator<=0||!Number.isInteger(feeBps)||feeBps<0||feeBps>10000||!Number.isSafeInteger(providerFund)||providerFund<0||!Number.isSafeInteger(providerWithdraw)||providerWithdraw<0||!source||!Number.isFinite(date)||date>Date.now()||Date.now()-date>15*60*1000)throw new ApiError(503,'A recent verified exchange rate and fee schedule are not configured.');return{numerator,denominator,feeBps,providerFund,providerWithdraw,verifiedAt:new Date(date).toISOString(),source};}
   router.get('/',run(async(req,res)=>{const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&order=created_at.desc&limit=100`,null,true);res.set('Cache-Control','no-store').json({cards:Array.isArray(rows)?rows:[],sandbox:true});}));
   router.get('/cardholder',run(async(req,res)=>{const saved=await ownHolder(req.user.id);if(!saved)return res.set('Cache-Control','no-store').json({cardholder:null,status:'not_created',sandbox:true});let result=saved;if(enabled){try{const current=await provider.getCardholder(saved.provider_cardholder_id);result=await db.rpc('famipay_card_store_cardholder',{p_customer:req.user.id,p_provider:current.id,p_status:current.status,p_provider_status:current.status,p_consent_at:saved.identity_consent_at,p_consent_reference:saved.identity_consent_reference,p_metadata:{}},null,true);}catch(e){if(e.status!==503)throw e;}}res.set('Cache-Control','no-store').json({cardholder:result,sandbox:true});}));
+  router.post('/cardholder',run(async(req,res)=>{
+    requireEnabled();
+    if(await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true)!=='verified')throw new ApiError(403,'Identity verification is required.');
+    if(req.body?.consent!==true)throw new ApiError(400,'Consent to share identity details with the card issuer is required.');
+    const user=req.user.id;
+    const existing=await ownHolder(user);
+    let current=existing?await provider.getCardholder(existing.provider_cardholder_id):null;
+    if(current&&['verified','in_review'].includes(current.status))return res.set('Cache-Control','no-store').json({cardholder:current,sandbox:true});
+    const fields=req.body?.details||{};
+    const field=(name,value,max=100)=>{if(typeof value!=='string'||!value.trim()||value.trim().length>max)throw new ApiError(400,'Required cardholder field: '+name,name);return value.trim();};
+    const first_name=field('first_name',req.user.first_name||fields.first_name,50),last_name=field('last_name',req.user.last_name||fields.last_name,50);
+    const email=field('email',req.user.email,200),phone=field('phone',req.user.phone,30);
+    const birth_date=field('birth_date',fields.birth_date,10),country=field('country',fields.country,2).toUpperCase();
+    const id_number=field('id_number',fields.id_number,30),place_of_birth=field('place_of_birth',fields.place_of_birth,60);
+    const address={line1:field('street',fields.street),city:field('city',fields.city,60),state:field('region',fields.region,60)};
+    if(fields.postal_code)address.postal_code=field('postal_code',fields.postal_code,10);
+    const rows=await db.rows('identity_verifications','select=id,document_type,document_front_path,document_back_path&user_id=eq.'+encodeURIComponent(user)+'&status=eq.approved&order=created_at.desc&limit=1',null,true);
+    const evidence=rows?.[0];if(!evidence||!['td_passport','td_national_id'].includes(evidence.document_type))throw new ApiError(409,'Approved identity documents are unavailable.');
+    const stable=crypto.createHash('sha256').update(user+':'+evidence.id).digest('hex');
+    const consentAt=existing?.identity_consent_at||new Date().toISOString(),consentRef=existing?.identity_consent_reference||evidence.id;
+    const save=h=>db.rpc('famipay_card_store_cardholder',{p_customer:user,p_provider:h.id,p_status:h.status,p_provider_status:h.status,p_consent_at:consentAt,p_consent_reference:consentRef,p_metadata:{}},null,true);
+    if(!current){
+      const read=async(path,side)=>{
+        if(path!==user+'/'+evidence.id+'/'+side+'.jpg')throw new ApiError(409,'Approved document path is invalid.');
+        const response=await fetchImpl(db.url+'/storage/v1/object/authenticated/famipay-identity-documents/'+path.split('/').map(encodeURIComponent).join('/'),{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_ROLE_KEY},signal:AbortSignal.timeout(15000)});
+        if(!response.ok)throw new ApiError(503,'Approved document could not be retrieved.');
+        const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>4*1024*1024||bytes.length<3||bytes[0]!==255||bytes[1]!==216)throw new ApiError(409,'Issuer requires a valid JPEG document under 4 MB.');
+        return 'data:image/jpeg;base64,'+bytes.toString('base64');
+      };
+      const documents={front:await read(evidence.document_front_path,'front')};
+      if(evidence.document_type==='td_national_id')documents.back=await read(evidence.document_back_path,'back');
+      current=await provider.createCardholder({first_name,last_name,email,phone,country,birth_date,id_document:evidence.document_type==='td_passport'?'passport':'national_id',documents},'holder-'+stable);
+      await save(current);
+    }
+    const verificationKey=crypto.createHash('sha256').update(stable+':'+key(req)).digest('hex');
+    current=await provider.verifyCardholder(current.id,{id_number,birth_date,place_of_birth,address},'verify-'+verificationKey);
+    await save(current);
+    res.status(current.status==='verified'?200:202).set('Cache-Control','no-store').json({cardholder:current,sandbox:true});
+  }));
   // Issuance requires an existing issuer-verified cardholder; FAMIPAY KYC alone is not issuer approval.
   router.post('/',run(async(req,res)=>{
     requireEnabled();
