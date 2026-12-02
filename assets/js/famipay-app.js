@@ -1694,12 +1694,12 @@
                 content.append(choices);
                 const preview=element('section',null,'fp-card-preview fp-realistic-card');
                 const top=element('div',null,'fp-card-preview-top');
-                top.append(element('strong','FAMIPAY'),element('small',translateText('Virtual Card')));
+                const mark=document.createElement('img');mark.src='assets/branding/famipay-mark.svg';mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';top.append(element('small',translateText('Virtual Card'),'fp-card-type-label'),mark);
                 const chip=element('span',null,'fp-realistic-chip');chip.setAttribute('aria-hidden','true');
                 const number=element('strong','••••  ••••  ••••  ••••','fp-card-number');
                 const bottom=element('div',null,'fp-card-preview-bottom');
                 const name=element('div',null,'fp-realistic-holder');name.append(element('small',translateText('Cardholder')),element('strong',holder()||translateText('Cardholder')));
-                bottom.append(name,networkLogo(network));preview.append(top,chip,number,bottom);content.append(preview);
+                bottom.append(name,networkLogo(network));preview.append(top,number,bottom);content.append(preview);
                 content.append(element('p',translateText('Card preview only · No card issued'),'fp-card-notice'));
             }else{
                 content.append(window.FamipayCard.render({appearance:null,holder:holder(),type}));
