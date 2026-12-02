@@ -80,7 +80,7 @@
     const page = document.querySelector('.fp-cards-redesign'); if (!page || page.dataset.fpCardsLoaded === '1') return;
     page.dataset.fpCardsLoaded = '1';
     const host = page.querySelector('.fp-card-body'); if (!host) return;
-    try { const result = await api('/cards'); if (!host.isConnected) return; const area = node('section', null, 'fp-card-detail'); area.append(node('h2', 'Issued virtual cards')); if (Array.isArray(result.cards) && result.cards.length) result.cards.forEach(card => area.append(cardView(card))); else area.append(node('p', 'No issued virtual cards.')); host.prepend(area); }
+    try { const result = await api('/cards'); if (!host.isConnected) return; const area = node('section', null, 'fp-card-detail'); if (Array.isArray(result.cards) && result.cards.length) { result.cards.forEach(card => area.append(cardView(card))); host.prepend(area); } }
     catch (error) { page.dataset.fpCardsLoaded = '0'; }
   }
 
