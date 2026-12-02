@@ -105,7 +105,7 @@ function mountKycCardholderProfileRoutes(app, { env = process.env, db } = {}) {
       next();
     } catch (error) { next(error); }
   };
-  router.use(authenticated);
+  router.use('/api/identity-verifications/cardholder-profile', authenticated);
   router.get('/api/identity-verifications/cardholder-profile', async (req, res, next) => {
     try {
       const status = await db.rpc('famipay_identity_status', { p_user: req.user.id }, null, true);
@@ -138,7 +138,9 @@ function mountKycCardholderProfileRoutes(app, { env = process.env, db } = {}) {
   if (!Array.isArray(stack)) throw new Error('Express router stack unavailable.');
   const index = stack.findIndex(layer => !layer.route && layer.handle?.toString().includes('Endpoint not found'));
   if (index < 0) throw new Error('API route insertion point unavailable.');
-  stack.splice(index, 0, { name: 'router', handle: router, params: undefined, path: undefined, keys: [], regexp: /^\/?(?=\/|$)/i, route: undefined });
+  app.use(router);
+  const layer = stack.pop();
+  stack.splice(index, 0, layer);
 }
 
 module.exports = { mountKycCardholderProfileRoutes, validateKycCardholderProfile, encryptProfile, decryptProfile, PROFILE_FIELDS };
