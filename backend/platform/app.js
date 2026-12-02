@@ -746,55 +746,14 @@ function createApp({
     run(async (req, res) => {
       const id = uuid(req.params.id);
       const documentType = req.body.documentType;
-      const lastFour = req.body.documentLastFour;
-      const expectedPrefix = `${req.user.id}/${id}/`;
-      const paths = req.body.livenessPaths;
-      if (
-        !["td_national_id", "td_passport"].includes(documentType) ||
-        typeof lastFour !== "string" ||
-        !/^[0-9A-Z]{4}$/.test(lastFour) ||
-        req.body.frontPath !== `${expectedPrefix}front.jpg` ||
-        req.body.backPath !== `${expectedPrefix}back.jpg` ||
-        !Array.isArray(paths) ||
-        paths.length !== 4 ||
-        paths.some((path, index) =>
-          path !== `${expectedPrefix}${["face.jpg", "blink.jpg", "turn-left.jpg", "turn-right.jpg"][index]}`,
-        )
-      )
-        throw new ApiError(400, "Document photos and all liveness captures are required.");
-
-      await db.rpc(
-        "identity_submit",
-        {
-          p_verification_id: id,
-          p_document_type: documentType,
-          p_document_last_four: lastFour,
-          p_front_path: req.body.frontPath,
-          p_back_path: req.body.backPath,
-          p_liveness_paths: paths,
-        },
-        req.token,
-      );
-      const submissions = await db.rows(
-        "identity_verifications",
-        `id=eq.${id}&select=id,user_id,document_type,document_last_four,document_front_path,document_back_path,liveness_paths,status`,
-        req.token,
-      );
-      const verification = submissions[0];
-      if (!verification || verification.user_id !== req.user.id)
-        throw new ApiError(404, "Verification submission not found.");
-      try {
-        const provider = await runIdentityProvider(verification);
-        res.status(202).json({ ...provider, id, status: "submitted" });
-      } catch (error) {
-        if (error.status !== 503) throw error;
-        res.status(202).json({
-          id,
-          status: "submitted",
-          provider_status: "not_checked",
-          message: "Your documents were saved, but automated verification is temporarily unavailable.",
-        });
-      }
+      const prefix = req.user.id + "/" + id + "/";
+      if (!["td_national_id","td_passport"].includes(documentType)) throw new ApiError(400,"Unsupported document.");
+      const result = await db.rpc("identity_submit", {
+        p_verification_id:id, p_document_type:documentType, p_document_last_four:null,
+        p_front_path:prefix+"front.jpg", p_back_path:documentType==="td_national_id"?prefix+"back.jpg":null,
+        p_liveness_paths:[prefix+"face.jpg"]
+      },req.token);
+      res.status(202).json(result);
     }),
   );
   app.post(
@@ -1576,20 +1535,11 @@ function createApp({
       if (!verification || verification.status !== "submitted" || verification.user_id === req.user.id)
         throw new ApiError(404, "Verification documents not found.");
       const prefix = `${verification.user_id}/${verification.id}/`;
-      const paths = [
-        verification.document_front_path,
-        verification.document_back_path,
-        ...(verification.liveness_paths || []),
-      ];
-      if (
-        paths.length !== 6 ||
-        paths.some(path => typeof path !== "string" || !path.startsWith(prefix))
-      )
-        throw new ApiError(503, "Verification documents are unavailable.");
-      const [front, back, face, blink, left, right] = await Promise.all(
-        paths.map(path => identitySignedUrl(path, 300)),
-      );
-      res.json({ front, back, liveness: { face, blink, turn_left: left, turn_right: right } });
+      const paths = [verification.document_front_path, verification.document_back_path, ...(verification.liveness_paths || [])].filter(Boolean);
+      if (paths.length < 2 || paths.some(path => typeof path !== "string" || !path.startsWith(prefix))) throw new ApiError(503,"Verification documents are unavailable.");
+      const urls = await Promise.all(paths.map(path => identitySignedUrl(path,300)));
+      const docs = Object.fromEntries(paths.map((path,i)=>[path.slice(prefix.length),urls[i]]));
+      res.set("Cache-Control","no-store").json({front:docs["front.jpg"],back:docs["back.jpg"],liveness:{face:docs["face.jpg"]}});
     }),
   );
   app.post(
