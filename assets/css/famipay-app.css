@@ -2828,3 +2828,13 @@ body.fp-app .app:has(.fp-cards-redesign .fp-card-detail) .bottom{display:none!im
 .fp-cards-redesign .fp-realistic-card>.fp-card-number{display:block;width:100%;text-align:left;font-size:clamp(14px,4.2vw,21px);letter-spacing:2px;margin:0!important}
 .fp-cards-redesign .fp-realistic-card .fp-network-logo{margin-left:auto!important;flex:none;align-self:flex-end}
 .fp-cards-redesign .fp-realistic-card .fp-realistic-holder{flex:1;min-width:0;text-align:left}
+
+
+/* Five production card actions, compact Monerails-style panel */
+.fp-cards-redesign .fp-card-body>.fp-card-services{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:0!important;width:100%;box-sizing:border-box;margin:14px 0;padding:12px 3px;background:#fff;border:1px solid #e0e3df;border-radius:18px}
+.fp-cards-redesign .fp-card-services>.fp-card-service{display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;min-width:0;min-height:0;padding:0 1px!important;background:transparent!important;border:0;box-shadow:none;color:#171717;font-size:clamp(9px,2.6vw,12px);font-weight:500;line-height:1.25;text-align:center}
+.fp-cards-redesign .fp-card-services .fp-card-service-icon{display:grid!important;place-items:center;width:clamp(32px,10vw,46px)!important;height:clamp(32px,10vw,46px)!important;border:1px solid #e0e3df;border-radius:50%!important;background:#fafbf9!important;color:#171717!important;box-sizing:border-box}
+.fp-cards-redesign .fp-card-services .fp-card-service-icon svg{width:19px;height:19px;display:block}
+.fp-cards-redesign .fp-card-services>.fp-card-service>span:last-child{max-width:100%;overflow-wrap:anywhere}
+.fp-cards-redesign .fp-card-secondary-links{display:grid;gap:8px;margin-top:18px}
+.fp-cards-redesign .fp-card-secondary-links button{text-align:start;border:1px solid #e0e3df;border-radius:10px;padding:12px;background:#fff}
