@@ -442,24 +442,20 @@
         statusKind: 'info',
         pollTimer: null,
     };
+    let observedRoute=decodeURIComponent(location.hash.slice(1)||'home');
+    let backTarget=null;
     function navigate(id) {
-        if (!byId[id] && id !== 'home') return;
-        const current = decodeURIComponent(location.hash.slice(1) || 'home');
-        if (current === id) return;
-        previousPrivateRoute = current;
-        privateRouteStack.push(current);
-        if (privateRouteStack.length > 30) privateRouteStack.shift();
-        location.hash = id;
+        if ((!byId[id] && id !== 'home') || id===decodeURIComponent(location.hash.slice(1)||'home')) return;
+        location.hash=id;
     }
     function navigateBack() {
-        const current = decodeURIComponent(location.hash.slice(1) || 'home');
-        let target = privateRouteStack.pop();
-        while (target === current && privateRouteStack.length) target = privateRouteStack.pop();
-        if (!target || !byId[target]) target = previousPrivateRoute && byId[previousPrivateRoute] && previousPrivateRoute !== current
-            ? previousPrivateRoute : (tabRoutes[0] || 'home');
-        if (target === current) target = 'home';
-        previousPrivateRoute = null;
-        location.hash = target;
+        const current=decodeURIComponent(location.hash.slice(1)||'home');
+        let target;
+        while(privateRouteStack.length){const candidate=privateRouteStack.pop();if(candidate!==current&&(candidate==='home'||byId[candidate])){target=candidate;break;}}
+        target=target||'home';
+        if(target===current)return;
+        backTarget=target;
+        location.hash=target;
     }
 
     function addSideNavigation() {
@@ -4626,6 +4622,9 @@
     shell.append(side, main, bottom);
     app.replaceChildren(shell);
     window.addEventListener('hashchange', () => {
+        const next=decodeURIComponent(location.hash.slice(1)||'home');
+        if(next!==observedRoute){if(next==='home'){privateRouteStack.length=0;}else if(next!==backTarget){privateRouteStack.push(observedRoute);if(privateRouteStack.length>30)privateRouteStack.shift();}observedRoute=next;}
+        backTarget=null;
         window.FaminaLoading?.transition?.();
         render();
     });
