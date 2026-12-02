@@ -101,6 +101,18 @@
       loadCards();
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
+    // Bind controls already present when the script loads; do not wait for a DOM mutation.
+    document.querySelectorAll('.fp-card-request').forEach(buttonEl => {
+      if (buttonEl.dataset.fpCardsBound === '1') return;
+      buttonEl.dataset.fpCardsBound = '1';
+      buttonEl.addEventListener('click', event => {
+        event.preventDefault(); event.stopImmediatePropagation();
+        const body = document.querySelector('.fp-card-body'); if (!body) return;
+        const application = node('section', null, 'fp-card-detail');
+        body.replaceChildren(application); renderApplication(application);
+      }, true);
+    });
+    loadCards();
     window.addEventListener('famipay-cards-updated', () => { const page = document.querySelector('.fp-cards-redesign'); if (page) { page.dataset.fpCardsLoaded = '0'; loadCards(); } });
   }
   window.FamipayVirtualCards = Object.freeze({ mount });
