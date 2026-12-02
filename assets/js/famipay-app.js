@@ -1441,7 +1441,19 @@
                 if(selecting){const check=element('input');check.type='checkbox';check.checked=selected.has(item.id);check.setAttribute('aria-label',translateText('Select notification'));check.onchange=()=>{check.checked?selected.add(item.id):selected.delete(item.id);paint();};card.append(check);}
                 const glyph=element('div',null,'fp-notif-card-icon');glyph.style.cssText='width:36px;height:36px;flex:0 0 36px;';glyph.append(svgIcon(({security:'shield',account:'user',transaction:'wallet',support:'help'})[item.category]||'bell'));
                 const body=element('div',null,'fp-notif-card-body');body.style.flex='1';
-                const title=element('strong',window.i18n?.t(item.translation_key||'',item.message||translateText('Notification'))||translateText(item.message||'Notification'),'fp-notif-card-title');title.style.fontSize='14px';
+                const cardMessages={
+                  card_issued:['Your virtual card is ready.','Votre carte virtuelle est prête.','بطاقتك الافتراضية جاهزة.'],
+                  card_pending:['Your virtual card request is pending.','Votre demande de carte virtuelle est en attente.','طلب بطاقتك الافتراضية قيد الانتظار.'],
+                  card_failed:['Your virtual card request was unsuccessful.','Votre demande de carte virtuelle a échoué.','لم ينجح طلب بطاقتك الافتراضية.'],
+                  card_terminated:['Your virtual card has been closed.','Votre carte virtuelle a été clôturée.','تم إغلاق بطاقتك الافتراضية.'],
+                  card_frozen:['Your virtual card has been frozen.','Votre carte virtuelle a été bloquée.','تم تجميد بطاقتك الافتراضية.'],
+                  card_unfrozen:['Your virtual card has been unfrozen.','Votre carte virtuelle a été débloquée.','تم إلغاء تجميد بطاقتك الافتراضية.'],
+                  card_funding_success:['Your virtual card funding succeeded.','Votre carte virtuelle a été rechargée.','تم شحن بطاقتك الافتراضية بنجاح.'],
+                  card_withdrawal_success:['Your virtual card withdrawal succeeded.','Le retrait de votre carte virtuelle a réussi.','تم السحب من بطاقتك الافتراضية بنجاح.']
+                };
+                const messages=cardMessages[item.event_type],lang=(document.documentElement.lang||'en').split('-')[0];
+                const fallback=messages?messages[lang==='fr'?1:lang==='ar'?2:0]:null;
+                const title=element('strong',fallback||window.i18n?.t(item.translation_key||'',item.message||translateText('Notification'))||translateText(item.message||'Notification'),'fp-notif-card-title');title.style.fontSize='14px';
                 const meta=element('div',null,'fp-notif-card-meta');meta.style.fontSize='12px';if(item.created_at)meta.append(element('span',new Date(item.created_at).toLocaleString(document.documentElement.lang||'en')));if(item.category)meta.append(element('span',translateText(item.category)));body.append(title,meta);card.append(glyph,body);
                 if(unread){const dot=element('span');dot.style.cssText='width:7px;height:7px;border-radius:50%;background:#00865f;flex:0 0 7px;';dot.setAttribute('aria-label',translateText('Unread'));card.append(dot);}
                 if(!selecting&&unread){card.tabIndex=0;card.setAttribute('role','button');card.onclick=()=>mutate(()=>api('/notifications/'+encodeURIComponent(item.id)+'/read',{method:'PATCH'}));card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();card.click();}};}
@@ -1453,6 +1465,7 @@
         }
         async function load(reset){if(busy)return;busy=true;try{const next=await fetchNotificationItems({limit:30,offset:reset?0:offset});if(!root.isConnected)return;items=reset?next:[...items,...next];offset=items.length;hasMore=next.length===30;paint();}catch(_){if(root.isConnected){if(!items.length)root.replaceChildren(element('div',translateText('Notifications could not be loaded.'),'fp-empty-state'));root.append(button('Try again',()=>load(reset)));}}finally{busy=false;}}
         load(true);
+        const refreshTimer=setInterval(()=>{if(!root.isConnected){clearInterval(refreshTimer);return;}if(!document.hidden&&!selecting&&!busy&&offset<=30)load(true);},15000);
     }
     window.addEventListener('famina-signed-out',()=>{unreadCount=0;updateNotificationBadge();});
     window.addEventListener('famina-auth-updated',()=>{if(window.Famina?.user)loadUnreadNotifications();else{unreadCount=0;updateNotificationBadge();}});
