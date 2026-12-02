@@ -125,10 +125,23 @@
             if(active()){prompt('Selfie captured');capture.disabled=false;capture.click();}
           }else{
             prompt('Place your document inside the frame');
-            if(typeof window.TextDetector!=='function'){hint.textContent=translate('Tap to capture');return;}
-            const reader=new window.TextDetector();let stable=0,lastText='';
-            while(active()){await delay(650);if(!active()||capture.disabled||!video.videoWidth)continue;
-              try{const cv=document.createElement('canvas');cv.width=640;cv.height=Math.round(640*video.videoHeight/video.videoWidth);cv.getContext('2d').drawImage(video,0,0,cv.width,cv.height);const lines=await reader.detect(cv);if(!active())return;const raw=lines.map(x=>x.rawValue).join(' ').replace(/\\s+/g,' ').trim();const plausible=raw.length>=35&&(/TCHAD|CHAD|PASSPORT|PASSEPORT|IDENTIT|P<TCD/i.test(raw)||name==='back.jpg'&&lines.length>=4);stable=plausible&&raw===lastText?stable+1:0;lastText=raw;if(stable>=2&&(type!=='td_passport'||parsePassport(lines.map(x=>x.rawValue).join('\n')))){capture.click();return;}}catch(e){if(active())hint.textContent=translate('Tap to capture');return;}
+            hint.textContent=translate('Place your document inside the frame');
+            let stable=0,lastText='';
+            while(active()){await delay(900);if(!active()||capture.disabled||!video.videoWidth)continue;
+              try{
+                const cv=document.createElement('canvas');cv.width=Math.min(1280,video.videoWidth);cv.height=Math.round(cv.width*video.videoHeight/video.videoWidth);cv.getContext('2d').drawImage(video,0,0,cv.width,cv.height);
+                let raw='';
+                if(type==='td_passport'||typeof window.TextDetector!=='function')raw=await readText(cv);
+                else {try{raw=(await new window.TextDetector().detect(cv)).map(x=>x.rawValue).join('\n');}catch(e){raw=await readText(cv);}}
+                if(!active())return;
+                const passport=type==='td_passport'?parsePassport(raw):null;
+                const normalized=raw.toUpperCase().replace(/\s+/g,' ').trim();
+                const plausible=type==='td_passport'?!!passport:normalized.length>=35&&(/TCHAD|CHAD|IDENTIT/i.test(normalized)||(name==='back.jpg'&&raw.split(/\n/).filter(x=>x.trim()).length>=4));
+                const signature=passport?JSON.stringify(passport):normalized;
+                stable=plausible?(signature===lastText?stable+1:1):0;lastText=signature;
+                guide.style.setProperty('border-color',plausible?'#48df9b':'white','important');
+                if(stable>=2&&!capture.disabled){capture.click();return;}
+              }catch(e){if(active())hint.textContent=translate('Automatic guidance unavailable. Capture manually.');return;}
             }
           }
         } let extracted={};
