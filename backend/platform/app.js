@@ -1532,7 +1532,7 @@ function createApp({
         req.token,
       );
       const verification = rows[0];
-      if (!verification || verification.status !== "submitted" || verification.user_id === req.user.id)
+      if (!verification || verification.status !== "submitted")
         throw new ApiError(404, "Verification documents not found.");
       const prefix = `${verification.user_id}/${verification.id}/`;
       const paths = [verification.document_front_path, verification.document_back_path, ...(verification.liveness_paths || [])].filter(Boolean);
