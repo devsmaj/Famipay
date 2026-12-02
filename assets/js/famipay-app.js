@@ -1614,7 +1614,37 @@
         const services=[
             ['Fund','plus','fund'],['Withdraw','download','withdraw'],['Freeze','snowflake','freeze'],['Details','eye','details'],['Transactions','receipt','transactions']
         ];
+        function operationScreen(id){
+            header.hidden=true;content.replaceChildren();
+            const detail=element('section',null,'fp-card-detail fp-operation-screen');
+            const t=s=>translateText(s);
+            const button=(label,fn,secondary=false)=>{const b=element('button',t(label),secondary?'fp-op-secondary':'fp-card-submit');b.type='button';b.onclick=fn;return b;};
+            const home=()=>{header.hidden=false;draw();};
+            const titles={fund:'Fund card',withdraw:'Withdraw funds',freeze:'Freeze card',details:'Card details',transactions:'Card transactions'};
+            const head=element('div',null,'fp-op-header');head.append(button('‹',home,true),element('h2',t(titles[id])));detail.append(head);
+            const body=element('div',null,'fp-op-body');detail.append(body);content.append(detail);
+            const panel=()=>element('div',null,'fp-op-panel');
+            const row=(label,value)=>{const e=element('div',null,'fp-op-row');e.append(element('span',t(label)),element('strong',value));return e;};
+            const notice=msg=>element('div',t(msg),'fp-card-notice');
+            const unavailable='An issued card and connected card provider are required. No money will be moved.';
+            const cardName=network==='visa'?'Visa':'Mastercard';
+            const progress=n=>{const p=element('div',null,'fp-op-progress');for(let i=1;i<=3;i++)p.append(element('span',null,i<=n?'active':''));return p;};
+            if(id==='fund'||id==='withdraw'){
+                const fund=id==='fund',currency=fund?'FCFA':'USD';let amount='';
+                function entry(){body.replaceChildren(progress(1));const source=panel();source.append(row('From',fund?'FAMIPAY Wallet':cardName),row('Available balance',t('Unavailable')));const inputPanel=panel();const label=element('label',t('Enter amount'),'fp-card-field');const input=document.createElement('input');input.type='number';input.inputMode='decimal';input.min=fund?'1':'0.01';input.step=fund?'1':'0.01';input.placeholder='0.00';input.value=amount;label.append(input);inputPanel.append(label,element('small',currency));const chips=element('div',null,'fp-op-chips');(fund?[3000,6000,12000]:[5,10,20]).forEach(v=>chips.append(button(String(v),()=>{input.value=String(v);},true)));inputPanel.append(chips);const dest=panel();dest.append(row('To',fund?cardName+' · USD':'FAMIPAY Wallet · FCFA'));const feedback=element('p',null,'fp-card-feedback');feedback.setAttribute('role','status');body.append(source,inputPanel,dest,notice(unavailable),feedback,button('Continue',()=>{if(!input.checkValidity()||!Number.isFinite(Number(input.value))||Number(input.value)<=0){feedback.textContent=t('Enter a valid amount.');return;}amount=input.value;review();}));}
+                function review(){body.replaceChildren(progress(2));const summary=panel();summary.append(row('Amount',amount+' '+currency),row('From',fund?'FAMIPAY Wallet':cardName),row('To',fund?cardName:'FAMIPAY Wallet'),row('Exchange rate',t('Unavailable')),row('Fees',t('Unavailable')),row('You receive',t('Unavailable')),row('Total debit',t('Unavailable')));body.append(summary,notice('A verified provider quote is required before payment authorization.'),button('Back to amount',entry,true));}
+                entry();
+            }else if(id==='freeze'){
+                const p=panel();p.append((()=>{const e=element('div',null,'fp-op-symbol');e.innerHTML='<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7"/></svg>';return e;})(),element('h3',t('Temporarily lock your card')),element('p',t('Prevent new card purchases until you choose to unfreeze it.')),row('Card',cardName),row('Current status',t('Not issued')));body.append(p,notice(unavailable),button('Back to cards',home,true));
+            }else if(id==='details'){
+                const p=panel();p.append(row('Cardholder',holder()||t('Unavailable')),row('Card number','•••• •••• •••• ••••'),row('Expiry date','•• / ••'),row('CVV','•••'),row('Currency','USD'),row('Card status',t('Not issued')));body.append(p,notice('Secure authentication and an issued card are required to reveal card details.'),button('Card settings',()=>showDetail('settings'),true),button('Card support',()=>showDetail('support'),true));
+            }else{
+                const p=panel();p.append(row('Available card balance',t('Unavailable')));const filters=element('div',null,'fp-op-chips');const empty=panel();const message=element('p',t('No card transactions available.'));empty.append(message);['All','Purchases','Funding','Withdrawals','Refunds'].forEach(label=>filters.append(button(label,()=>{Array.from(filters.children).forEach(b=>b.classList.remove('active'));const selected=Array.from(filters.children).find(b=>b.textContent===t(label));if(selected)selected.classList.add('active');message.textContent=t('No card transactions available.');},true)));filters.firstElementChild.classList.add('active');body.append(p,filters,empty,button('Card support',()=>showDetail('support'),true));
+            }
+            window.i18n?.updatePageTranslations();
+        }
         function showDetail(id) {
+            if(['fund','withdraw','freeze','details','transactions'].includes(id)){operationScreen(id);return;}
             if(id==='customize'){
                 type='virtual';content.replaceChildren();switcher.hidden=true;header.hidden=true;
                 const restore=()=>{header.hidden=false;switcher.hidden=false;draw();};
