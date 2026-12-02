@@ -571,7 +571,15 @@ function createApp({
     if (!req.user.onboarding_complete) throw new ApiError(403,"Complete account setup first.");
     const status = await db.rpc("famipay_identity_status", {p_user:req.user.id}, null, true);
     if (!["unverified","pending","verified","rejected"].includes(status)) throw new ApiError(503,"Identity status unavailable.");
-    res.json({status});
+    // Only return profile attributes already associated with the authenticated user.
+    // Do not expose identity documents or biometric artifacts to the browser.
+    const profile = status === 'verified' ? {
+      first_name: req.user.first_name || null,
+      last_name: req.user.last_name || null,
+      email: req.user.email || null,
+      phone: req.user.phone || null
+    } : null;
+    res.set('Cache-Control','no-store').json({status,profile});
   }));
   app.get("/api/notifications", run(async (req, res) => {
     const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30));
