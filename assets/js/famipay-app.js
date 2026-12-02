@@ -542,6 +542,11 @@
         const historyAction = element('button', translateText('History'), 'fp-service-history');
         historyAction.type = 'button';
         historyAction.onclick = () => navigate(historyDestination(screen.id));
+        if(screen.id==='agriculture'){
+            historyAction.textContent='';historyAction.setAttribute('aria-label',translateText('Search products'));historyAction.setAttribute('aria-expanded','false');
+            const drawIcon=open=>{historyAction.innerHTML=open?'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg>':'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>';};drawIcon(false);
+            historyAction.onclick=()=>{const input=header.parentElement.querySelector('.fp-farm-search');if(!input)return;input.hidden=!input.hidden;input.style.display=input.hidden?'none':'block';historyAction.setAttribute('aria-expanded',String(!input.hidden));drawIcon(!input.hidden);if(input.hidden){input.value='';input.dispatchEvent(new Event('input'));}else input.focus();};
+        }
         header.append(back, title, historyAction);
         return header;
     }
@@ -1085,21 +1090,22 @@
             quickAmounts.append(option);
         });
         if (direction === 'withdrawal') {
-            root.style.maxWidth = '480px';
+            root.style.maxWidth = '640px';
+            form.style.cssText='display:grid;gap:12px';sandbox.style.cssText='background:#f5f7f6;border-radius:8px;padding:8px;text-align:center;font-size:12px;margin:0 0 10px';
             root.style.padding = '16px';
             const provider = element('div');
-            provider.style.cssText = 'display:flex;align-items:center;gap:12px;background:#e8f5ee;border-radius:16px;padding:16px;margin:12px 0;color:#173b2d';
+            provider.style.cssText = 'display:flex;align-items:center;gap:12px;background:white;border:1px solid #dce5df;border-radius:12px;padding:10px;margin:0;color:#173b2d';
             const providerText = element('div');
             providerText.append(element('strong', 'Moov Money'), element('p', 'Chad · FCFA'));
-            provider.append(providerText);
+            const mark=element('span','Moov');mark.style.cssText='background:#1457a4;color:white;border-radius:8px;padding:12px 8px;font-weight:700;font-size:12px';providerText.style.flex='1';providerText.lastChild.style.cssText='margin:3px 0;font-size:12px';const check=element('span','✓');check.style.color='#087d48';provider.append(mark,providerText,check);
             form.prepend(provider);
             phone.style.cssText = 'font-size:18px;min-height:48px;border-radius:12px';
             phone.placeholder = '+235 XX XX XX XX';
             amount.placeholder = '0';
             amount.style.cssText = 'font-size:28px;font-weight:700;text-align:start;min-height:58px;border-radius:12px;color:#00694c';
-            quickAmounts.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0';
-            [...quickAmounts.children].forEach(b => { b.style.cssText = 'min-height:44px;padding:8px;font-size:14px;border-radius:12px;white-space:normal'; });
-            recipientName.style.cssText = 'min-height:48px;border-radius:12px';
+            quickAmounts.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0';
+            [...quickAmounts.children].forEach(b => { b.style.cssText = 'min-height:40px;padding:5px;font-size:12px;border-radius:8px;white-space:normal'; });
+            recipientName.style.cssText = 'min-height:44px;border-radius:10px';phone.style.minHeight='44px';amount.style.minHeight='52px';[...quickAmounts.children].forEach((b,i)=>b.textContent=[1000,2500,5000,10000][i].toLocaleString());
         }
         form.append(quickAmounts);
         const submit = element('button', translateText('Review payment'), 'fp-native-primary');
@@ -3655,6 +3661,17 @@
             }
             async function load(){state='loading';draw();try{await window.Famina.ready;const result=await window.Famina.api('/products',{background:true});const rows=Array.isArray(result)?result:result?.items||result?.products;if(!Array.isArray(rows))throw Error('Invalid catalog');items=rows.filter(p=>p.id&&(p.name||p.title)&&p.price!=null&&Number.isFinite(Number(p.price))&&Number(p.price)>=0);state='ready';}catch{state='error';}if(shop.isConnected&&view==='catalog')draw();}
             load();return;
+        }
+        if(id==='agriculture'){
+            const page=element('section');page.style.cssText='background:white;min-height:calc(100dvh - 80px);padding:16px;box-sizing:border-box;display:grid;align-content:start;gap:16px;width:100%';container.style.background='white';container.style.padding='0';
+            const search=element('input');search.type='search';search.className='fp-farm-search';search.placeholder=translateText('Search products');search.setAttribute('aria-label',search.placeholder);search.hidden=true;search.style.cssText='display:none;width:100%;box-sizing:border-box;border:1px solid #087d48;border-radius:10px;padding:10px;background:white;font:inherit';
+            const hero=element('div');hero.style.cssText='background:#edf6ed;border-radius:14px;padding:16px;display:flex;align-items:center;gap:12px;color:#174633';const copy=element('div');copy.style.flex='1';copy.append(element('strong',translateText('Agricultural market')),element('p',translateText('Discover local farm products.')));const art=element('span');art.innerHTML='<svg width="80" height="80" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="#dcebd7"/><path d="M12 76Q50 48 88 76V88H12Z" fill="#91b47a"/><path d="M50 79V26" stroke="#087d48" stroke-width="4"/><path d="M50 52Q17 53 18 23Q49 22 50 52M50 65Q82 65 84 36Q53 34 50 65" fill="#42945a"/></svg>';hero.append(copy,art);
+            const cats=element('div');cats.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px';let category='',items=[],state='loading';const list=element('div');const status=element('div');status.style.cssText='text-align:center;padding:36px 8px;color:#65766e';
+            const names=['Grains','Vegetables','Fruits','Farm supplies'];const paths=['M12 22V3M12 8Q3 8 4 2Q12 2 12 8M12 15Q21 15 20 8Q12 8 12 15','M5 20 15 4 20 9 5 20ZM15 4 14 1M20 9 23 8','M12 7C2 0 0 15 7 21Q12 24 17 21C24 15 22 0 12 7M12 7V2','M12 22V10M12 14Q2 14 2 4Q12 4 12 14M12 10Q22 10 22 1Q12 1 12 10'];
+            names.forEach((n,i)=>{const b=element('button');b.type='button';b.style.cssText='border:1px solid #b6d4c2;border-radius:12px;background:white;color:#087d48;padding:12px 2px;display:grid;justify-items:center;gap:8px;font-size:11px;min-width:0';b.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>';b.append(element('span',translateText(n)));b.onclick=()=>{category=category===n?'':n;[...cats.children].forEach((x,j)=>{x.style.background=category===names[j]?'#eaf5ee':'white';x.setAttribute('aria-pressed',String(category===names[j]));});draw();};cats.append(b);});
+            function draw(){list.replaceChildren();status.replaceChildren();const q=search.value.trim().toLowerCase();const rows=items.filter(p=>{const hay=[p.name,p.title,p.description,p.category,p.subcategory].join(' ').toLowerCase();return (!q||hay.includes(q))&&(!category||hay.includes(category.toLowerCase()));});if(state==='loading'){status.textContent=translateText('Loading available items…');return;}if(state==='error'){status.append(element('p',translateText('Could not load available items. Please try again.')));const retry=element('button',translateText('Try again'),'fp-native-secondary');retry.onclick=load;status.append(retry);return;}if(!rows.length){const icon=element('div');icon.innerHTML='<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#087d48" stroke-width="1.5"><path d="M3 9h18l-2 12H5L3 9ZM7 9l5-7 5 7M9 13v4M15 13v4"/></svg>';status.append(icon,element('strong',translateText(q||category?'No matching products':'No products available')),element('p',translateText('Products will appear here when available.')));return;}rows.slice(0,60).forEach(p=>{const row=element('article',null,'fp-list-row');const name=String(p.name||p.title||'Item');row.append(element('strong',name));if(p.price!=null)row.append(element('span',String(p.price)+' FCFA'));if(p.id){const b=element('button',translateText('View details'),'fp-native-primary');b.onclick=()=>{sessionStorage.setItem('famipay-selected-item',JSON.stringify({id:p.id,name,price:p.price??null}));navigate('farm-product');};row.append(b);}list.append(row);});}
+            async function load(){state='loading';draw();try{await window.Famina.ready;const result=await window.Famina.api('/products?category=agriculture',{background:true});const rows=Array.isArray(result)?result:result?.items||result?.products;if(!Array.isArray(rows))throw Error('Invalid catalog');items=rows;state='ready';}catch{state='error';}if(page.isConnected)draw();}
+            search.oninput=draw;page.append(search,hero,element('h3',translateText('Categories')),cats,element('h3',translateText('Available products')),list,status);container.append(page);load();return;
         }
         const listings = {
             restaurants: ['/restaurants', 'Restaurants', 'restaurant-menu'],
