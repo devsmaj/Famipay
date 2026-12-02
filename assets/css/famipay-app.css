@@ -2868,3 +2868,15 @@ body.fp-app .fp-cards-redesign .fp-operation-screen{background:#f5f8f6!important
 .fp-operation-screen .fp-card-field input{font-size:24px;font-weight:700;margin-top:8px}
 .fp-operation-screen .fp-op-symbol{display:grid;place-items:center;width:68px;height:68px;margin:8px auto 18px;background:#e1f2e7;color:#087d48;border-radius:50%}
 .fp-operation-screen .fp-card-submit{width:100%;margin-top:12px}
+
+/* Cards: continuous pure-white canvas, including operation screens. */
+body.fp-app:has(.fp-cards-redesign),
+body.fp-app .app:has(.fp-cards-redesign),
+body.fp-app .app:has(.fp-cards-redesign) .main,
+body.fp-app .app .main > .fp-premium-page.fp-cards-redesign,
+body.fp-app .fp-cards-redesign .fp-card-header,
+body.fp-app .fp-cards-redesign .fp-card-body,
+body.fp-app .fp-cards-redesign .fp-card-detail,
+body.fp-app .fp-cards-redesign .fp-operation-screen{background:#fff!important;background-image:none!important}
+body.fp-app .app:has(.fp-cards-redesign) .main{padding-top:0!important;padding-inline:0!important;margin:0!important;border:0!important;box-shadow:none!important}
+body.fp-app .app .main > .fp-premium-page.fp-cards-redesign{min-height:100%!important;margin:0!important;border:0!important;box-shadow:none!important}
