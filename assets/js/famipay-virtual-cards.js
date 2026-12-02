@@ -37,30 +37,22 @@
     target.replaceChildren(node('h2', 'Virtual Card Application'));
     const status = statusLine(); status.textContent = 'Checking your verified identity and cardholder status…'; target.append(status);
     try {
-      const [identity, holderResult] = await Promise.all([api('/identity/status'), api('/cards/cardholder')]);
+      const identity = await api('/identity/status');
       if (!target.isConnected) return;
       status.textContent = `FAMIPAY identity: ${identity.status || 'unavailable'}`;
       if (identity.status !== 'verified') { target.append(node('p', 'Complete identity verification before applying for a card.')); const link = node('a', 'Open identity verification'); link.href = '#settings-identity-verification'; target.append(link); return; }
+      const holderResult = await api('/cards/cardholder');
       const holder = holderResult.cardholder;
       const verified = identity.profile || identity.user || identity.identity || {};
       const verifiedAddress = verified.address || {};
       const verifiedFields = { first_name: verified.first_name, last_name: verified.last_name, date_of_birth: verified.date_of_birth, email: verified.email, phone: verified.phone, street: verifiedAddress.line1 || verified.street, city: verifiedAddress.city || verified.city, region: verifiedAddress.state || verified.region, postal_code: verifiedAddress.postal_code || verified.postal_code };
       if (!holder) {
-        target.append(node('p', 'Your verified account details will be shared with the issuing provider only after you consent. Review the information already available; provide only details that are missing.'));
-        const form = node('form', null, 'fp-card-form'); form.noValidate = true;
-        const fields = {};
-        for (const [name, label, type] of [['first_name','First name','text'],['last_name','Last name','text'],['date_of_birth','Date of birth','date'],['email','Email address','email'],['phone','Phone number','tel'],['street','Street address','text'],['city','City','text'],['region','State or region','text'],['postal_code','Postal code (optional)','text']]) {
-          const wrap = node('label', null, 'fp-card-field'); wrap.append(node('span', label)); const input = document.createElement('input'); input.type = type; input.name = name; input.required = name !== 'postal_code'; if (typeof verifiedFields[name] === 'string' && verifiedFields[name].trim()) { input.value = verifiedFields[name].trim(); input.readOnly = true; wrap.hidden = true; } wrap.append(input); form.append(wrap); fields[name] = input;
+        target.append(node('h3','Confirm your information'));
+        for (const [label,value] of Object.entries(verifiedFields)) {
+          const row=node('div',null,'fp-card-field');row.append(node('small',label.replaceAll('_',' ')),node('strong',value || 'Not available in saved profile'));target.append(row);
         }
-        const consentWrap = node('label', null, 'fp-card-field'); const consent = document.createElement('input'); consent.type = 'checkbox'; consent.required = true; consentWrap.append(consent, node('span', 'I consent to sharing these details with the issuing provider for cardholder verification.')); form.append(consentWrap);
-        const feedback = statusLine(); const submit = button('Submit cardholder application', async () => {
-          if (!form.reportValidity() || !consent.checked) { feedback.textContent = 'Complete required fields and consent to continue.'; return; }
-          submit.disabled = true;
-          try { const result = await api('/cards/cardholder', { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { identity_consent: true, first_name: fields.first_name.value.trim(), last_name: fields.last_name.value.trim(), date_of_birth: fields.date_of_birth.value, email: fields.email.value.trim(), phone: fields.phone.value.trim(), address: { line1: fields.street.value.trim(), city: fields.city.value.trim(), state: fields.region.value.trim(), postal_code: fields.postal_code.value.trim(), country: 'TD' } } }); feedback.textContent = `Cardholder status: ${result.cardholder?.status || 'submitted'}.`; await renderApplication(target); }
-          catch (error) { feedback.textContent = error.message || 'Application was not confirmed.'; }
-          finally { submit.disabled = false; }
-        });
-        form.append(submit, feedback); target.append(form); return;
+        target.append(node('p','Automatic cardholder registration is not available until the issuer document and registration API is confirmed. No card or charge has been created.'));
+        return;
       }
       status.textContent = `Cardholder verification status: ${holder.status || holder.provider_status || 'unknown'}.`;
       if (holder.status !== 'verified' && holder.provider_status !== 'verified') { target.append(node('p', 'Card issuance is unavailable until the provider confirms verification.')); return; }
@@ -115,6 +107,6 @@
     loadCards();
     window.addEventListener('famipay-cards-updated', () => { const page = document.querySelector('.fp-cards-redesign'); if (page) { page.dataset.fpCardsLoaded = '0'; loadCards(); } });
   }
-  window.FamipayVirtualCards = Object.freeze({ mount });
+  window.FamipayVirtualCards = Object.freeze({ mount, renderApplication });
   mount();
 })();
