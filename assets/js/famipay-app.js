@@ -1472,9 +1472,28 @@
         search.placeholder = translateText('Search orders');
         search.setAttribute('aria-label', translateText('Search orders'));
         searchWrap.append(searchIcon, search);
-        heading.append(searchWrap);
+        heading.append(svgIcon('receipt'));
+        const toolbar=element('div',null,'fp-orders-toolbar');
+        const filter=element('button',null,'fp-orders-filter');
+        filter.type='button';filter.setAttribute('aria-label',translateText('Filter orders'));
+        filter.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><path stroke="white" stroke-width="5" d="M9 6h1M15 12h1M8 18h1"/><path d="M9 4v4M15 10v4M8 16v4"/></svg>';
+        toolbar.append(searchWrap,filter);
+        const dialog=element('dialog',null,'fp-orders-dialog');
+        let activeStatus='All orders',activePeriod='All time',loaded=false;
+        const makeSelect=(label,values)=>{const wrap=element('label',translateText(label));const select=element('select');values.forEach(v=>{const opt=element('option',translateText(v));opt.value=v;select.append(opt);});wrap.append(select);dialog.append(wrap);return select;};
+        const top=element('div',null,'fp-orders-dialog-top');const close=element('button','×');close.type='button';close.setAttribute('aria-label',translateText('Close'));close.onclick=()=>dialog.close();top.append(element('strong',translateText('Filter orders')),close);dialog.append(top);
+        const statusSelect=makeSelect('Order status',['All orders','Pending','Processing','Completed','Failed','Cancelled']);
+        const periodSelect=makeSelect('Date range',['All time','Today','Last 7 days','Last 30 days','This month']);
+        const apply=element('button',translateText('Apply filters'),'fp-orders-apply');apply.type='button';
+        const reset=element('button',translateText('Reset filters'),'fp-orders-reset');reset.type='button';
+        dialog.append(apply,reset);
+        filter.onclick=()=>{statusSelect.value=activeStatus;periodSelect.value=activePeriod;dialog.showModal();};
+        const summary=element('div',null,'fp-orders-summary');summary.hidden=true;
+        const updateFilters=()=>{const enabled=activeStatus!=='All orders'||activePeriod!=='All time';filter.classList.toggle('active',enabled);summary.hidden=!enabled;summary.textContent=enabled?translateText(activeStatus)+' · '+translateText(activePeriod):'';if(loaded)renderList();};
+        apply.onclick=()=>{activeStatus=statusSelect.value;activePeriod=periodSelect.value;dialog.close();updateFilters();};
+        reset.onclick=()=>{activeStatus='All orders';activePeriod='All time';dialog.close();updateFilters();};
         const list = element('div', null, 'fp-orders-list');
-        shell.append(heading, list);
+        shell.append(heading, toolbar, summary, list, dialog);
         container.append(shell);
         if (!window.Famina?.api) {
             list.append(element('div', translateText('Orders are unavailable.'), 'fp-orders-state'));
@@ -1492,9 +1511,21 @@
         const renderList = () => {
             list.replaceChildren();
             const term = search.value.trim().toLowerCase();
-            const filtered = orders.filter(order => [titleFor(order),order.status,order.id,order.tracking_id,order.service,order.delivery_address].filter(Boolean).join(' ').toLowerCase().includes(term));
+            const matchesFilter=order=>{
+                const status=String(order.status||'pending').toLowerCase();
+                const groups={Pending:['pending'],Processing:['processing','confirmed','preparing','shipped','in_transit','out_for_delivery'],Completed:['completed','delivered'],Failed:['failed'],Cancelled:['cancelled','canceled']};
+                if(activeStatus!=='All orders'&&!groups[activeStatus]?.includes(status))return false;
+                if(activePeriod==='All time')return true;
+                const date=new Date(order.created_at),now=new Date(),start=new Date(now);
+                start.setHours(0,0,0,0);
+                if(activePeriod==='Last 7 days')start.setDate(start.getDate()-6);
+                if(activePeriod==='Last 30 days')start.setDate(start.getDate()-29);
+                if(activePeriod==='This month')start.setDate(1);
+                return date>=start&&date<=now;
+            };
+            const filtered = orders.filter(matchesFilter).filter(order => [titleFor(order),order.status,order.id,order.tracking_id,order.service,order.delivery_address].filter(Boolean).join(' ').toLowerCase().includes(term));
             if (!filtered.length) {
-                list.append(element('div', translateText(orders.length ? 'No matching orders' : 'No orders yet'), 'fp-orders-state'));
+                const empty=element('div',null,'fp-orders-empty');const art=element('div',null,'fp-orders-art');art.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="28" y="23" width="49" height="62" rx="7" fill="#cce9d9"/><path d="M19 14H69V80L61 75L53 80L44 75L36 80L27 75L19 80Z" fill="white" stroke="#087d48" stroke-width="2.5"/><path d="M30 30H58 M30 41H58 M30 52H49" stroke="#087d48" stroke-width="3" stroke-linecap="round"/><circle cx="72" cy="70" r="16" fill="#087d48" stroke="white" stroke-width="3"/><path d="M65 70L70 75L79 65" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>';empty.append(art,element('strong',translateText(orders.length||term||activeStatus!=='All orders'||activePeriod!=='All time'?'No matching orders':'No orders yet')),element('small',translateText('Your orders will appear here.')));list.append(empty);
                 return;
             }
             filtered.forEach(order => {
@@ -1553,13 +1584,13 @@
             if(events.length){card.append(element('h3',translateText('Tracking history')));const history=element('div',null,'fp-order-history');events.forEach(event=>{const row=element('div',null,'fp-order-history-item');row.append(element('strong',String(event.status||event.event_type||translateText('Update')).replace(/_/g,' ')),element('span',formatDate(event.created_at)),event.note?element('p',event.note):element('span',''));history.append(row);});card.append(history);}
             list.append(back,card);
         };
-        search.addEventListener('input',renderList);
+        search.addEventListener('input',()=>{if(loaded)renderList();});
         list.append(element('div',translateText('Loading orders…'),'fp-orders-state'));
-        window.Famina.api('/orders',{background:true}).then(items=>{orders=Array.isArray(items)?items:[];renderList();}).catch(()=>{
+        window.Famina.api('/orders',{background:true}).then(items=>{orders=Array.isArray(items)?items:[];loaded=true;renderList();}).catch(()=>{
             list.replaceChildren();
             const state=element('div',translateText('Orders could not be loaded.'),'fp-orders-state');
             const retry=element('button',translateText('Try again'),'fp-orders-retry');
-            retry.type='button';retry.onclick=()=>{list.replaceChildren(state);window.Famina.api('/orders',{background:true}).then(items=>{orders=Array.isArray(items)?items:[];renderList();}).catch(()=>{state.textContent=translateText('Orders could not be loaded.');});};
+            retry.type='button';retry.onclick=()=>{list.replaceChildren(state);window.Famina.api('/orders',{background:true}).then(items=>{orders=Array.isArray(items)?items:[];loaded=true;renderList();}).catch(()=>{state.textContent=translateText('Orders could not be loaded.');});};
             list.append(state,retry);
         });
     }
