@@ -24,7 +24,13 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
   async function ownHolder(user){const rows=await db.rows('famipay_cardholders',`select=id,customer_id,provider_cardholder_id,status,provider_status,identity_consent_at,identity_consent_reference&customer_id=eq.${encodeURIComponent(user)}&environment=eq.test&limit=1`,null,true);return rows?.[0]||null;}
   async function storeCard(user,holder,card){if(!CARD_STATUSES.has(card.status)||!Number.isSafeInteger(card.balance)||card.balance<0)throw new ApiError(502,'Provider returned invalid card state.');return db.rpc('famipay_card_store_card',{p_customer:user,p_cardholder:holder.id,p_provider_card:card.id,p_network:card.network,p_status:card.status,p_masked:card.last4?'•••• •••• •••• '+card.last4:null,p_balance:card.balance,p_payload:{pending:card.pending===true}},null,true);}
   function rateConfig(){const numerator=Number(env.FAMIPAY_CARD_RATE_XAF_NUMERATOR),denominator=Number(env.FAMIPAY_CARD_RATE_USD_DENOMINATOR),feeBps=Number(env.FAMIPAY_CARD_FX_FEE_BPS),providerFund=Number(env.FAMIPAY_CARD_PROVIDER_FUND_FEE_CENTS),providerWithdraw=Number(env.FAMIPAY_CARD_PROVIDER_WITHDRAW_FEE_CENTS),verifiedAt=env.FAMIPAY_CARD_RATE_VERIFIED_AT,source=env.FAMIPAY_CARD_RATE_SOURCE;const date=Date.parse(verifiedAt||'');if(!Number.isSafeInteger(numerator)||numerator<=0||!Number.isSafeInteger(denominator)||denominator<=0||!Number.isInteger(feeBps)||feeBps<0||feeBps>10000||!Number.isSafeInteger(providerFund)||providerFund<0||!Number.isSafeInteger(providerWithdraw)||providerWithdraw<0||!source||!Number.isFinite(date)||date>Date.now()||Date.now()-date>15*60*1000)throw new ApiError(503,'A recent verified exchange rate and fee schedule are not configured.');return{numerator,denominator,feeBps,providerFund,providerWithdraw,verifiedAt:new Date(date).toISOString(),source};}
-  router.get('/',run(async(req,res)=>{const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&order=created_at.desc&limit=100`,null,true);res.set('Cache-Control','no-store').json({cards:Array.isArray(rows)?rows:[],sandbox:true});}));
+  async function recoverCards(user,holder){
+    if(!holder?.provider_cardholder_id)return [];
+    const cards=await provider.listCustomerCards(holder.provider_cardholder_id);
+    for(const card of cards)await storeCard(user,holder,card);
+    return cards;
+  }
+  router.get('/',run(async(req,res)=>{if(enabled)await recoverCards(req.user.id,await ownHolder(req.user.id));const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&order=created_at.desc&limit=100`,null,true);res.set('Cache-Control','no-store').json({cards:Array.isArray(rows)?rows:[],sandbox:true});}));
   router.get('/cardholder',run(async(req,res)=>{
     const saved=await ownHolder(req.user.id);
     const status=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);
@@ -101,6 +107,8 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     const idem=key(req);
     // Reject repeated requests when a card already exists, including pending cards.
     stage='duplicate_check';
+    const recovered=await recoverCards(req.user.id,holder);
+    if(recovered.some(c=>['pending','active','frozen'].includes(c.status)))throw new ApiError(409,'An issuer card already exists. Refresh your cards.');
     const existing=await db.rows('famipay_cards',`select=id,status,network&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&status=in.(pending,active,frozen)&limit=1`,null,true);
     if(existing?.length)throw new ApiError(409,'A virtual card already exists. Refresh your cards before requesting another.');
     stage='issuer_creation';
