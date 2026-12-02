@@ -39,7 +39,7 @@
     const account=window.Famina?.user?.id;
     const overlay=node('section',null,'fp-card-application-full');
     overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#fff;color:#19372e;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;';
-    target.append(overlay);
+    document.body.append(overlay);
     const style=node('style',`
       .fp-card-application-full *{box-sizing:border-box}
       .fp-card-application-full .fp-app-networks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 16px}
@@ -72,12 +72,14 @@
       .fp-card-application-full .fp-app-keys button{height:58px;border:0;background:#f4f8f5;border-radius:12px;font-size:24px;color:#19372e}
       .fp-card-application-full footer{text-align:center;padding:20px;color:#687b71;font-size:12px}
     `);overlay.append(style);
-    const head=node('header');const back=button('←',()=>{if(busy)return;if(step>1){pin='';show(step-1);}else{overlay.remove();const outer=target.closest('.fp-operation-screen');outer?.querySelector('.fp-op-header button')?.click();}},'fp-op-secondary');back.setAttribute('aria-label','Back');const title=node('strong','Virtual card application');head.append(back,title,node('span','✓'));overlay.append(head);
+    const head=node('header');const back=button('←',()=>{if(busy)return;if(step>1){pin='';show(step-1);}else{returnToCards();}},'fp-op-secondary');back.setAttribute('aria-label','Back');const title=node('strong','Virtual card application');head.append(back,title,node('span','✓'));overlay.append(head);
     const main=node('main');overlay.append(main,node('footer','Secured by FAMIPAY'));
     let step=1, busy=false, pin='', amount='10', holder=null, profile={}, consent=false, issueKey=null, issueAttempted=false;
     const selected=target.closest('.fp-cards-redesign')?.querySelector('.fp-card-tab.active')?.getAttribute('aria-label')?.toLowerCase();
     let network=selected==='mastercard'?'mastercard':'visa';
     const active=()=>overlay.isConnected&&window.Famina?.user?.id===account;
+    const closeOnLogout=()=>{overlay.remove();window.removeEventListener('famina-signed-out',closeOnLogout);};window.addEventListener('famina-signed-out',closeOnLogout);
+    const returnToCards=()=>{closeOnLogout();const outer=target.closest('.fp-operation-screen');if(outer?.isConnected)outer.querySelector('.fp-op-header button')?.click();else location.hash='cards';document.querySelector('.fp-cards-redesign')?.dispatchEvent(new Event('famipay-card-refresh'));};
     const feedback=statusLine();
     feedback.style.cssText='position:fixed;top:76px;left:16px;right:16px;z-index:5;margin:0 auto;max-width:640px;padding:14px 16px;background:#fff1f0;color:#a32121;border:1px solid #f1b9b5;border-radius:10px;box-shadow:0 5px 18px #0002;font-size:14px;display:none';
     const notice=node('div');notice.style.cssText='position:fixed;top:76px;left:16px;right:16px;z-index:6;max-width:640px;margin:auto;pointer-events:none';overlay.append(notice);
@@ -98,7 +100,7 @@
         if(missing)main.append(node('p','Some approved KYC information is missing. Update your identity verification before continuing.'));
         if(!verified()){const l=node('label',' I authorize sharing my approved identity documents with Monerails for card issuance.');const c=node('input');c.type='checkbox';c.checked=consent;c.onchange=()=>{consent=c.checked;};l.prepend(c);main.append(l);}
         const next=button('Continue',async()=>{if(busy)return;if(missing){feedback.textContent='Complete your approved KYC profile first.';return;}if(verified()){show(2);return;}if(!consent){feedback.textContent='Please confirm your consent.';return;}busy=true;const restore=loadingButton(next,'Verifying…');try{const r=await api('/cards/cardholder',{method:'POST',headers:{'Idempotency-Key':newKey()},body:{consent:true}});const fresh=await api('/cards/cardholder');holder=fresh.cardholder||r.cardholder;if(verified())show(2);else feedback.textContent='Issuer verification is pending. Refresh status before continuing.';}catch(e){feedback.textContent=e.message||'Registration could not be confirmed.';}finally{busy=false;restore();}});
-        main.append(next,feedback);if(missing)main.append(button('Update identity verification',()=>{overlay.remove();location.hash='settings-identity-verification';},'fp-op-secondary'));return;
+        main.append(next,feedback);if(missing)main.append(button('Update identity verification',()=>{closeOnLogout();location.hash='settings-identity-verification';},'fp-op-secondary'));return;
       }
       if(n===2){
         main.append(node('h2','Complete your application'),node('p','Choose your initial balance and review the application details.'),node('div','Cardholder information reviewed','fp-app-verified'));
@@ -119,13 +121,13 @@
       }
       main.append(node('h2','Enter payment PIN'),node('p','Enter your six-digit payment PIN to authorize your virtual card application.'),row('Initial balance',money(Math.round(Number(amount)*100))));
       const dots=node('div');dots.style.cssText='text-align:center;letter-spacing:15px;font-size:26px;color:#087d49;margin:32px 0';dots.setAttribute('aria-live','polite');main.append(dots);
-      const keys=node('div',null,'fp-app-keys');const authorize=button('Authorize & issue card',async()=>{if(busy)return;if(!/^[0-9]{6}$/.test(pin)){feedback.textContent='Enter your six-digit payment PIN.';return;}if(!verified()){feedback.textContent='Cardholder verification is required before issuing a card.';return;}feedback.textContent='';busy=true;const restore=loadingButton(authorize,'Processing…');issueAttempted=true;const secret=pin;pin='';update();try{const result=await api('/cards',{method:'POST',headers:{'Idempotency-Key':issueKey},body:{network,initial_deposit_cents:Math.round(Number(amount)*100),payment_pin:secret}});if(!active())return;const card=result.card||{};const state=String(card.status||'pending').toLowerCase();const issued=state==='active';const pending=['pending','processing','submitted','issuing'].includes(state);title.textContent='Card application';back.hidden=true;main.replaceChildren();overlay.scrollTop=0;
+      const keys=node('div',null,'fp-app-keys');const authorize=button('Authorize & issue card',async()=>{if(busy)return;if(!/^[0-9]{6}$/.test(pin)){feedback.textContent='Enter your six-digit payment PIN.';return;}if(!verified()){feedback.textContent='Cardholder verification is required before issuing a card.';return;}feedback.textContent='';busy=true;const restore=loadingButton(authorize,'Processing…');issueAttempted=true;const secret=pin;pin='';update();try{let result=await api('/cards',{method:'POST',headers:{'Idempotency-Key':issueKey},body:{network,initial_deposit_cents:Math.round(Number(amount)*100),payment_pin:secret}});if(!active())return;const card=result.card||{};const state=String(card.status||'pending').toLowerCase();const issued=state==='active';const pending=['pending','processing','submitted','issuing'].includes(state);title.textContent='Card application';back.hidden=true;main.replaceChildren();overlay.scrollTop=0;
         const hero=node('div',null,'fp-app-result');const mark=node('div',issued?'✓':pending?'…':'!');mark.style.cssText='display:grid;place-items:center;width:112px;height:112px;margin:0 auto 24px;border:14px solid #edf8f1;border-radius:50%;background:'+(issued?'#087d49':'#65766c')+';color:white;font-size:48px;font-weight:600';
         const heading=node('h2',issued?'Virtual card created!':pending?'Card issuance pending':'Card application status');heading.style.color=issued?'#087d49':'#19372e';
         hero.append(mark,heading,node('p',issued?'Your virtual card is ready. You can now manage your card and make online payments.':pending?'Your application is awaiting issuer confirmation. Check your Cards dashboard for updates.':'The issuer has not confirmed an active card. Check your application status before trying again.'));
         const summary=node('section',null,'fp-app-result-summary');const confirmedBalance=card.balance_minor;
         summary.append(row('Card type','Virtual card'),row('Card balance',confirmedBalance==null?'Awaiting confirmation':money(confirmedBalance)),row('Card status',issued?'Active':state));
-        main.append(hero,summary,button('Go to my cards',()=>{overlay.remove();target.closest('.fp-operation-screen')?.querySelector('.fp-op-header button')?.click();window.dispatchEvent(new Event('famipay-cards-updated'));}));}catch(e){try{const existing=await api('/cards');const card=(existing.cards||[]).find(c=>['active','pending','frozen'].includes(c.status));if(card&&active()){feedback.textContent='You already have a virtual card. Return to My cards to view its status.';if(!main.querySelector('.fp-existing-card-return'))main.append(button('Go to my cards',()=>{overlay.remove();target.closest('.fp-operation-screen')?.querySelector('.fp-op-header button')?.click();window.dispatchEvent(new Event('famipay-cards-updated'));},'fp-existing-card-return fp-card-submit'));}else{feedback.textContent=e.message||'Card issuance was not confirmed. Retry with the same application.';}}catch{feedback.textContent=e.message||'Card issuance was not confirmed. Retry with the same application.';}}finally{busy=false;restore();update();}});
+        main.append(hero,summary,button('Go to my cards',()=>{returnToCards();}));}catch(e){try{const existing=await api('/cards');const card=(existing.cards||[]).find(c=>['active','pending','frozen'].includes(c.status));if(card&&active()){feedback.textContent='You already have a virtual card. Return to My cards to view its status.';if(!main.querySelector('.fp-existing-card-return'))main.append(button('Go to my cards',()=>{returnToCards();},'fp-existing-card-return fp-card-submit'));}else{feedback.textContent=e.message||'Card issuance was not confirmed. Retry with the same application.';}}catch{feedback.textContent=e.message||'Card issuance was not confirmed. Retry with the same application.';}}finally{busy=false;restore();update();}});
       function update(){dots.textContent='●'.repeat(pin.length)+'○'.repeat(6-pin.length);dots.setAttribute('aria-label',pin.length+' of 6 digits entered');authorize.disabled=busy||pin.length!==6;}
       for(const k of ['1','2','3','4','5','6','7','8','9','','0','⌫']){if(!k){keys.append(node('span'));continue;}keys.append(button(k,()=>{if(busy)return;pin=k==='⌫'?pin.slice(0,-1):(pin+k).slice(0,6);update();},'fp-app-key'));}
       main.append(keys,authorize,feedback);update();
@@ -134,42 +136,7 @@
     try{const identity=await api('/identity/status');if(!active())return;if(identity.status!=='verified'){main.replaceChildren(node('h2','Identity verification required'));feedback.textContent='Complete identity verification before applying for a card.';return;}const r=await api('/cards/cardholder');if(!active())return;holder=r.cardholder;profile={...(identity.profile||identity.user||identity.identity||{}),...(r.profile||{})};show(1);}catch(e){if(active()){main.replaceChildren(button('Retry',()=>renderApplication(target)));feedback.textContent=e.message||'Unable to retrieve your profile.';}}
   }
 
-  async function loadCards() {
-    const page = document.querySelector('.fp-cards-redesign'); if (!page || page.dataset.fpCardsLoaded === '1') return;
-    page.dataset.fpCardsLoaded = '1';
-    const host = page.querySelector('.fp-card-body'); if (!host) return;
-    try { const result = await api('/cards'); if (!host.isConnected) return; const area = node('section', null, 'fp-card-detail'); if (Array.isArray(result.cards) && result.cards.length) { result.cards.forEach(card => area.append(cardView(card))); host.prepend(area); } }
-    catch (error) { page.dataset.fpCardsLoaded = '0'; }
-  }
-
-  function mount() {
-    const observer = new MutationObserver(() => {
-      document.querySelectorAll('.fp-card-request').forEach(buttonEl => {
-        if (buttonEl.dataset.fpCardsBound === '1') return;
-        buttonEl.dataset.fpCardsBound = '1';
-        buttonEl.addEventListener('click', event => {
-          event.preventDefault(); event.stopImmediatePropagation();
-          const body = document.querySelector('.fp-card-body'); if (!body) return;
-          const application = node('section', null, 'fp-card-detail'); body.replaceChildren(application); renderApplication(application);
-        }, true);
-      });
-      loadCards();
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
-    // Bind controls already present when the script loads; do not wait for a DOM mutation.
-    document.querySelectorAll('.fp-card-request').forEach(buttonEl => {
-      if (buttonEl.dataset.fpCardsBound === '1') return;
-      buttonEl.dataset.fpCardsBound = '1';
-      buttonEl.addEventListener('click', event => {
-        event.preventDefault(); event.stopImmediatePropagation();
-        const body = document.querySelector('.fp-card-body'); if (!body) return;
-        const application = node('section', null, 'fp-card-detail');
-        body.replaceChildren(application); renderApplication(application);
-      }, true);
-    });
-    loadCards();
-    window.addEventListener('famipay-cards-updated', () => { const page = document.querySelector('.fp-cards-redesign'); if (page) { page.dataset.fpCardsLoaded = '0'; loadCards(); } });
-  }
+  function mount() { /* Main Cards page owns dashboard loading and navigation. */ }
   window.FamipayVirtualCards = Object.freeze({ mount, renderApplication });
   mount();
 })();
