@@ -1515,7 +1515,7 @@ function createApp({
       res.json(
         await db.rows(
           "identity_verifications",
-          "status=eq.submitted&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,review_note&order=submitted_at.asc&limit=100",
+          "status=in.(submitted,approved,rejected)&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,review_note,reviewed_at&order=submitted_at.desc&limit=100",
           req.token,
         ),
       ),
