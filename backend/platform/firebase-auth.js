@@ -89,6 +89,26 @@ async function authenticateFirebase(token, { env, db, verify = verifyFirebaseTok
   const profiles = await db.rows("profiles", `id=eq.${encodeURIComponent(customerId)}&select=*`, null, true);
   const profile = profiles?.[0];
   if (!profile?.active) throw new ApiError(403, "Account access is disabled.");
+  // Synchronize only server-verified contact claims; never change role or customer ID.
+  const contact = {
+    email: decoded.email_verified && decoded.email ? decoded.email : null,
+    email_verified: Boolean(decoded.email_verified && decoded.email),
+    phone_verified: Boolean(decoded.phone_number),
+  };
+  if (decoded.phone_number) contact.phone = decoded.phone_number;
+  if (!profile.name && decoded.name) contact.name = String(decoded.name).trim().slice(0, 100);
+  if (Object.entries(contact).some(([key, value]) => profile[key] !== value)) {
+    try {
+      await db.call(`/rest/v1/profiles?id=eq.${encodeURIComponent(customerId)}`, {
+        method: "PATCH", service: true, body: contact,
+        extraHeaders: { Prefer: "return=minimal" },
+      });
+      Object.assign(profile, contact);
+    } catch (error) {
+      // A temporary contact-sync failure must not prevent existing customers signing in.
+      console.warn("Firebase profile contact sync failed", error?.status || 503);
+    }
+  }
   return {
     profile: { ...profile, email: decoded.email || null, email_verified: Boolean(decoded.email_verified), phone_verified: Boolean(decoded.phone_number) },
     supabaseToken: mintSupabaseToken(customerId, env),
