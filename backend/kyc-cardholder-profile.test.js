@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { validateKycCardholderProfile, encryptProfile, decryptProfile } = require('./platform/kyc-cardholder-profile');
+const { validateKycCardholderProfile, normalizeKycCardholderProfile, encryptProfile, decryptProfile } = require('./platform/kyc-cardholder-profile');
 
 const env = { FAMIPAY_KYC_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64') };
 const profile = {
@@ -37,4 +37,19 @@ test('KYC profile rejects impossible dates, expired identity and invalid country
   assert.equal(validateKycCardholderProfile({ ...profile, country_of_residence: 'NG', phone: '09236974210' }).phone, '+2349236974210');
   assert.equal(validateKycCardholderProfile({ ...profile, country_of_residence: 'NG', phone: '9236974210' }).phone, '+2349236974210');
   assert.throws(() => validateKycCardholderProfile({ ...profile, phone: '123' }), /international phone/);
+});
+
+test('captured KYC form field names normalize to encrypted-profile API field names', () => {
+  const fromScreen = {
+    surname: 'Ngarmadji', given: 'Amina Zara', birth: '1995-04-18', sex: 'female',
+    nationality: 'TD', residence_country: 'TD', place_birth: 'N\'Djamena',
+    document_type: 'td_national_id', number: 'TD-12345678', issuer_country: 'TD',
+    expiry: '2030-06-30', address: 'Quartier Centre', city: 'N\'Djamena',
+    region: 'N\'Djamena', postal_code: '', email: 'AMINA@example.com', phone: '66123456',
+  };
+  const normalized = validateKycCardholderProfile(normalizeKycCardholderProfile({ profile: fromScreen }), new Date('2026-12-02T12:00:00Z'));
+  assert.equal(normalized.given_names, 'Amina Zara');
+  assert.equal(normalized.document_number, 'TD-12345678');
+  assert.equal(normalized.residential_address, 'Quartier Centre');
+  assert.equal(normalized.phone, '+23566123456');
 });
