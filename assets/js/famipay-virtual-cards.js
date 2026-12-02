@@ -55,12 +55,25 @@
       target.append(panel);
       const holderResult = await api('/cards/cardholder');
       const holder = holderResult.cardholder;
-      if (!holder) {
-        target.append(node('p','Automatic cardholder registration is not available until the issuer document and registration API is confirmed. No card or charge has been created.'));
+      if (!holder || ['pending','rejected'].includes(holder.status)) {
+        panel.replaceChildren(node('h3','Confirm your information','fp-card-confirm-title'));
+        const details={};
+        for(const [name,label,value] of [['first_name','First name',verified.first_name],['last_name','Last name',verified.last_name],['email','Email',verified.email],['phone','Phone',verified.phone],['birth_date','Date of birth',verified.date_of_birth],['country','Country of residence (two-letter code)',verified.country],['id_number','Document number',''],['place_of_birth','Place of birth',''],['street','Residential address',verifiedFields.street],['city','City',verifiedFields.city],['region','Region',verifiedFields.region],['postal_code','Postal code (optional)',verifiedFields.postal_code]]) {
+          const labelEl=node('label',label,'fp-card-confirm-field');const input=document.createElement('input');input.type=name==='birth_date'?'date':'text';input.value=value||'';input.autocomplete='off';input.readOnly=Boolean(value)&&['first_name','last_name','email','phone'].includes(name);labelEl.append(input);panel.append(labelEl);details[name]=input;
+        }
+        const consent=document.createElement('input');consent.type='checkbox';const consentLabel=node('label',' I confirm my details and authorize sharing my approved identity documents with Monerails for card issuance.');consentLabel.prepend(consent);panel.append(consentLabel);
+        const feedback=statusLine();const idem=newKey();
+        panel.append(button('Confirm and register cardholder',async event=>{
+          if(!consent.checked){feedback.textContent='Please confirm your consent.';return;}
+          const values=Object.fromEntries(Object.entries(details).map(([k,v])=>[k,v.value.trim()]));
+          if(Object.entries(values).some(([k,v])=>k!=='postal_code'&&!v)){feedback.textContent='Complete the missing required information.';return;}
+          const control=event.currentTarget;control.disabled=true;const loading=node('span',null,'fp-card-check-spinner');control.prepend(loading);feedback.textContent='Registering securely with the card issuer…';
+          try{await api('/cards/cardholder',{method:'POST',headers:{'Idempotency-Key':idem},body:{details:values,consent:true}});await renderApplication(target);}catch(error){feedback.textContent=error.message||'Registration could not be confirmed.';}finally{loading.remove();control.disabled=false;}
+        }),feedback);
         return;
       }
       status.textContent = `Cardholder verification status: ${holder.status || holder.provider_status || 'unknown'}.`;
-      if (holder.status !== 'verified' && holder.provider_status !== 'verified') { target.append(node('p', 'Card issuance is unavailable until the provider confirms verification.')); return; }
+      if (holder.status !== 'verified' && holder.provider_status !== 'verified') { target.append(node('p', 'Card issuer verification is in progress.'),button('Refresh issuer status',()=>renderApplication(target))); return; }
       target.append(node('p', 'The sandbox card API accepts a provider-funded USD initial load. This does not debit your FAMIPAY XAF wallet.'));
       const network = document.createElement('select'); network.setAttribute('aria-label', 'Card network'); for (const value of ['visa','mastercard']) { const option = document.createElement('option'); option.value = value; option.textContent = value === 'visa' ? 'Visa' : 'Mastercard'; network.append(option); }
       const amount = document.createElement('input'); amount.type = 'number'; amount.min = '100'; amount.step = '1'; amount.value = '100'; amount.setAttribute('aria-label', 'Initial load in USD cents');
