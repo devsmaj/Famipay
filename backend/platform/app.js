@@ -1447,6 +1447,7 @@ function createApp({
     }
     const payment = claimed.payment;
     const fee = paymentFee(payment.direction, payment.amount);
+    let stage = "provider_submission";
     try {
       const providerOperation = payment.direction === "deposit"
         ? await monerails.createCollection({
@@ -1462,6 +1463,7 @@ function createApp({
           idempotencyKey: payment.idempotency_key,
           metadata: { famipay_payment_id: payment.id, sandbox: true },
         });
+      stage = "provider_registration";
       const registered = await db.rpc("famipay_sandbox_register_provider_operation", {
         p_payment_id: payment.id,
         p_provider_id: providerOperation.id,
@@ -1482,12 +1484,14 @@ function createApp({
         });
         return;
       }
+      stage = "event_reconciliation";
       const events = await db.rows("famipay_monerails_sandbox_events",
         "select=event_id&provider_id=eq." + providerOperation.id +
         "&processing_status=in.(received,unmatched,retry)&limit=20", null, true);
       for (const event of events)
         await db.rpc("famipay_sandbox_reconcile_event", { p_event_id: event.event_id }, null, true);
       if (["succeeded", "failed", "expired"].includes(providerOperation.status)) {
+        stage = "provider_verification";
         const verified = payment.direction === "deposit"
           ? await monerails.getCollection(providerOperation.id)
           : await monerails.getPayout(providerOperation.id);
@@ -1498,6 +1502,7 @@ function createApp({
         payment: paymentView(updated), sandbox: true,
       });
     } catch (error) {
+      console.warn("Moov sandbox authorization failed", { stage, status: Number(error?.status) || 500 });
       await db.rpc("famipay_sandbox_mark_uncertain", {
         p_payment_id: payment.id, p_error_code: "provider_request_failed",
       }, null, true);
