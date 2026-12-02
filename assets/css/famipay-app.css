@@ -2909,3 +2909,24 @@ body.fp-app .fp-cards-redesign .fp-op-header button{margin:0!important;border:0!
 .fp-operation-screen .fp-op-progress span b{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#edf0ee;margin:0 auto 5px}
 .fp-operation-screen .fp-op-progress span.active b{background:#087d48;color:white}
 .fp-operation-screen .fp-op-progress i{height:1px;background:#b7d7c3;flex:1;margin-top:12px}
+
+/* Card settings: compact edge-to-edge white security center */
+.fp-operation-screen .fp-settings-card{background:linear-gradient(120deg,#10231c,#315e55);color:white;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:15px}
+.fp-settings-card-row{display:flex;align-items:center;gap:9px;font-size:13px}
+.fp-settings-card-row>strong:last-child{margin-inline-start:auto}
+.fp-settings-card .fp-op-icon{background:transparent;color:white;width:26px;height:26px}
+.fp-settings-number{font-size:18px;letter-spacing:2px;direction:ltr}
+.fp-settings-card .fp-op-row{padding:0!important;border:0;color:white}
+.fp-settings-card .fp-op-row span{color:#c4d8ce}
+.fp-settings-group{display:block;width:100%;background:white}
+.fp-settings-group h3{font-size:13px;margin:6px 0;color:#172b23}
+.fp-settings-group .fp-settings-row{display:flex!important;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 0!important;margin:0!important;border:0!important;border-bottom:1px solid #edf0ee!important;border-radius:0!important;background:white!important;text-align:start;color:#172b23;box-shadow:none!important}
+.fp-settings-row .fp-settings-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:10px;background:#e7f4ec;color:#087d48}
+.fp-settings-copy{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.fp-settings-copy strong{font-size:13px;font-weight:600}
+.fp-settings-copy small{font-size:11px;line-height:1.4;color:#718078}
+.fp-settings-arrow{color:#8b9890;flex:none}
+.fp-settings-row:disabled{opacity:.65;cursor:not-allowed}
+.fp-settings-row.danger .fp-settings-icon{background:#fff0f0;color:#c83232}
+.fp-settings-row.danger strong,.fp-settings-row.danger .fp-settings-arrow{color:#c83232}
+[dir=rtl] .fp-settings-arrow{transform:rotate(180deg)}
