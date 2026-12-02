@@ -2,7 +2,7 @@ begin;
 
 create table if not exists public.famipay_cardholders (
   id uuid primary key default gen_random_uuid(),
-  customer_id uuid not null unique references auth.users(id),
+  customer_id uuid not null unique references public.profiles(id),
   provider_cardholder_id uuid not null unique,
   environment text not null default 'test' check (environment = 'test'),
   status text not null default 'pending' check (status in ('pending','in_review','verified','rejected')),
@@ -16,7 +16,7 @@ create table if not exists public.famipay_cardholders (
 
 create table if not exists public.famipay_cards (
   id uuid primary key default gen_random_uuid(),
-  customer_id uuid not null references auth.users(id),
+  customer_id uuid not null references public.profiles(id),
   cardholder_id uuid not null references public.famipay_cardholders(id),
   provider_card_id uuid not null unique,
   network text not null check (network in ('visa','mastercard')),
@@ -37,7 +37,7 @@ create table if not exists public.famipay_cards (
 
 create table if not exists public.famipay_card_operations (
   id uuid primary key default gen_random_uuid(),
-  customer_id uuid not null references auth.users(id),
+  customer_id uuid not null references public.profiles(id),
   card_id uuid references public.famipay_cards(id),
   operation text not null check (operation in ('create','fund','withdraw','freeze','unfreeze','terminate','details')),
   idempotency_key text not null,
@@ -54,7 +54,7 @@ create table if not exists public.famipay_card_operations (
 create table if not exists public.famipay_card_transactions (
   id uuid primary key default gen_random_uuid(),
   card_id uuid not null references public.famipay_cards(id),
-  customer_id uuid not null references auth.users(id),
+  customer_id uuid not null references public.profiles(id),
   provider_transaction_id uuid,
   transaction_type text not null,
   status text not null,
@@ -84,7 +84,7 @@ create table if not exists public.famipay_card_webhook_events (
 
 create table if not exists public.famipay_card_fx_quotes (
   id uuid primary key default gen_random_uuid(),
-  customer_id uuid not null references auth.users(id),
+  customer_id uuid not null references public.profiles(id),
   card_id uuid references public.famipay_cards(id),
   xaf_amount bigint not null,
   usd_cents bigint not null,
@@ -123,7 +123,7 @@ create or replace function public.famipay_card_store_cardholder(
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare r public.famipay_cardholders;
 begin
-  if (select auth.role()) <> 'service_role' then raise exception 'Service access required' using errcode='42501'; end;
+  if (select auth.role()) is distinct from 'service_role' then raise exception 'Service access required' using errcode='42501'; end;
   insert into public.famipay_cardholders(customer_id,provider_cardholder_id,status,provider_status,identity_consent_at,identity_consent_reference,metadata)
   values(p_customer,p_provider,p_status,p_provider_status,p_consent_at,p_consent_reference,coalesce(p_metadata,'{}'::jsonb))
   on conflict (customer_id) do update set provider_cardholder_id=excluded.provider_cardholder_id,status=excluded.status,
@@ -139,7 +139,7 @@ create or replace function public.famipay_card_store_card(
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare r public.famipay_cards; h public.famipay_cardholders;
 begin
-  if (select auth.role()) <> 'service_role' then raise exception 'Service access required' using errcode='42501'; end;
+  if (select auth.role()) is distinct from 'service_role' then raise exception 'Service access required' using errcode='42501'; end;
   select * into h from public.famipay_cardholders where id=p_cardholder and customer_id=p_customer;
   if not found then raise exception 'Cardholder ownership mismatch' using errcode='P0001'; end;
   insert into public.famipay_cards(customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,provider_payload)
@@ -157,7 +157,7 @@ create or replace function public.famipay_card_record_operation(
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare r public.famipay_card_operations;
 begin
-  if (select auth.role()) <> 'service_role' then raise exception 'Service access required' using errcode='42501'; end;
+  if (select auth.role()) is distinct from 'service_role' then raise exception 'Service access required' using errcode='42501'; end;
   insert into public.famipay_card_operations(customer_id,card_id,operation,idempotency_key,provider_operation_id,status,amount_minor,currency,payload)
   values(p_customer,p_card,p_operation,p_idempotency,p_provider,p_status,p_amount,p_currency,coalesce(p_payload,'{}'::jsonb))
   on conflict (customer_id,idempotency_key) do update set provider_operation_id=excluded.provider_operation_id,status=excluded.status,
@@ -170,7 +170,7 @@ create or replace function public.famipay_card_record_webhook(p_event_id uuid,p_
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare r public.famipay_card_webhook_events;
 begin
-  if (select auth.role()) <> 'service_role' then raise exception 'Service access required' using errcode='42501'; end;
+  if (select auth.role()) is distinct from 'service_role' then raise exception 'Service access required' using errcode='42501'; end;
   insert into public.famipay_card_webhook_events(event_id,event_type,livemode,payload)
   values(p_event_id,p_event_type,p_livemode,p_payload)
   on conflict(event_id) do update set attempt_count=famipay_card_webhook_events.attempt_count+1;
