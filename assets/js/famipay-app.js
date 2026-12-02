@@ -1601,7 +1601,7 @@
     function renderCardsPage(page) {
         page.classList.add('fp-cards-redesign');
         const header = element('div',null,'fp-card-header');
-        const heading=element('div',null,'fp-card-heading'); heading.append(element('small','FAMIPAY'),element('h1',translateText('My Cards')),element('p',translateText('Manage your virtual cards'))); header.append(heading);
+        const heading=element('div',null,'fp-card-heading'); heading.append(element('h1',translateText('My Cards')),element('p',translateText('Manage your virtual cards'))); header.append(heading);
         const help = element('button','?','fp-card-help');
         help.type='button'; help.setAttribute('aria-label',translateText('Cards Help')); help.onclick=()=>{showDetail('help');};
         header.append(help);
@@ -1694,13 +1694,13 @@
                 content.append(choices);
                 const preview=element('section',null,'fp-card-preview fp-realistic-card');
                 const top=element('div',null,'fp-card-preview-top');
-                const mark=document.createElement('img');mark.src='assets/branding/famipay-mark.svg';mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';top.append(element('small',translateText('Virtual Card'),'fp-card-type-label'),mark);
+                const mark=document.createElement('img');mark.src='assets/branding/famipay-mark.svg';mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';top.append(mark,element('small',translateText('Virtual Card'),'fp-card-type-label'));
                 const chip=element('span',null,'fp-realistic-chip');chip.setAttribute('aria-hidden','true');
                 const number=element('strong','••••  ••••  ••••  ••••','fp-card-number');
                 const bottom=element('div',null,'fp-card-preview-bottom');
                 const name=element('div',null,'fp-realistic-holder');name.append(element('small',translateText('Cardholder')),element('strong',holder()||translateText('Cardholder')));
                 bottom.append(name,networkLogo(network));preview.append(top,number,bottom);content.append(preview);
-                content.append(element('p',translateText('Card preview only · No card issued'),'fp-card-notice'));
+
             }else{
                 content.append(window.FamipayCard.render({appearance:null,holder:holder(),type}));
             }
