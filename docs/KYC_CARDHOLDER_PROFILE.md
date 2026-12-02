@@ -16,6 +16,16 @@ Keep the normal API variables configured: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `
 4. Exercise a test KYC submission using a non-production account. Check that the added API stores ciphertext only and that authenticated direct REST reads/writes are denied.
 5. After the frontend KYC form is integrated and the identity application is approved, verify the API can return the decrypted profile only to the same authenticated customer. Do not use real identity data for sandbox tests unless the provider's data handling and sandbox policy explicitly allow it.
 
-## Integration status / outstanding work
+## Implemented in the integration branch
 
-The existing KYC screen's personal-information step still needs the UI additions wired into the review/submit flow, and the card registration screen still needs to call this endpoint to prefill the issuer request. The Monerails card API contract must also be confirmed before changing any provider request. This migration and API foundation alone do not claim automatic issuer registration or successful card issuance.
+- The customer identity flow captures the cardholder fields (names, dates, sex, nationality/residence/document issuing country, document number/type/expiry, birthplace, address, and contact details), validates the required values, and writes the profile to the encrypted endpoint before uploading/submitting the identity evidence.
+- The profile save uses an authenticated `PUT`; plaintext is not written to browser storage or ordinary profile metadata.
+- The card application prefill reads the saved profile from the authenticated backend. The cardholder POST sends consent only; the backend decrypts the profile using its server secret and uses the profile linked to the exact approved verification. It does not trust identity values supplied by the browser.
+- Regression tests cover profile validation and AES-GCM encryption/tamper detection (`backend/kyc-cardholder-profile.test.js`). Run `npm test` from the repository root before merging/deploying.
+
+## Still required before deployment / issuer use
+
+1. Apply and verify the additive migration using the project's reviewed Supabase deployment process.
+2. Configure the server-only encryption key in Render, deploy the backend and confirm `/health` and authenticated profile save/read behavior.
+3. Confirm the Monerails account's current cardholder/document API contract, sandbox key/permissions and data retention policy. Perform a sandbox registration using synthetic/test identity data and confirm the issuer response before enabling `FAMIPAY_SANDBOX_CARDS`.
+4. Do not enable live issuance or imply that FAMIPAY KYC approval alone is Monerails cardholder verification. Issuer verification remains an independent gate.
