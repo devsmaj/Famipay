@@ -1512,9 +1512,24 @@ function createApp({
   app.get("/api/payments/:paymentId", role("customer"), run(async (req, res) => {
     const payment = await ownedPayment(req.user.id, uuid(req.params.paymentId));
     let updated = payment;
-    if (sandboxPaymentsEnabled && payment.provider_operation_id) {
+    if (sandboxPaymentsEnabled && (payment.provider_operation_id ||
+      (payment.direction === "deposit" && payment.status === "reconciliation_required"))) {
       try {
-        updated = await refreshProviderPayment(payment);
+        if (!updated.provider_operation_id) {
+          const operation = await monerails.findCollection({
+            clientReference: updated.client_reference, amount: updated.amount, phone: updated.recipient,
+          });
+          if (operation) {
+            await db.rpc("famipay_sandbox_register_provider_operation", {
+              p_payment_id: updated.id, p_provider_id: operation.id, p_status: operation.status,
+              p_amount: operation.amount, p_fee: operation.fee ?? paymentFee(updated.direction, updated.amount),
+              p_currency: operation.currency, p_operator: operation.operator, p_country: operation.country,
+              p_client_reference: operation.clientReference, p_recipient: operation.phone, p_livemode: operation.livemode,
+            }, null, true);
+            updated = await ownedPayment(req.user.id, updated.id);
+          }
+        }
+        updated = await refreshProviderPayment(updated);
       } catch {
         throw new ApiError(503, "Payment status is temporarily unavailable; no new payment was created.");
       }
