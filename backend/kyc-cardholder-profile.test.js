@@ -32,5 +32,7 @@ test('KYC profile rejects impossible dates, expired identity and invalid country
   assert.throws(() => validateKycCardholderProfile({ ...profile, date_of_birth: '1995-02-30' }), /valid date/);
   assert.throws(() => validateKycCardholderProfile({ ...profile, document_expiry_date: '2020-01-01' }), /must not be expired/);
   assert.throws(() => validateKycCardholderProfile({ ...profile, nationality: 'TCD' }), /country code/);
-  assert.throws(() => validateKycCardholderProfile({ ...profile, phone: '66123456' }), /international phone/);
+  assert.equal(validateKycCardholderProfile({ ...profile, phone: '66123456' }).phone, '+23566123456');
+  assert.equal(validateKycCardholderProfile({ ...profile, phone: '23566123456' }).phone, '+23566123456');
+  assert.throws(() => validateKycCardholderProfile({ ...profile, phone: '123' }), /international phone/);
 });

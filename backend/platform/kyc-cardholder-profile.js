@@ -52,7 +52,13 @@ function validateKycCardholderProfile(input, now = new Date()) {
   }
   out.email = out.email.toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) throw new ApiError(400, 'Enter a valid email address.', 'email');
-  out.phone = out.phone.replace(/[\s().-]/g, '');
+  // Profile forms may prefill a Chad account's national-format phone. Store it
+  // canonically as E.164 so the encrypted profile save does not reject valid
+  // local 8-digit numbers just because the account profile omitted +235.
+  const phoneDigits = out.phone.replace(/[\s()+.-]/g, '');
+  if (/^\d{8}$/.test(phoneDigits)) out.phone = '+235' + phoneDigits;
+  else if (/^235\d{8}$/.test(phoneDigits)) out.phone = '+' + phoneDigits;
+  else out.phone = phoneDigits.startsWith('+') ? phoneDigits : '+' + phoneDigits;
   if (!/^\+[1-9]\d{7,14}$/.test(out.phone)) throw new ApiError(400, 'Enter a valid international phone number.', 'phone');
   return out;
 }
