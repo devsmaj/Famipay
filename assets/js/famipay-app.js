@@ -1601,11 +1601,11 @@
     function renderCardsPage(page) {
         page.classList.add('fp-cards-redesign');
         const header = element('div',null,'fp-card-header');
-        header.append(element('h1',translateText('Cards')));
-        const help = element('button',translateText('Q&A'),'fp-card-help');
-        help.type='button'; help.onclick=()=>{showDetail('help');};
+        const heading=element('div',null,'fp-card-heading'); heading.append(element('small','FAMIPAY'),element('h1',translateText('My Cards')),element('p',translateText('Manage your virtual cards'))); header.append(heading);
+        const help = element('button','?','fp-card-help');
+        help.type='button'; help.setAttribute('aria-label',translateText('Cards Help')); help.onclick=()=>{showDetail('help');};
         header.append(help);
-        const switcher=element('div',null,'fp-card-tabs');
+        const switcher=element('div');
         const content=element('div',null,'fp-card-body');
         let type='virtual';
         let network='visa';
@@ -1680,31 +1680,26 @@
             }
             content.append(detail);
         }
+        function networkLogo(value){ const logo=element('span',null,'fp-network-logo fp-network-'+value); if(value==='mastercard'){logo.innerHTML='<svg viewBox="0 0 48 30" aria-hidden="true"><circle cx="17" cy="15" r="14" fill="#eb001b"/><circle cx="31" cy="15" r="14" fill="#f79e1b"/><path d="M24 2.88a14 14 0 0 1 0 24.24 14 14 0 0 1 0-24.24" fill="#ff5f00"/></svg>'; }else{logo.innerHTML='<svg viewBox="0 0 100 32" aria-hidden="true"><path fill="currentColor" d="M38 1 25 31H16L9 7 0 3V1h14l5 20L29 1zm12 0-7 30h-8l7-30zm22 1-2 7c-7-4-13 0-8 3 9 4 12 8 7 15-4 6-15 6-23 3l2-7c8 4 15 1 11-2-8-4-12-8-8-15 4-6 13-7 21-4zm20-1 8 30h-8l-1-5H80l-2 5h-9L82 1zm-9 19h6l-3-11z"/></svg>'; } return logo; }
         function draw(){
             switcher.replaceChildren();
-            [['physical','Physical Card'],['virtual','Virtual Card']].forEach(([value,label])=>{
-                const button=element('button',translateText(label),'fp-card-tab'+(type===value?' active':''));
-                button.type='button';button.setAttribute('aria-pressed',String(type===value));
-                button.onclick=()=>{type=value;draw();};switcher.append(button);
-            });
             content.replaceChildren();
             if(type==='virtual'){
                 const choices=element('div',null,'fp-card-tabs');
                 [['visa','Visa'],['mastercard','Mastercard']].forEach(([value,label])=>{
-                    const choice=element('button',label,'fp-card-tab'+(network===value?' active':''));
+                    const choice=element('button',null,'fp-card-tab'+(network===value?' active':'')); choice.append(networkLogo(value)); choice.setAttribute('aria-label',label);
                     choice.type='button';choice.setAttribute('aria-pressed',String(network===value));
                     choice.onclick=()=>{network=value;draw();};choices.append(choice);
                 });
                 content.append(choices);
-                const preview=element('section');
-                Object.assign(preview.style,{background:appearance?.color && /^#[0-9a-f]{6}$/i.test(appearance.color)?appearance.color:'linear-gradient(135deg,#064e3b,#087453)',color:'#fff',borderRadius:'20px',padding:'20px',minHeight:'180px',display:'grid',gap:'12px',boxShadow:'0 8px 20px #064e3b20'});
-                const top=element('div');Object.assign(top.style,{display:'flex',justifyContent:'space-between',alignItems:'center'});
+                const preview=element('section',null,'fp-card-preview fp-realistic-card');
+                const top=element('div',null,'fp-card-preview-top');
                 top.append(element('strong','FAMIPAY'),element('small',translateText('Virtual Card')));
-                const balance=element('div');balance.append(element('small',translateText('Available balance')),element('h2','USD —'));
-                const number=element('strong','••••  ••••  ••••  ••••');number.style.letterSpacing='2px';
-                const bottom=element('div');Object.assign(bottom.style,{display:'flex',justifyContent:'space-between',alignItems:'end',gap:'8px'});
-                const name=element('span',holder()||translateText('Cardholder'));const brand=element('strong',network==='visa'?'VISA':'Mastercard');brand.style.fontSize='20px';
-                bottom.append(name,brand);preview.append(top,balance,number,bottom);content.append(preview);
+                const chip=element('span',null,'fp-realistic-chip');chip.setAttribute('aria-hidden','true');
+                const number=element('strong','••••  ••••  ••••  ••••','fp-card-number');
+                const bottom=element('div',null,'fp-card-preview-bottom');
+                const name=element('div',null,'fp-realistic-holder');name.append(element('small',translateText('Cardholder')),element('strong',holder()||translateText('Cardholder')));
+                bottom.append(name,networkLogo(network));preview.append(top,chip,number,bottom);content.append(preview);
                 content.append(element('p',translateText('Card preview only · No card issued'),'fp-card-notice'));
             }else{
                 content.append(window.FamipayCard.render({appearance:null,holder:holder(),type}));
@@ -1739,7 +1734,7 @@
             });
             content.append(grid);
         }
-        page.append(header,switcher,content);draw();
+        page.append(header,content);draw();
     }
 
     // Account pages: show verified account data only; never synthesize an account tier or number.
