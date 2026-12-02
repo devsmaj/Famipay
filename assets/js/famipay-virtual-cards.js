@@ -34,23 +34,28 @@
   }
 
   async function renderApplication(target) {
-    target.replaceChildren(node('h2', 'Virtual Card Application'));
-    const status = statusLine(); status.textContent = 'Checking your verified identity and cardholder status…'; target.append(status);
+    target.replaceChildren();
+    const style=node('style',`@keyframes fpCardCheckSpin{to{transform:rotate(360deg)}} .fp-card-check-spinner{display:inline-block;width:20px;height:20px;border:3px solid #dcebe3;border-top-color:#087c50;border-radius:50%;animation:fpCardCheckSpin .7s linear infinite;margin-right:10px;vertical-align:middle}.fp-card-confirm-field{padding:12px 0;border-bottom:1px solid #e2e9e5;display:grid;gap:5px}.fp-card-confirm-field small{color:#63736b}.fp-card-confirm-panel{border:1px solid #dce6e0;border-radius:16px;padding:18px;margin:16px 0}.fp-card-confirm-title{color:#087c50;font-size:20px;font-weight:700}`);target.append(style);
+    const status = statusLine(); status.textContent = 'Checking your verified identity and cardholder status…'; const spinner=node('span',null,'fp-card-check-spinner');spinner.setAttribute('aria-hidden','true');target.append(spinner,status);
     try {
       const identity = await api('/identity/status');
       if (!target.isConnected) return;
       status.textContent = `FAMIPAY identity: ${identity.status || 'unavailable'}`;
       if (identity.status !== 'verified') { target.append(node('p', 'Complete identity verification before applying for a card.')); const link = node('a', 'Open identity verification'); link.href = '#settings-identity-verification'; target.append(link); return; }
-      const holderResult = await api('/cards/cardholder');
-      const holder = holderResult.cardholder;
+      spinner.remove();
+      status.textContent = '✓ Identity successfully verified'; status.style.color='#087c50';
       const verified = identity.profile || identity.user || identity.identity || {};
       const verifiedAddress = verified.address || {};
       const verifiedFields = { first_name: verified.first_name, last_name: verified.last_name, date_of_birth: verified.date_of_birth, email: verified.email, phone: verified.phone, street: verifiedAddress.line1 || verified.street, city: verifiedAddress.city || verified.city, region: verifiedAddress.state || verified.region, postal_code: verifiedAddress.postal_code || verified.postal_code };
-      if (!holder) {
-        target.append(node('h3','Confirm your information'));
+      const panel=node('section',null,'fp-card-confirm-panel');
+      panel.append(node('h3','Confirm your information','fp-card-confirm-title'));
         for (const [label,value] of Object.entries(verifiedFields)) {
-          const row=node('div',null,'fp-card-field');row.append(node('small',label.replaceAll('_',' ')),node('strong',value || 'Not available in saved profile'));target.append(row);
+          const row=node('div',null,'fp-card-confirm-field');row.append(node('small',label.replaceAll('_',' ')),node('strong',value || 'Not available in saved profile'));panel.append(row);
         }
+      target.append(panel);
+      const holderResult = await api('/cards/cardholder');
+      const holder = holderResult.cardholder;
+      if (!holder) {
         target.append(node('p','Automatic cardholder registration is not available until the issuer document and registration API is confirmed. No card or charge has been created.'));
         return;
       }
@@ -68,7 +73,7 @@
         catch (error) { pin.value = ''; feedback.textContent = error.message || 'Card issuance was not confirmed.'; }
         finally { action.disabled = false; }
       }), feedback);
-    } catch (error) { status.textContent = error.message || 'The card application could not be loaded.'; }
+    } catch (error) { const feedback=statusLine();feedback.textContent=error.message || 'The card application could not be loaded.';feedback.setAttribute('role','alert');target.append(feedback,button('Retry',()=>renderApplication(target))); } finally { spinner.remove(); }
   }
 
   async function loadCards() {
