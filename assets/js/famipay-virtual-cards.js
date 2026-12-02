@@ -42,6 +42,10 @@
     target.append(overlay);
     const style=node('style',`
       .fp-card-application-full *{box-sizing:border-box}
+      .fp-card-application-full .fp-app-networks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 16px}
+      .fp-card-application-full .fp-app-networks button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-width:0;min-height:0;height:44px;padding:6px 10px;margin:0;border:1px solid #dce4df;border-radius:8px;background:#fff;color:#19372e;font-size:13px;box-shadow:none}
+      .fp-card-application-full .fp-app-networks button[aria-pressed=true]{border:2px solid #087d49;background:#f3faf5}
+      .fp-card-application-full .fp-app-networks svg{width:34px;height:22px;flex:none}
       @keyframes fpApplicationSpin{to{transform:rotate(360deg)}}
       .fp-card-application-full .fp-app-spinner{display:inline-block;width:20px;height:20px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fpApplicationSpin .75s linear infinite;vertical-align:middle;margin-inline-end:10px}
       .fp-card-application-full .fp-app-loading{text-align:center;padding:65px 0 30px}
@@ -72,7 +76,7 @@
     const main=node('main');overlay.append(main,node('footer','Secured by FAMIPAY'));
     let step=1, busy=false, pin='', amount='10', holder=null, profile={}, consent=false, issueKey=null, issueAttempted=false;
     const selected=target.closest('.fp-cards-redesign')?.querySelector('.fp-card-tab.active')?.getAttribute('aria-label')?.toLowerCase();
-    const network=selected==='mastercard'?'mastercard':'visa';
+    let network=selected==='mastercard'?'mastercard':'visa';
     const active=()=>overlay.isConnected&&window.Famina?.user?.id===account;
     const feedback=statusLine();
     const spinner=()=>{const e=node('span',null,'fp-app-spinner');e.setAttribute('aria-hidden','true');return e;};
@@ -95,7 +99,18 @@
       }
       if(n===2){
         main.append(node('h2','Complete your application'),node('p','Choose your initial balance and review the application details.'),node('div','Cardholder information reviewed','fp-app-verified'));
-        const l=node('label','Initial card balance (USD)');const input=node('input');input.type='number';input.min='1';input.step='0.01';input.value=amount;input.style.cssText='height:68px;font-size:30px;font-weight:650';l.append(input);main.append(l,node('p','Minimum initial balance: $1.00'),node('h3','Application summary'),row('Card type','Virtual '+network),row('Initial balance',money(Math.round(Number(amount)*100))),row('Issuance fee','Confirm with issuer'),row('Total payable','Not quoted'),node('p','Sandbox provider-funded load only. Your XAF wallet is not debited. Confirm any separate issuer fee before continuing.'));
+        const networks=node('div',null,'fp-app-networks');networks.setAttribute('role','group');networks.setAttribute('aria-label','Card network');
+        const choices=[];
+        for(const value of ['visa','mastercard']){
+          const choice=button('',()=>{if(issueAttempted)return;network=value;refreshNetwork();},'fp-app-network');
+          const logo=node('span');if(value==='visa'){logo.textContent='VISA';logo.style.cssText='font-weight:800;font-style:italic;color:#17358b;font-size:16px';}else{logo.innerHTML='<svg viewBox="0 0 48 30" aria-hidden="true"><circle cx="17" cy="15" r="14" fill="#eb001b"/><circle cx="31" cy="15" r="14" fill="#f79e1b"/><path d="M24 2.88a14 14 0 0 1 0 24.24 14 14 0 0 1 0-24.24" fill="#ff5f00"/></svg>';}
+          choice.append(logo);if(value==='mastercard')choice.append(node('span','Mastercard'));choice.setAttribute('aria-label',value==='visa'?'Visa':'Mastercard');choice.disabled=issueAttempted;choices.push([value,choice]);networks.append(choice);
+        }
+        const networkName=()=>network==='visa'?'Virtual Visa':'Virtual Mastercard';
+        const networkRow=row('Card type',networkName());
+        function refreshNetwork(){choices.forEach(([value,choice])=>choice.setAttribute('aria-pressed',String(value===network)));networkRow.lastChild.textContent=networkName();}
+        refreshNetwork();main.append(node('label','Select card network'),networks);
+        const l=node('label','Initial card balance (USD)');const input=node('input');input.type='number';input.min='1';input.step='0.01';input.value=amount;input.readOnly=issueAttempted;input.style.cssText='height:68px;font-size:30px;font-weight:650';l.append(input);main.append(l,node('p','Minimum initial balance: $1.00'),node('h3','Application summary'),networkRow,row('Initial balance',money(Math.round(Number(amount)*100))),row('Issuance fee','Confirm with issuer'),row('Total payable','Not quoted'),node('p','Sandbox provider-funded load only. Your XAF wallet is not debited. Confirm any separate issuer fee before continuing.'));
         const balance=main.querySelectorAll('.fp-app-row')[1].lastChild;input.oninput=()=>{amount=input.value;balance.textContent=money(Math.round(Number(amount)*100));};
         main.append(button('Confirm & continue',()=>{const cents=Math.round(Number(amount)*100);if(!input.checkValidity()||!Number.isSafeInteger(cents)||cents<100){feedback.textContent='Enter at least USD 1.00.';return;}if(!issueAttempted)issueKey=newKey();show(3);}),feedback);return;
       }
