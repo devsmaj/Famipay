@@ -2909,7 +2909,8 @@
             back.setAttribute('aria-label', translateText('Back'));
             back.append(backIcon());
             back.onclick = () => searching ? navigateBack() : navigate('home');
-            header.append(back, element('h1', translateText(searching ? 'Search' : 'All Services')));
+            header.append(back);
+            if (!searching) header.append(element('h1', translateText('All Services')));
             if (!searching) {
                 const action = element('button', null, 'fp-all-services-action');
                 action.type = 'button';
@@ -2933,9 +2934,17 @@
             const search = document.createElement('input');
             search.type = 'search';
             search.className = 'fp-premium-search';
-            search.placeholder = translateText('What service are you looking for?');
+            search.placeholder = translateText('Search services');
             search.setAttribute('aria-label', translateText('Search services'));
-            page.append(search);
+            if (searching) {
+                header.append(search);
+                const close = element('button', null, 'fp-all-services-action');
+                close.type = 'button';
+                close.setAttribute('aria-label', translateText('Back'));
+                close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+                close.onclick = () => navigateBack();
+                header.append(close);
+            }
             page.append(catalog);
             const updateCatalog = () => {
                 catalog.replaceChildren();
@@ -2944,7 +2953,7 @@
                 sections.forEach(([title,items]) => {
                     const filtered = items.filter(([id,label]) => byId[id] && [label,translateText(label),byId[id].title].join(' ').toLowerCase().includes(query));
                     if (!filtered.length) return;
-                    if (!searching) catalog.append(element('h2', translateText(title), 'fp-premium-section-title'));
+                    catalog.append(element('h2', translateText(title), 'fp-premium-section-title'));
                     const grid = element('div', null, 'fp-premium-service-grid');
                     filtered.forEach(([id,label]) => premiumService(grid,id,label));
                     catalog.append(grid);
