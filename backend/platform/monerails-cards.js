@@ -32,6 +32,20 @@ function createMonerailsCardsAdapter({env=process.env,request=fetch}={}){
   async verifyCardholder(holderId,details,key){return holder(await call('/cardholders/'+id(holderId)+'/verification','POST',details,key),holderId);},
   async getCardholder(holderId){return holder(await call('/cardholders/'+id(holderId)),holderId);},
   async issueCard({cardholder,network,initialDebitCents},key){if(!['visa','mastercard'].includes(network))throw new ApiError(400,'Invalid card network.');const h=await this.getCardholder(cardholder);if(h.status!=='verified')throw new ApiError(409,'Cardholder verification required.');const c=card(await call('/cards','POST',{cardholder:id(cardholder),type:'customer',network,amount:amount(initialDebitCents,100),label:'FAMIPAY Virtual Card',single_use:false},key));if(c.cardholder!==cardholder||c.network!==network)throw new ApiError(502,'Card ownership mismatch.');return c;},
+  async listCustomerCards(holderId){
+    id(holderId);
+    const cards=[],seen=new Set();let cursor=null;
+    for(let page=0;page<10;page++){
+      const r=await call('/cards?cardholder='+encodeURIComponent(holderId)+'&limit=100'+(cursor?'&starting_after='+encodeURIComponent(cursor):''));
+      const d=r.data;
+      if(d?.object!=='list'||!Array.isArray(d.data)||typeof d.has_more!=='boolean'||d.data.length>100)throw new ApiError(502,'Invalid issuer card list.');
+      for(const item of d.data){const c=card({data:item,pending:false});if(c.cardholder!==holderId||seen.has(c.id))throw new ApiError(502,'Invalid issuer card ownership or pagination.');seen.add(c.id);cards.push(c);}
+      if(!d.has_more)return cards;
+      if(!d.data.length)throw new ApiError(502,'Invalid issuer pagination.');
+      cursor=cards[cards.length-1].id;
+    }
+    throw new ApiError(503,'Issuer card list exceeds reconciliation limit.');
+  },
   async getCard(cardId){return card(await call('/cards/'+id(cardId)),cardId);},
   async fund(cardId,cents,key){return card(await call('/cards/'+id(cardId)+'/fund','POST',{amount:amount(cents)},key),cardId);},
   async withdraw(cardId,cents,key){return card(await call('/cards/'+id(cardId)+'/withdraw','POST',{amount:amount(cents)},key),cardId);},
