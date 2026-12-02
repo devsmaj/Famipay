@@ -2847,3 +2847,24 @@ body.fp-app .app .main > .fp-premium-page.fp-cards-redesign{display:block!import
 body.fp-app .fp-cards-redesign .fp-card-header{padding:12px 8px 8px!important;margin:0!important;background:transparent!important}
 body.fp-app .fp-cards-redesign .fp-card-body{width:100%!important;max-width:none!important;box-sizing:border-box!important;margin:0!important;padding:0 8px!important;background:transparent!important}
 body.fp-app .fp-cards-redesign .fp-card-body>.fp-realistic-card{width:100%!important;max-width:none!important;margin-inline:0!important}
+
+/* Dedicated card operation screens */
+body.fp-app .fp-cards-redesign .fp-operation-screen{background:#f5f8f6!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:12px 4px 24px!important;min-height:calc(100dvh - env(safe-area-inset-top,0px));box-sizing:border-box}
+.fp-operation-screen .fp-op-header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.fp-operation-screen .fp-op-header h2{font-size:21px;margin:0}
+.fp-operation-screen .fp-op-header button{width:36px;height:36px;border-radius:50%;padding:0;font-size:24px;flex:none}
+.fp-operation-screen .fp-op-panel{background:white;border:1px solid #e0e7e2;border-radius:15px;padding:14px;margin:12px 0}
+.fp-operation-screen .fp-op-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #edf1ee;font-size:13px}
+.fp-operation-screen .fp-op-row:last-child{border:0}
+.fp-operation-screen .fp-op-row span{color:#718078}
+.fp-operation-screen .fp-op-row strong{text-align:end;overflow-wrap:anywhere;min-width:0}
+.fp-operation-screen .fp-op-progress{display:flex;gap:5px;margin:0 0 18px}
+.fp-operation-screen .fp-op-progress span{height:4px;flex:1;background:#dce6df;border-radius:4px}
+.fp-operation-screen .fp-op-progress span.active{background:#087d48}
+.fp-operation-screen .fp-op-secondary{background:white;border:1px solid #dce5df;color:#087d48;border-radius:11px;padding:12px;width:100%;margin-top:8px;font-size:13px}
+.fp-operation-screen .fp-op-chips{display:flex;gap:6px;overflow-x:auto;margin:10px 0}
+.fp-operation-screen .fp-op-chips button{width:auto;flex:1;white-space:nowrap;padding:8px 10px;font-size:11px}
+.fp-operation-screen .fp-op-chips button.active{background:#087d48;color:white}
+.fp-operation-screen .fp-card-field input{font-size:24px;font-weight:700;margin-top:8px}
+.fp-operation-screen .fp-op-symbol{display:grid;place-items:center;width:68px;height:68px;margin:8px auto 18px;background:#e1f2e7;color:#087d48;border-radius:50%}
+.fp-operation-screen .fp-card-submit{width:100%;margin-top:12px}
