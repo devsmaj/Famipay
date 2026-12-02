@@ -190,6 +190,7 @@
     function renderReview(container) {
         const panel=element('section',null,'fp-identity-review fp-review-dashboard');
         const style=element('style');style.textContent='.fp-review-dashboard{background:white;color:#18332b;width:100%;box-sizing:border-box;padding:16px;min-height:65vh}.fp-review-dashboard .review-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}.fp-review-dashboard .review-stat{border:1px solid #e2e9e5;border-radius:10px;padding:12px;background:white;display:grid;gap:8px}.fp-review-dashboard .review-stat strong{font-size:24px}.fp-review-dashboard .review-toolbar{display:flex;gap:8px;margin:14px 0}.fp-review-dashboard input{flex:1;min-width:0;border:1px solid #dce5e0;border-radius:8px;padding:10px;background:white}.fp-review-dashboard .review-row{display:flex;align-items:center;gap:12px;border-bottom:1px solid #edf0ee;padding:14px 0}.fp-review-dashboard .review-row button{margin-inline-start:auto}.fp-review-dashboard .review-icon{width:38px;height:38px;border-radius:50%;background:#eaf3ed;color:#087d48;display:grid;place-items:center;flex-shrink:0}.fp-review-dashboard svg{width:22px;height:22px}.fp-review-dashboard .review-pill{font-size:12px;color:#936016;background:#fff3df;padding:5px 8px;border-radius:20px}.fp-review-dashboard .review-meta{min-width:0;overflow-wrap:anywhere;flex:1}.fp-review-dashboard small{color:#74817b;display:block}.fp-review-dashboard .review-row button,.fp-review-dashboard .review-toolbar button{border:1px solid #dce5e0;background:white;color:#087d48;border-radius:8px;padding:8px 12px;min-height:36px}.fp-review-dashboard .review-stat small{font-size:12px}@media(max-width:650px){.fp-review-dashboard{padding:12px}.fp-review-dashboard .review-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fp-review-dashboard .review-row{gap:7px;flex-wrap:wrap}}';
+        style.textContent += `@keyframes fpReviewSpin{to{transform:rotate(360deg)}}.fp-review-dashboard .fp-idv-spinner{display:inline-block;width:18px;height:18px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:fpReviewSpin .7s linear infinite;vertical-align:middle;margin-inline-end:8px}.fp-review-dashboard button[aria-busy=true]{cursor:wait;opacity:.75}`;
         container.append(style,panel);
         let disposed=false,items=[],query='',selected=null,filter='submitted';
         const icon=(path)=>{const span=element('span',null,'review-icon');span.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';return span;};
@@ -220,8 +221,11 @@
         const images = element('div', null, 'fp-idv-review-images');
         const controls = element('div', null, 'fp-idv-review-controls');
         const status = statusBox(card, 'Documents are only shown to authorized reviewers.');
+        let evidenceReady = false;
         const view = button('View protected documents', 'fp-idv-secondary', async () => {
             view.disabled = true;
+            evidenceReady = false; approve.disabled = true; reject.disabled = true;
+            const pendingImages = [];
             try {
                 const docs = await window.Famina.api(`/admin/identity-verifications/${encodeURIComponent(item.id)}/documents`, {background: true});
                 images.replaceChildren();
@@ -231,20 +235,30 @@
                     .filter(([,src])=>Boolean(src)).forEach(([label, src]) => {
                         const figure = element('figure', null, 'fp-idv-preview');
                         const image = document.createElement('img');
+                        pendingImages.push(new Promise(resolve => {
+                            const timer = setTimeout(()=>resolve(false), 20000);
+                            image.onload=()=>{clearTimeout(timer);resolve(true);};
+                            image.onerror=()=>{clearTimeout(timer);resolve(false);};
+                        }));
                         image.src = src;
                         image.alt = translate(label);
                         image.referrerPolicy = 'no-referrer';
                         const open=document.createElement('button');open.type='button';open.style.cssText='border:0;background:transparent;padding:0;width:100%;cursor:zoom-in';open.setAttribute('aria-label',translate(label));open.append(image);open.onclick=()=>{const dialog=document.createElement('dialog');dialog.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:16px;background:#111;color:white;box-sizing:border-box';const close=document.createElement('button');close.type='button';close.setAttribute('aria-label',translate('Close'));close.style.cssText='position:absolute;top:16px;inset-inline-end:16px;width:40px;height:40px;border:0;border-radius:50%;background:#333;color:white;z-index:1';close.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg>';const full=document.createElement('img');full.src=src;full.alt=translate(label);full.referrerPolicy='no-referrer';full.style.cssText='width:100%;height:100%;object-fit:contain';dialog.append(full,close);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});close.onclick=()=>dialog.close();dialog.showModal();};figure.append(open, element('figcaption', translate(label)));
                         images.append(figure);
                     });
+                const loaded = await Promise.all(pendingImages);
+                evidenceReady = Boolean(docs.front && docs.liveness?.face && (item.document_type !== 'td_national_id' || docs.back) && loaded.length && loaded.every(Boolean));
+                if (!evidenceReady) { images.replaceChildren(); throw Error('Documents could not be opened.'); }
                 status.remove();
-                approve.disabled = !images.children.length;
+                approve.disabled = false;
+                notify('Documents loaded successfully.', 'success');
             } catch (error) {
                 view.disabled = false;
+                if (!status.isConnected) card.insertBefore(status, view);
                 status.className = 'fp-idv-status error';
                 status.textContent = translate(error.message || 'Documents could not be opened.');
                 notify(error.message || 'Documents could not be opened.');
-            }
+            } finally { reject.disabled = false; }
         });
         const rejectReason = document.createElement('textarea');
         rejectReason.maxLength = 1000;
@@ -266,6 +280,7 @@
             }
             reject.disabled = true;
             approve.disabled = true;
+            view.disabled = true;
             try {
                 await window.Famina.api(`/admin/identity-verifications/${encodeURIComponent(item.id)}/review`, {
                     method: 'POST',
@@ -276,7 +291,8 @@
                 refresh();
             } catch (error) {
                 reject.disabled = false;
-                approve.disabled = !images.children.length;
+                approve.disabled = !evidenceReady;
+                view.disabled = false;
                 notify(error.message || 'Review decision could not be saved.');
             }
         }
