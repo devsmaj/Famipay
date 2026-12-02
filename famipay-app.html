@@ -57,11 +57,30 @@
                 if (renderedRole === role) return Promise.resolve();
                 renderedRole = role; window.FAMIPAY_AUTH_ROLE = role; app.hidden = false;
                 return new Promise((resolve, reject) => {
-                    const script = document.createElement('script'); script.src = 'assets/js/famipay-app.js?v=20261202-cards';
+                    const script = document.createElement('script'); script.src = 'assets/js/famipay-app.js?v=20261202-admin-access';
                     script.onload = () => { resolve(); const receive = document.createElement('script'); receive.src = 'assets/js/famipay-receive.js?v=20261201-internal-transfer'; document.body.append(receive); };
                     script.onerror = () => { renderedRole = null; reject(new Error('Unable to load your account.')); };
                     document.body.append(script);
                 });
+            }
+            const adminRequested = new URLSearchParams(location.search).get('role') === 'admin' || ['#kyc-review','#admin-dashboard'].includes(location.hash);
+            if (adminRequested) {
+                try {
+                    await Promise.race([window.Famina.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Account verification timed out.')), 20000))]);
+                    if (window.Famina.authError || window.Famina.authState === 'error') throw new Error('Unable to verify your session.');
+                    if (!window.Famina.user) {
+                        const link = document.createElement('a'); link.href='login.html'; link.textContent='Sign in, then reopen the admin dashboard'; app.append(link);
+                        showError('Administrator sign-in required.'); return;
+                    }
+                    if (mapRole(window.Famina.user.role) !== 'admin') {
+                        showError('Access denied. Your account does not have administrator permissions.');
+                        const link=document.createElement('a');link.href='famipay-app.html#home';link.textContent='Return to customer account';app.append(link);return;
+                    }
+                    await window.Famina.api('/admin/identity-verifications',{method:'GET',background:true});
+                    if (!['#kyc-review','#admin-dashboard'].includes(location.hash)) history.replaceState(null,'',location.pathname+location.search+'#kyc-review');
+                    await renderApp('admin');finish();app.removeAttribute('aria-busy');
+                } catch(error) { showError(error?.message || 'Administrator access could not be verified.'); }
+                return;
             }
             const cachedUser = window.FaminaSession?.user?.() || null;
             if (cachedUser) {
