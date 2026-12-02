@@ -1612,10 +1612,7 @@
         let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
         const holder=()=>profileDisplayName();
         const services=[
-            ['Add money','credit-card','fund'],['Withdraw','receipt','withdraw'],['Freeze','shield','freeze'],['Details','credit-card','details'],['Card Settings','shield','settings'],
-            ['Manage Dispute','alert-circle','dispute'],['Customize Card','palette','customize'],
-            ['Online Merchants','store','merchants'],['Transactions','receipt','transactions'],
-            ['Card Support','headphones','support']
+            ['Fund','plus','fund'],['Withdraw','download','withdraw'],['Freeze','snowflake','freeze'],['Details','eye','details'],['Transactions','receipt','transactions']
         ];
         function showDetail(id) {
             if(id==='customize'){
@@ -1678,6 +1675,7 @@
                 const notice=element('div',translateText(id==='apply'?'Card applications are not available yet. No application has been submitted and no funds have been deducted.':'This feature requires an issued card and a connected card provider.'),'fp-card-notice');
                 detail.append(notice);
             }
+            if(id==='details'||id==='transactions'||id==='help'){const links=element('div',null,'fp-card-secondary-links'); const entries=id==='transactions'?[['Manage Dispute','dispute'],['Card Support','support']]:[['Card Settings','settings'],['Card Support','support']]; entries.forEach(([label,target])=>{const button=element('button',translateText(label),'fp-card-back');button.type='button';button.onclick=()=>showDetail(target);links.append(button);});detail.append(links);}
             content.append(detail);
         }
         function networkLogo(value){ const logo=element('span',null,'fp-network-logo fp-network-'+value); if(value==='mastercard'){logo.innerHTML='<svg viewBox="0 0 48 30" aria-hidden="true"><circle cx="17" cy="15" r="14" fill="#eb001b"/><circle cx="31" cy="15" r="14" fill="#f79e1b"/><path d="M24 2.88a14 14 0 0 1 0 24.24 14 14 0 0 1 0-24.24" fill="#ff5f00"/></svg>'; }else{logo.innerHTML='<svg viewBox="0 0 100 32" aria-hidden="true"><path fill="currentColor" d="M38 1 25 31H16L9 7 0 3V1h14l5 20L29 1zm12 0-7 30h-8l7-30zm22 1-2 7c-7-4-13 0-8 3 9 4 12 8 7 15-4 6-15 6-23 3l2-7c8 4 15 1 11-2-8-4-12-8-8-15 4-6 13-7 21-4zm20-1 8 30h-8l-1-5H80l-2 5h-9L82 1zm-9 19h6l-3-11z"/></svg>'; } return logo; }
@@ -1709,13 +1707,17 @@
             content.append(status);
             const request=element('button',translateText('＋  Request '+(type==='physical'?'Physical':'Virtual')+' Card'),'fp-card-request');
             request.type='button';request.onclick=()=>{showDetail('apply');};content.append(request);
-            content.append(element('h2',translateText('Card Services'),'fp-card-services-heading'));
+
             const grid=element('div',null,'fp-card-services');
             services.filter(([, ,id])=>type==='virtual'||!['fund','withdraw','freeze'].includes(id)).forEach(([label,icon,id])=>{
                 const item=element('button',null,'fp-card-service');
                 item.type='button';
                 const badge=element('span',null,'fp-card-service-icon');
                 const paths={
+                    'plus':'<path d="M12 5v14M5 12h14"/>',
+                    'download':'<path d="M12 3v12m-5-5 5 5 5-5M5 20h14"/>',
+                    'snowflake':'<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7"/>',
+                    'eye':'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
                     'credit-card':'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>',
                     'shield':'<path d="M12 2 20 6v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/>',
                     'alert-circle':'<path d="M12 3 2.5 20h19z"/><path d="M12 9v5M12 17h.01"/>',
@@ -1725,14 +1727,14 @@
                     'headphones':'<path d="M4 14v-3a8 8 0 0 1 16 0v3M4 14h4v6H6a2 2 0 0 1-2-2zM20 14h-4v6h2a2 2 0 0 0 2-2z"/>'
                 };
                 const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-                svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','27');svg.setAttribute('height','27');
+                svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','20');svg.setAttribute('height','20');
                 svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');
                 svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
                 svg.innerHTML=paths[icon]||paths['credit-card'];badge.append(svg);
                 item.append(badge,element('span',translateText(label)));
                 item.onclick=()=>{showDetail(id);};grid.append(item);
             });
-            content.append(grid);
+            content.insertBefore(grid,status);
         }
         page.append(header,content);draw();
     }
