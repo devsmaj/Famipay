@@ -7,6 +7,7 @@ const { createMonerailsCardsAdapter } = require('./monerails-cards');
 const { verifyPaymentPin } = require('./payment-pin');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IDEM = /^[A-Za-z0-9._:-]{8,255}$/;
+const countryCode = value => { const v=String(value||'').trim(); const names={chad:'TD',tchad:'TD',nigeria:'NG','république du tchad':'TD','republic of chad':'TD'}; return names[v.toLowerCase()]||v.toUpperCase(); };
 const CARD_STATUSES = new Set(['pending','active','frozen','failed','terminated']);
 
 function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalThis.fetch}={}){
@@ -36,7 +37,8 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     const field=(name,value,max=100)=>{if(typeof value!=='string'||!value.trim()||value.trim().length>max)throw new ApiError(400,'Required cardholder field: '+name,name);return value.trim();};
     const first_name=field('first_name',req.user.first_name||fields.first_name,50),last_name=field('last_name',req.user.last_name||fields.last_name,50);
     const email=field('email',req.user.email,200),phone=field('phone',req.user.phone,30);
-    const birth_date=field('birth_date',fields.birth_date,10),country=field('country',fields.country,2).toUpperCase();
+    const birth_date=field('birth_date',fields.birth_date,10),country=field('country',countryCode(fields.country),2);
+    if(!/^[A-Z]{2}$/.test(country))throw new ApiError(400,'Select a valid country of residence.','country');
     const id_number=field('id_number',fields.id_number,30),place_of_birth=field('place_of_birth',fields.place_of_birth,60);
     const address={line1:field('street',fields.street),city:field('city',fields.city,60),state:field('region',fields.region,60)};
     if(fields.postal_code)address.postal_code=field('postal_code',fields.postal_code,10);
