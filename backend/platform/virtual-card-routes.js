@@ -79,25 +79,41 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
   }));
   // Issuance requires an existing issuer-verified cardholder; FAMIPAY KYC alone is not issuer approval.
   router.post('/',run(async(req,res)=>{
+    let stage='configuration';
+    try {
     requireEnabled();
+    stage='identity';
     const identity=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);
     if(identity!=='verified')throw new ApiError(403,'Identity verification is required.');
+    stage='cardholder_lookup';
     const holder=await ownHolder(req.user.id);
     if(!holder?.provider_cardholder_id)throw new ApiError(409,'Cardholder registration is required.');
+    stage='issuer_verification';
     const current=await provider.getCardholder(holder.provider_cardholder_id);
     if(current.status!=='verified')throw new ApiError(409,'Card issuer verification is not complete.');
+    stage='request_validation';
     const network=req.body?.network;
     if(!['visa','mastercard'].includes(network))throw new ApiError(400,'Choose a supported card network.');
     const cents=Number(req.body?.initial_deposit_cents);
     if(!Number.isSafeInteger(cents)||cents<100)throw new ApiError(400,'Minimum sandbox initial load is 100 USD cents.');
+    stage='payment_pin';
     await verifyPaymentPin({db,env,userId:req.user.id,pin:req.body?.payment_pin});
     const idem=key(req);
     // Reject repeated requests when a card already exists, including pending cards.
+    stage='duplicate_check';
     const existing=await db.rows('famipay_cards',`select=id,status,network&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&status=in.(pending,active,frozen)&limit=1`,null,true);
     if(existing?.length)throw new ApiError(409,'A virtual card already exists. Refresh your cards before requesting another.');
+    stage='issuer_creation';
     const issued=await provider.issueCard({cardholder:holder.provider_cardholder_id,network,initialDebitCents:cents},idem);
+    stage='card_persistence';
     const saved=await storeCard(req.user.id,holder,issued);
     res.status(issued.pending||issued.status==='pending'?202:201).set('Cache-Control','no-store').json({card:saved,sandbox:true});
+    } catch(error) {
+      const status=Number(error?.status)||500;
+      console.warn('Virtual card issuance failed',{stage,status});
+      if(status===409)throw new ApiError(409,'Card issuance conflict at '+stage+'.',null,'card_conflict_'+stage);
+      throw error;
+    }
   }));
 
   router.post('/quote',run(async(req,res)=>{requireEnabled();const config=rateConfig();const status=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);if(status!=='verified')throw new ApiError(403,'Identity verification is required.');const cardId=req.body?.card_id;if(!UUID.test(cardId||''))throw new ApiError(400,'Choose an active card.');const direction=req.body?.direction;if(!['fund','withdraw'].includes(direction))throw new ApiError(400,'Choose card funding or withdrawal.');const xaf=Number(req.body?.xaf_amount);if(!Number.isSafeInteger(xaf)||xaf<100)throw new ApiError(400,'Enter at least 100 XAF.');const card=await ownCard({params:{id:cardId},user:req.user});if(card.status!=='active')throw new ApiError(409,'Card must be active.');const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:direction,p_xaf_amount:xaf,p_rate_numerator:config.numerator,p_rate_denominator:config.denominator,p_fee_bps:config.feeBps,p_provider_fee_usd_cents:direction==='fund'?config.providerFund:config.providerWithdraw,p_rate_source:config.source,p_rate_verified_at:config.verifiedAt,p_idempotency_key:key(req)},null,true);res.set('Cache-Control','no-store').json({quote,sandbox:true});}));
