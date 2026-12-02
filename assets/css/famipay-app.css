@@ -2959,3 +2959,7 @@ body.fp-app .fp-orders-page{width:100%!important;max-width:none!important;margin
 .fp-orders-dialog-top{display:flex;justify-content:space-between;align-items:center;font-size:17px}.fp-orders-dialog-top button{width:34px;height:34px;padding:0;border:0;background:transparent;color:#173b2c;font-size:24px}
 .fp-orders-dialog label{display:grid;gap:5px;font-size:13px}.fp-orders-dialog select{width:100%;height:38px;min-height:0;padding:0 10px;border:1px solid #dfe5e1;border-radius:9px;background:white;color:#173b2c;font-size:14px}
 .fp-orders-dialog .fp-orders-apply,.fp-orders-dialog .fp-orders-reset{height:38px;min-height:0;padding:0 10px;margin:0;border-radius:9px;font-size:14px;font-weight:600}.fp-orders-apply{background:#087d48;color:white;border:0}.fp-orders-reset{background:white;color:#087d48;border:0}
+
+/* Orders only: remove outer tinted gutters without changing controls. */
+html:has(body.fp-app .fp-orders-page),body.fp-app:has(.fp-orders-page),body.fp-app #app:has(.fp-orders-page),body.fp-app .app:has(.fp-orders-page){background:#fff!important;}
+body.fp-app .app:not(.fp-service-focused) .main:has(> .fp-premium-page > .fp-orders-page),body.fp-app .app:not(.fp-service-focused) .main > .fp-premium-page:has(> .fp-orders-page){background:#fff!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box!important;}
