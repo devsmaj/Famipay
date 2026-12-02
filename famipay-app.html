@@ -37,7 +37,7 @@
     <script src="assets/js/firebase-auth-observer.js?v=20261130-token-guard"></script>
     <script src="assets/js/platform.js?v=20261201-auth-observer-fallback"></script>
     <script src="assets/js/famipay-app-lock.js?v=20261130-lock"></script>
-    <script src="assets/js/famipay-identity.js?v=20261201-manual-review"></script>
+    <script src="assets/js/famipay-identity.js?v=20261202-review-feedback"></script>
     <script src="assets/js/famipay-navigation.js"></script>
     <script>
         (async function () {
@@ -57,13 +57,14 @@
                 if (renderedRole === role) return Promise.resolve();
                 renderedRole = role; window.FAMIPAY_AUTH_ROLE = role; app.hidden = false;
                 return new Promise((resolve, reject) => {
-                    const script = document.createElement('script'); script.src = 'assets/js/famipay-app.js?v=20261202-admin-access';
+                    const script = document.createElement('script'); script.src = 'assets/js/famipay-app.js?v=20261202-separated-admin';
                     script.onload = () => { resolve(); const receive = document.createElement('script'); receive.src = 'assets/js/famipay-receive.js?v=20261201-internal-transfer'; document.body.append(receive); };
                     script.onerror = () => { renderedRole = null; reject(new Error('Unable to load your account.')); };
                     document.body.append(script);
                 });
             }
-            const adminRequested = new URLSearchParams(location.search).get('role') === 'admin' || ['#kyc-review','#admin-dashboard'].includes(location.hash);
+            const adminRequested = new URLSearchParams(location.search).get('role') === 'admin';
+            const customerViewRole = role => role === 'admin' ? 'customer' : mapRole(role);
             if (adminRequested) {
                 try {
                     await Promise.race([window.Famina.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Account verification timed out.')), 20000))]);
@@ -85,9 +86,9 @@
             const cachedUser = window.FaminaSession?.user?.() || null;
             if (cachedUser) {
                 window.Famina.user = cachedUser; window.Famina.authState = 'restoring';
-                try { await renderApp(mapRole(cachedUser.role)); finish(); app.removeAttribute('aria-busy'); }
+                try { await renderApp(customerViewRole(cachedUser.role)); finish(); app.removeAttribute('aria-busy'); }
                 catch (error) { showError(error?.message || 'Unable to open your account. Please try again.'); return; }
-                window.Famina.ready.then(async () => { if (!window.Famina.user) return setRedirect('login.html'); if (!window.Famina.user.onboarding_complete) return setRedirect('famipay-onboarding.html'); await renderApp(mapRole(window.Famina.user.role)); }).catch(() => {});
+                window.Famina.ready.then(async () => { if (!window.Famina.user) return setRedirect('login.html'); if (!window.Famina.user.onboarding_complete) return setRedirect('famipay-onboarding.html'); await renderApp(customerViewRole(window.Famina.user.role)); }).catch(() => {});
                 return;
             }
             try {
@@ -95,7 +96,7 @@
                 if (window.Famina.authError || window.Famina.authState === 'error') { showError(window.Famina.authError?.message || 'We could not verify your session. Check your connection and try again.'); return; }
                 if (!window.Famina.user) return setRedirect('login.html');
                 if (!window.Famina.user.onboarding_complete) return setRedirect('famipay-onboarding.html');
-                await renderApp(mapRole(window.Famina.user.role)); finish(); app.removeAttribute('aria-busy');
+                await renderApp(customerViewRole(window.Famina.user.role)); finish(); app.removeAttribute('aria-busy');
             } catch (error) { showError(error?.message || 'Unable to verify your session. Please try again.'); }
         })();
     </script>
