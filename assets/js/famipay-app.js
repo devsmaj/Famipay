@@ -1746,8 +1746,6 @@
             const status=element('div',null,'fp-card-status');
             status.append(element('span',translateText('No active '+type+' card')),element('span',translateText('Not issued')));
             content.append(status);
-            const request=element('button',translateText('＋  Request '+(type==='physical'?'Physical':'Virtual')+' Card'),'fp-card-request');
-            request.type='button';request.onclick=()=>{showDetail('apply');};content.append(request);
 
             const grid=element('div',null,'fp-card-services');
             services.filter(([, ,id])=>type==='virtual'||!['fund','withdraw','freeze'].includes(id)).forEach(([label,icon,id])=>{
