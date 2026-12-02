@@ -3326,8 +3326,83 @@
     function formatMobileDataPhone(value){return String(value||'').replace(/\D/g,'').replace(/(\d{2})(?=\d)/g,'$1 ').trim();}
 
     // Purpose-built service screens. Preserve the existing visual language and route shell.
+
+    function renderChadBills(container) {
+        const root = element('section', null, 'fp-chad-bills');
+        const style = element('style');
+        style.textContent = `
+        .fp-chad-bills{display:grid;gap:14px;padding:12px;color:#173b2d;max-width:520px;margin:auto;box-sizing:border-box}
+        .fp-chad-bills *{box-sizing:border-box}
+        .fp-chad-bills .bill-hero{background:#087b4d;color:white;border-radius:16px;padding:16px;display:grid;gap:6px}
+        .fp-chad-bills .bill-hero h2,.fp-chad-bills .bill-hero p{color:white;margin:0}
+        .fp-chad-bills .bill-hero small{color:#e2f5e9}
+        .fp-chad-bills h3{font-size:14px;margin:0 0 8px}
+        .fp-chad-bills .bill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+        .fp-chad-bills button.bill-provider{display:grid;gap:5px;text-align:start;background:white;border:1px solid #dfe7e2;border-radius:12px;padding:10px;color:#173b2d;font:inherit;cursor:pointer}
+        .fp-chad-bills button[aria-pressed=true]{border-color:#008753;background:#effaf3}
+        .fp-chad-bills .bill-provider small{font-size:11px;color:#52665c}
+        .fp-chad-bills .bill-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;font-size:19px}
+        .fp-chad-bills .bill-top,.fp-chad-bills .bill-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+        .fp-chad-bills form{display:grid;gap:12px;margin:0}
+        .fp-chad-bills label{display:grid;gap:6px;font-size:12px;font-weight:600}
+        .fp-chad-bills input{width:100%;min-width:0;height:42px;border:1px solid #dce5df;border-radius:10px;padding:8px 10px;background:white;color:#173b2d;font:inherit;font-size:14px}
+        .fp-chad-bills .bill-amount{display:flex;align-items:center;gap:8px;border:1px solid #dce5df;border-radius:10px;padding-inline-end:10px;background:white}
+        .fp-chad-bills .bill-amount input{border:0;font-size:20px}
+        .fp-chad-bills .bill-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+        .fp-chad-bills .bill-presets button{min-width:0;padding:9px 2px;border:1px solid #dce5df;border-radius:8px;background:white;color:#173b2d;font-size:11px}
+        .fp-chad-bills .bill-wallet,.fp-chad-bills .bill-review{background:#f4f8f5;border-radius:12px;padding:12px;display:grid;gap:8px;font-size:13px}
+        .fp-chad-bills .bill-note{font-size:12px;color:#52665c;margin:0;line-height:1.5}
+        .fp-chad-bills .bill-submit{background:#008753;color:white;border:0;border-radius:11px;min-height:44px;font-weight:700}
+        .fp-chad-bills .bill-submit:disabled{opacity:.45}
+        .fp-chad-bills button:focus-visible,.fp-chad-bills input:focus-visible{outline:2px solid #008753;outline-offset:2px}
+        `;
+        root.append(style);
+        const language = String(window.i18n?.getCurrentLanguage?.() || document.documentElement.lang || 'en').toLowerCase().split('-')[0];
+        const t = (en,fr,ar) => language === 'fr' ? fr : language === 'ar' ? ar : en;
+        if(language==='ar') root.dir='rtl';
+        const hero=element('div',null,'bill-hero');
+        hero.append(element('small','🇹🇩 '+t('Chad · XAF','Tchad · XAF','تشاد · XAF')),element('h2',t('Pay your bills','Payez vos factures','ادفع فواتيرك')),element('p',t('Manage your essential bills with FAMIPAY.','Gérez vos factures essentielles avec FAMIPAY.','أدر فواتير خدماتك الأساسية مع FAMIPAY.')));
+        root.append(hero,element('h3',t('Select a bill provider','Choisissez un fournisseur','اختر مزود الخدمة')));
+        const providers=[
+            {name:'SNE',desc:t('Electricity','Électricité','الكهرباء'),mark:'⚡',bg:'#fff5dd',ref:t('Meter or customer number','Numéro de compteur ou de client','رقم العداد أو العميل')},
+            {name:'STE',desc:t('Water supply','Eau','المياه'),mark:'💧',bg:'#eaf5ff',ref:t('Customer reference number','Référence client','الرقم المرجعي للعميل')},
+            {name:'Airtel Chad',desc:t('Internet','Internet','الإنترنت'),mark:'◉',bg:'#fff0f0',ref:t('Phone or account number','Numéro de téléphone ou de compte','رقم الهاتف أو الحساب')},
+            {name:'Moov Africa',desc:t('Internet','Internet','الإنترنت'),mark:'◎',bg:'#eaf3ff',ref:t('Phone or account number','Numéro de téléphone ou de compte','رقم الهاتف أو الحساب')}
+        ];
+        let selected=providers[0];
+        const grid=element('div',null,'bill-grid');
+        const form=element('form');
+        const refLabel=element('label');
+        const refTitle=element('span',selected.ref);
+        const reference=element('input');reference.type='text';reference.required=true;reference.maxLength=80;reference.autocomplete='off';reference.placeholder=selected.ref;
+        refLabel.append(refTitle,reference);
+        const amountLabel=element('label',t('Payment amount','Montant du paiement','مبلغ الدفع'));
+        const amountWrap=element('div',null,'bill-amount');
+        const amount=element('input');amount.type='number';amount.inputMode='numeric';amount.min='1';amount.max='100000000';amount.step='1';amount.required=true;amount.placeholder='0';
+        amountWrap.append(amount,element('strong','FCFA'));amountLabel.append(amountWrap);
+        const presets=element('div',null,'bill-presets');
+        const format=n=>Number(n).toLocaleString(language==='ar'?'ar-TD':language==='fr'?'fr-TD':'en-US')+' FCFA';
+        const wallet=element('div',null,'bill-wallet');
+        wallet.append(element('small',t('Payment method','Mode de paiement','طريقة الدفع')),element('strong','FAMIPAY Wallet'));
+        const summary=element('div',null,'bill-wallet');
+        const row=(label,value)=>{const x=element('div',null,'bill-row');x.append(element('span',label),value);return x;};
+        const total=element('strong',format(0));
+        summary.append(row(t('Bill amount','Montant de la facture','مبلغ الفاتورة'),total),row(t('Service fee','Frais de service','رسوم الخدمة'),element('span',t('Not available yet','Pas encore disponible','غير متاحة بعد'))));
+        const submit=element('button',t('Continue to payment','Continuer vers le paiement','متابعة الدفع'),'bill-submit');submit.type='submit';submit.disabled=true;
+        const review=element('div',null,'bill-review');review.hidden=true;review.style.display='none';review.setAttribute('role','status');
+        const notice=element('p',t('Bill payments are not connected yet. No money will be sent.','Le paiement des factures n’est pas encore connecté. Aucun argent ne sera envoyé.','خدمة دفع الفواتير غير متصلة بعد. لن يتم إرسال أي أموال.'),'bill-note');
+        function refresh(){const n=Number(amount.value);const valid=Number.isSafeInteger(n)&&n>=1&&n<=100000000;total.textContent=format(valid?n:0);submit.disabled=!(reference.value.trim()&&valid);presets.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(valid&&Number(b.dataset.amount)===n)));review.hidden=true;review.style.display='none';}
+        providers.forEach(p=>{const b=element('button',null,'bill-provider');b.type='button';b.setAttribute('aria-pressed',String(p===selected));const top=element('div',null,'bill-top');const mark=element('span',p.mark,'bill-mark');mark.style.background=p.bg;mark.setAttribute('aria-hidden','true');top.append(mark);b.append(top,element('strong',p.name),element('small',p.desc));b.onclick=()=>{if(selected!==p){selected=p;reference.value='';}grid.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refTitle.textContent=p.ref;reference.placeholder=p.ref;refresh();};grid.append(b);});
+        [1000,2500,5000,10000].forEach(n=>{const b=element('button',format(n).replace(' FCFA',''));b.type='button';b.dataset.amount=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{amount.value=String(n);refresh();};presets.append(b);});
+        reference.oninput=refresh;amount.oninput=refresh;
+        form.onsubmit=e=>{e.preventDefault();if(submit.disabled||!form.checkValidity())return;review.replaceChildren(element('strong',t('Review payment','Vérifier le paiement','مراجعة الدفع')),row(t('Provider','Fournisseur','المزود'),element('strong',selected.name)),row(t('Reference','Référence','المرجع'),element('span',reference.value.trim())),row(t('Amount','Montant','المبلغ'),element('strong',format(amount.value))),element('p',notice.textContent,'bill-note'));review.hidden=false;review.style.display='grid';};
+        form.append(element('h3',t('Bill information','Informations de la facture','معلومات الفاتورة')),refLabel,amountLabel,presets,wallet,summary,submit,review,notice);
+        root.append(grid,form);container.append(root);
+    }
+
     function renderServiceContent(screen, container, serviceHeader = null) {
         const id = screen.id;
+        if(id==='pay-bills'){renderChadBills(container);return;}
         if(id==='mobile-money-history'){profileBackHeader(container,'Mobile Money history');renderRealTransactions(container,'mobile_money');return;}
         if(id==='mobile-data'){renderMobileData(container);return;}
         if(id==='mobile-data-review'){renderMobileDataReview(container);return;}
