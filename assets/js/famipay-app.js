@@ -1602,10 +1602,10 @@
     function renderCardsPage(page) {
         page.classList.add('fp-cards-redesign');
         const header = element('div',null,'fp-card-header');
-        const heading=element('div',null,'fp-card-heading'); heading.append(element('h1',translateText('My Cards')),element('p',translateText('Manage your virtual cards'))); header.append(heading);
-        const help = element('button','?','fp-card-help');
-        help.type='button'; help.setAttribute('aria-label',translateText('Chat Support')); help.onclick=()=>navigate('chat-support');
-        header.append(help);
+        const heading=element('div',null,'fp-card-heading'); heading.append(element('h1',translateText('Cards'))); header.append(heading);
+        const createCard = element('button',translateText('Create new card'),'fp-card-create');
+        createCard.type='button'; createCard.onclick=()=>showDetail('apply');
+        header.append(createCard);
         const switcher=element('div');
         const content=element('div',null,'fp-card-body');
         let type='virtual';
