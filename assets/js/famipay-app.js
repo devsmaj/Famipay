@@ -1656,6 +1656,10 @@
         const content=element('div',null,'fp-card-body');
         let type='virtual';
         let network='visa';
+        let issuedCards=[],cardLoadState='loading';
+        const selectedCard=()=>issuedCards.find(c=>c.network===network&&['active','frozen','pending'].includes(c.status));
+        async function refreshCards(){const account=window.Famina?.user?.id;try{await window.Famina.ready;const result=await window.Famina.api('/cards',{background:true});if(!page.isConnected||account!==window.Famina?.user?.id)return;if(!Array.isArray(result.cards))throw Error('Invalid card list');issuedCards=result.cards;cardLoadState='ready';}catch(e){cardLoadState='error';}if(page.isConnected&&!header.hidden)draw();}
+        page.addEventListener('famipay-card-refresh',refreshCards);
         let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
         const holder=()=>profileDisplayName();
         const services=[
@@ -1686,9 +1690,9 @@
             }else if(id==='freeze'){
                 const p=panel();p.append((()=>{const e=element('div',null,'fp-op-symbol');e.innerHTML='<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7"/></svg>';return e;})(),element('h3',t('Temporarily lock your card')),element('p',t('Prevent new card purchases until you choose to unfreeze it.')),row('Card',cardName),row('Current status',t('Not issued')));body.append(p,notice(unavailable),button('Back to cards',home,true));
             }else if(id==='details'){
-                const p=panel();p.append(row('Cardholder',holder()||t('Unavailable')),row('Card number','•••• •••• •••• ••••'),row('Expiry date','•• / ••'),row('CVV','•••'),row('Currency','USD'),row('Card status',t('Not issued')));body.append(p,notice('Secure authentication and an issued card are required to reveal card details.'),button('Card settings',()=>showDetail('settings'),true),button('Card support',()=>showDetail('support'),true));
+                const p=panel();p.append(row('Cardholder',holder()||t('Unavailable')),row('Card number',selectedCard()?.masked_number||'•••• •••• •••• ••••'),row('Expiry date','•• / ••'),row('CVV','•••'),row('Currency','USD'),row('Card status',t(selectedCard()?.status||'Unconfirmed')));body.append(p,notice('Secure authentication and an issued card are required to reveal card details.'),button('Card settings',()=>showDetail('settings'),true),button('Card support',()=>showDetail('support'),true));
              }else if(id==='settings'){
- const face=element('div',null,'fp-settings-card');const top=element('div',null,'fp-settings-card-row');top.append(icon('card'),element('strong',t('Virtual Card')),element('strong',cardName));face.append(top,element('strong','•••• •••• •••• ••••','fp-settings-number'),row('Card status',t('Not issued')));body.append(face);
+ const face=element('div',null,'fp-settings-card');const top=element('div',null,'fp-settings-card-row');top.append(icon('card'),element('strong',t('Virtual Card')),element('strong',cardName));face.append(top,element('strong','•••• •••• •••• ••••','fp-settings-number'),row('Card status',t(selectedCard()?.status||'Unconfirmed')));body.append(face);
  const paths={freeze:'<path d="M12 2v20M3 7l18 10M3 17 21 7"/>',limits:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/>',online:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',report:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM12 8v5M12 16h.01"/>',support:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H3zM17 13h4v7h-4z"/>',close:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>'};
  const group=(title,items)=>{const g=element('section',null,'fp-settings-group');g.append(element('h3',t(title)));items.forEach(([key,label,desc,action])=>{const b=element('button',null,'fp-settings-row'+(key==='close'?' danger':''));b.type='button';const mark=element('span',null,'fp-settings-icon');mark.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[key]+'</svg>';const copy=element('span',null,'fp-settings-copy');copy.append(element('strong',t(label)),element('small',t(desc)));const arrow=element('span',null,'fp-settings-arrow');arrow.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m9 6 6 6-6 6"/></svg>';b.append(mark,copy,arrow);if(action)b.onclick=action;else{b.disabled=true;b.title=t('Available after card issuance');}g.append(b);});body.append(g);};
  group('Security & controls',[['freeze','Freeze card','Temporarily block card payments'],['limits','Spending limits','Manage your card spending'],['online','Online payments','Control online card purchases'],['bell','Card notifications','Manage transaction alerts']]);
@@ -1785,7 +1789,7 @@
                 const top=element('div',null,'fp-card-preview-top');
                 const mark=document.createElement('img');mark.src='assets/branding/famipay-mark.svg';mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';top.append(mark,element('small',translateText('Virtual Card'),'fp-card-type-label'));
                 const chip=element('span',null,'fp-realistic-chip');chip.setAttribute('aria-hidden','true');
-                const number=element('strong','••••  ••••  ••••  ••••','fp-card-number');
+                const number=element('strong',selectedCard()?.masked_number||'••••  ••••  ••••  ••••','fp-card-number');
                 const bottom=element('div',null,'fp-card-preview-bottom');
                 const name=element('div',null,'fp-realistic-holder');name.append(element('small',translateText('Cardholder')),element('strong',holder()||translateText('Cardholder')));
                 bottom.append(name,networkLogo(network));preview.append(top,number,bottom);content.append(preview);
@@ -1794,7 +1798,7 @@
                 content.append(window.FamipayCard.render({appearance:null,holder:holder(),type}));
             }
             const status=element('div',null,'fp-card-status');
-            status.append(element('span',translateText('No active '+type+' card')),element('span',translateText('Not issued')));
+            const current=selectedCard();status.append(element('span',current?new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100):translateText(cardLoadState==='loading'?'Loading cards…':cardLoadState==='error'?'Card status unavailable':'No active '+type+' card')),element('span',translateText(current?current.status:cardLoadState==='ready'?'Not issued':'Unconfirmed')));createCard.disabled=cardLoadState!=='ready'||issuedCards.some(c=>['active','pending','frozen'].includes(c.status));if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
             content.append(status);
 
             const grid=element('div',null,'fp-card-services');
@@ -1825,7 +1829,7 @@
             });
             content.insertBefore(grid,status);
         }
-        page.append(header,content);draw();
+        page.append(header,content);draw();refreshCards();
     }
 
     // Account pages: show verified account data only; never synthesize an account tier or number.
