@@ -130,7 +130,7 @@ begin
     provider_status=excluded.provider_status,metadata=excluded.metadata,updated_at=now()
   returning * into r;
   return to_jsonb(r);
-end $$;
+end; $;
 
 create or replace function public.famipay_card_store_card(
   p_customer uuid, p_cardholder uuid, p_provider_card uuid, p_network text,
@@ -148,7 +148,7 @@ begin
     balance_minor=excluded.balance_minor,provider_payload=excluded.provider_payload,updated_at=now()
   returning * into r;
   return to_jsonb(r);
-end $$;
+end; $;
 
 create or replace function public.famipay_card_record_operation(
   p_customer uuid, p_card uuid, p_operation text, p_idempotency text,
@@ -164,7 +164,7 @@ begin
     payload=excluded.payload,updated_at=now()
   returning * into r;
   return to_jsonb(r);
-end $$;
+end; $;
 
 create or replace function public.famipay_card_record_webhook(p_event_id uuid,p_event_type text,p_livemode boolean,p_payload jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
@@ -176,7 +176,7 @@ begin
   on conflict(event_id) do update set attempt_count=famipay_card_webhook_events.attempt_count+1;
   select * into r from public.famipay_card_webhook_events where event_id=p_event_id;
   return to_jsonb(r);
-end $$;
+end; $;
 
 revoke all on function public.famipay_card_store_cardholder(uuid,uuid,text,text,timestamptz,text,jsonb),
   public.famipay_card_store_card(uuid,uuid,uuid,text,text,text,bigint,jsonb),
