@@ -2817,3 +2817,14 @@ body.fp-app .app:has(.fp-cards-redesign .fp-card-detail) .bottom{display:none!im
 .fp-cards-redesign .fp-realistic-holder strong{display:block;font-size:clamp(10px,3vw,14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fp-cards-redesign .fp-realistic-card .fp-network-visa{color:white}
 @media(max-width:350px){.fp-cards-redesign .fp-realistic-card{padding:12px;gap:3px}.fp-cards-redesign .fp-realistic-card .fp-network-logo{width:45px;height:22px}.fp-cards-redesign .fp-realistic-chip{width:26px;height:19px}}
+
+
+/* Monerails-inspired card face: explicit full-width rows override global grid rules */
+.fp-cards-redesign .fp-card-body .fp-realistic-card{display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:stretch!important;grid-template-columns:none!important;grid-template-rows:none!important;gap:0!important;aspect-ratio:1.586;padding:clamp(14px,5vw,24px)!important;background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px),radial-gradient(ellipse at 85% 35%,#315e56,transparent 66%),linear-gradient(110deg,#141817,#111b19)!important;background-size:28px 28px,28px 28px,100% 100%,100% 100%!important}
+.fp-cards-redesign .fp-realistic-card>.fp-card-preview-top,.fp-cards-redesign .fp-realistic-card>.fp-card-preview-bottom{display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;width:100%!important;max-width:none!important;box-sizing:border-box;direction:ltr;flex:none}
+.fp-cards-redesign .fp-realistic-card>.fp-card-preview-bottom{align-items:flex-end!important}
+.fp-cards-redesign .fp-realistic-card .fp-card-brand-mark{width:32px!important;height:32px!important;object-fit:contain;flex:none;margin:0!important}
+.fp-cards-redesign .fp-realistic-card .fp-card-type-label{border:1px solid #ffffff45;border-radius:20px;padding:5px 10px;color:white;font-size:11px;letter-spacing:0}
+.fp-cards-redesign .fp-realistic-card>.fp-card-number{display:block;width:100%;text-align:left;font-size:clamp(14px,4.2vw,21px);letter-spacing:2px;margin:0!important}
+.fp-cards-redesign .fp-realistic-card .fp-network-logo{margin-left:auto!important;flex:none;align-self:flex-end}
+.fp-cards-redesign .fp-realistic-card .fp-realistic-holder{flex:1;min-width:0;text-align:left}
