@@ -59,7 +59,6 @@
       if (!holder || ['pending','rejected'].includes(holder.status)) {
         panel.replaceChildren(node('h3','Confirm your information','fp-card-confirm-title'));
         const details={};
-        const details={};
         const profile=holderResult.profile||{};
         const cardFields=[['first_name','First name',String(profile.given_names||'').trim()],['last_name','Surname',profile.surname],['email','Email',profile.email],['phone','Phone (international)',profile.phone],['birth_date','Date of birth',profile.date_of_birth],['country','Country of residence (2-letter code)',profile.country_of_residence],['id_number','Document number',profile.document_number],['place_of_birth','Place of birth',profile.place_of_birth],['street','Residential address',profile.residential_address],['city','City',profile.city],['region','Region / province',profile.region],['postal_code','Postal code (optional)',profile.postal_code]];
         for(const [name,label,value] of cardFields){const labelEl=node('label',label,'fp-card-confirm-field');const input=document.createElement('input');input.type=name==='birth_date'?'date':name==='email'?'email':name==='phone'?'tel':'text';input.value=name==='country'?countryCode(value):value||'';input.autocomplete='off';input.readOnly=true;input.setAttribute('aria-readonly','true');labelEl.append(input);panel.append(labelEl);details[name]=input;}
