@@ -249,7 +249,7 @@
                         image.src = src;
                         image.alt = translate(label);
                         image.referrerPolicy = 'no-referrer';
-                        figure.append(image, element('figcaption', translate(label)));
+                        const open=document.createElement('button');open.type='button';open.style.cssText='border:0;background:transparent;padding:0;width:100%;cursor:zoom-in';open.setAttribute('aria-label',translate(label));open.append(image);open.onclick=()=>{const dialog=document.createElement('dialog');dialog.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:16px;background:#111;color:white;box-sizing:border-box';const close=document.createElement('button');close.type='button';close.setAttribute('aria-label',translate('Close'));close.style.cssText='position:absolute;top:16px;inset-inline-end:16px;width:40px;height:40px;border:0;border-radius:50%;background:#333;color:white;z-index:1';close.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg>';const full=document.createElement('img');full.src=src;full.alt=translate(label);full.referrerPolicy='no-referrer';full.style.cssText='width:100%;height:100%;object-fit:contain';dialog.append(full,close);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});close.onclick=()=>dialog.close();dialog.showModal();};figure.append(open, element('figcaption', translate(label)));
                         images.append(figure);
                     });
                 status.remove();
