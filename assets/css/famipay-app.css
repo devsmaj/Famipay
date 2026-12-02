@@ -2766,3 +2766,28 @@ body.fp-app .app:has(.fp-all-services) :is(.bottom-nav,.bottomnav,.nav-bottom,.f
 .fp-shop-photo{width:100%;height:110px;object-fit:contain;background:#edf3f0;border-radius:8px;display:grid;place-items:center;}
 .fp-shop-market .fp-native-primary{background:#00865f;color:white;border-radius:10px;padding:10px;border:0;}
 .fp-shop-market .fp-native-primary:disabled{opacity:.5;}
+
+
+/* FAMIPAY premium card experience — scoped to Cards only */
+.fp-premium-page.fp-cards-redesign{background:#f4f7f5!important;min-height:calc(100dvh - 70px)}
+.fp-cards-redesign .fp-card-header{padding:20px 18px 12px}
+.fp-cards-redesign .fp-card-header h1{font-size:25px;letter-spacing:-.7px}
+.fp-cards-redesign .fp-card-body{max-width:520px;margin-inline:auto;padding:0 16px}
+.fp-cards-redesign .fp-card-body>section:not(.fp-card-detail):not(.fp-card-preview){background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px),radial-gradient(ellipse at 90% 5%,#306e59,transparent 65%),linear-gradient(125deg,#101713,#071d15)!important;background-size:29px 29px,29px 29px,100% 100%,100% 100%!important;aspect-ratio:1.65;box-sizing:border-box;border:1px solid #395a49;box-shadow:0 15px 24px #143a2422!important;border-radius:22px!important}
+.fp-cards-redesign .fp-card-tabs{border-radius:14px;background:#e5ece7;margin-bottom:12px}
+.fp-cards-redesign .fp-card-tab{padding:10px 4px;font-size:13px}
+.fp-cards-redesign .fp-card-request,.fp-cards-redesign .fp-card-submit{background:#087d48;border-radius:13px;padding:13px;font-size:14px}
+.fp-cards-redesign .fp-card-services{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fp-cards-redesign .fp-card-service{background:transparent;min-height:88px;padding:5px 0;font-size:11px;gap:7px;line-height:1.3}
+.fp-cards-redesign .fp-card-service-icon{background:#e5f3eb;color:#087d48;border-radius:17px;width:49px;height:49px}
+.fp-cards-redesign .fp-card-detail{border:1px solid #e1e8e3;border-radius:17px;padding:16px;min-height:calc(100dvh - 110px);box-sizing:border-box}
+.fp-cards-redesign .fp-card-detail h2{font-size:25px;letter-spacing:-.7px;color:#14241c}
+.fp-cards-redesign .fp-card-detail p{font-size:13px;line-height:1.6}
+.fp-cards-redesign .fp-card-form{gap:12px;margin-top:16px}
+.fp-cards-redesign .fp-card-field{font-size:12px}
+.fp-cards-redesign .fp-card-field input,.fp-cards-redesign .fp-card-field textarea,.fp-cards-redesign .fp-card-field select{font-size:14px;padding:10px 12px;border-radius:12px;background:white;border:1px solid #dbe4dd;width:100%;box-sizing:border-box}
+.fp-cards-redesign .fp-card-notice{font-size:12px;line-height:1.5;padding:12px;background:#e8f4ed;color:#27633f}
+.fp-cards-redesign button:focus-visible{outline:2px solid #087d48;outline-offset:3px}
+.fp-cards-redesign [hidden]{display:none!important}
+body.fp-app .app:has(.fp-cards-redesign .fp-card-detail) .bottom{display:none!important}
+@media(max-width:350px){.fp-cards-redesign .fp-card-services{grid-template-columns:repeat(3,minmax(0,1fr))}}
