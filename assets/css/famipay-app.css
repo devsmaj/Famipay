@@ -1399,6 +1399,7 @@ body.fp-app .app .main:has(.fp-premium-page) {
     .fp-add-money-progress-icon { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border-radius: 50%; }
     .fp-add-money-progress-icon.complete { background: #e8f5ee; color: #00865f; }
     .fp-add-money-progress-icon.pending { background: #fff3d9; color: #b58124; }
+    .fp-add-money-progress-icon.failed { background: #fce8e8; color: #c43d3d; }
     .fp-add-money-progress-icon .fp-add-money-icon { width: 18px; height: 18px; }
     .fp-add-money-live-status { margin: 0; color: #65766e; font-size: 13px; text-align: center; }
     .fp-add-money-pin-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin: 8px 0; }

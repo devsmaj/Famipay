@@ -56,7 +56,9 @@ const paymentView = (payment) => {
   const { id, direction, service, recipient, amount, fee, currency, status,
     client_reference, provider_reference, provider_operation_id, operator, created_at,
     expires_at, authorization_expires_at, environment } = payment;
-  return { id, direction, service, recipient, amount, fee, currency, status,
+  const famipayFee = payment.famipay_fee ?? fee ?? null;
+  return { id, direction, service, recipient, amount, fee: famipayFee, famipay_fee: famipayFee,
+    provider_fee: payment.provider_fee ?? null, currency, status,
     client_reference, operator, provider_reference: provider_reference || provider_operation_id || null, provider_operation_id, created_at,
     updated_at: payment.updated_at || null, balance_before: payment.balance_before ?? null, balance_after: payment.balance_after ?? null,
     expires_at, authorization_expires_at, sandbox: environment === "test" };
@@ -1317,7 +1319,7 @@ function createApp({
   app.get("/api/transactions", role("customer"), run(async (req, res) => {
     const [rows, transfers] = await Promise.all([
       db.rows("famipay_payment_intents",
-        "select=id,direction,service,recipient,amount,fee,currency,status,provider_reference,client_reference,environment,created_at&user_id=eq." +
+        "select=id,direction,service,recipient,amount,fee,famipay_fee,provider_fee,balance_before,balance_after,currency,status,provider_reference,client_reference,environment,created_at&user_id=eq." +
         uuid(req.user.id) + "&direction=in.(deposit,withdrawal)&order=created_at.desc&limit=50", null, true),
       db.rpc("famipay_sandbox_transfer_history", {
         p_user: req.user.id,
@@ -1325,6 +1327,8 @@ function createApp({
     ]);
     const payments = rows.map(row => ({
       ...row,
+      fee: row.famipay_fee ?? row.fee,
+      famipay_fee: row.famipay_fee ?? row.fee,
       recipient: String(row.recipient || "").length > 4 ? "••••" + String(row.recipient).slice(-4) : "••••",
       total_debit: row.direction === "withdrawal" ? row.amount + row.fee : row.amount,
       sandbox: row.environment === "test",
@@ -1354,12 +1358,12 @@ function createApp({
         relatedReference:payment.id,dedupeKey:'mobile-money:'+payment.id+':'+status});
     } catch(error) { console.warn('Mobile money notification failed',{status:Number(error?.status)||500}); }
   }
-  async function settleProviderOperation(payment, operation) {
+  async function settleProviderOperation(operation) {
     return db.rpc("famipay_sandbox_settle_provider_operation", {
       p_provider_id: operation.id,
       p_status: operation.status,
       p_amount: operation.amount,
-      p_fee: operation.fee ?? payment.fee,
+      p_fee: operation.fee,
       p_currency: operation.currency,
       p_operator: operation.operator,
       p_country: operation.country,
@@ -1376,7 +1380,7 @@ function createApp({
     const operation = payment.direction === "deposit"
       ? await monerails.getCollection(payment.provider_operation_id)
       : await monerails.getPayout(payment.provider_operation_id);
-    await settleProviderOperation(payment, operation);
+    await settleProviderOperation(operation);
     return ownedPayment(payment.user_id, payment.id);
   }
   async function verifyPaymentPin(userId, pin) {
@@ -1412,7 +1416,7 @@ function createApp({
       throw new ApiError(503, "Moov Money sandbox payments are not configured.");
     const amount = integer(req.body.amount, 100, 1000000);
     const operator = req.params.provider === "airtel_money" ? "AIRTEL" : "MOOV";
-    const fee = operator === "AIRTEL" && direction === "deposit" ? Math.ceil(amount * 800 / 10000) : paymentFee(direction, amount);
+    const fee = paymentFee(direction, amount);
     if (fee === null || (direction === "deposit" && amount <= fee))
       throw new ApiError(400, "The payment amount is not supported.");
     const phone = chadPhone(req.body.phone);
@@ -1499,7 +1503,7 @@ function createApp({
         p_provider_id: providerOperation.id,
         p_status: providerOperation.status,
         p_amount: providerOperation.amount,
-        p_fee: providerOperation.fee ?? fee,
+        p_fee: providerOperation.fee,
         p_currency: providerOperation.currency,
         p_operator: providerOperation.operator,
         p_country: providerOperation.country,
@@ -1525,7 +1529,7 @@ function createApp({
         const verified = payment.direction === "deposit"
           ? await monerails.getCollection(providerOperation.id)
           : await monerails.getPayout(providerOperation.id);
-        await settleProviderOperation(payment, verified);
+        await settleProviderOperation(verified);
       }
       const updated = await ownedPayment(req.user.id, payment.id);
       await notifyPayment(updated);
@@ -1582,7 +1586,7 @@ function createApp({
           if (operation) {
             await db.rpc("famipay_sandbox_register_provider_operation", {
               p_payment_id: updated.id, p_provider_id: operation.id, p_status: operation.status,
-              p_amount: operation.amount, p_fee: operation.fee ?? paymentFee(updated.direction, updated.amount),
+              p_amount: operation.amount, p_fee: operation.fee,
               p_currency: operation.currency, p_operator: operation.operator, p_country: operation.country,
               p_client_reference: operation.clientReference, p_recipient: operation.phone, p_livemode: operation.livemode,
             }, null, true);

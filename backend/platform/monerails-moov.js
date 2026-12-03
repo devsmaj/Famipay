@@ -249,7 +249,8 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
         method: 'POST', idempotencyKey,
         body: {
           amount, currency: 'XAF', phone: normalizedPhone, operator: providerOperator,
-          customer: { name: customerName.trim(), country: 'TD' },
+          country: 'TD',
+          customer: { name: customerName.trim() },
           description, client_reference: clientReference, metadata: normalizeMetadata(metadata),
         },
       });
