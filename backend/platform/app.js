@@ -1327,6 +1327,17 @@ function createApp({
     if (!result?.payment) throw new ApiError(404, "Payment was not found.");
     return result.payment;
   }
+  async function notifyPayment(payment) {
+    if (!payment?.id || !payment.user_id) return;
+    const status = payment.status;
+    if (!['pending','processing','requires_otp','succeeded','successful','failed','expired','cancelled','rejected','reconciliation_required'].includes(status)) return;
+    try {
+      await notificationService.create({customerId:payment.user_id,category:'transaction',
+        eventType:'mobile_money_'+status,translationKey:'notifications.mobile_money.'+status,
+        params:{amount:Number(payment.amount),currency:'XAF',direction:payment.direction,operator:'MOOV'},
+        relatedReference:payment.id,dedupeKey:'mobile-money:'+payment.id+':'+status});
+    } catch(error) { console.warn('Mobile money notification failed',{status:Number(error?.status)||500}); }
+  }
   async function settleProviderOperation(payment, operation) {
     return db.rpc("famipay_sandbox_settle_provider_operation", {
       p_provider_id: operation.id,
@@ -1498,6 +1509,7 @@ function createApp({
         await settleProviderOperation(payment, verified);
       }
       const updated = await ownedPayment(req.user.id, payment.id);
+      await notifyPayment(updated);
       res.status(202).set("Cache-Control", "no-store").json({
         payment: paymentView(updated), sandbox: true,
       });
@@ -1506,6 +1518,7 @@ function createApp({
       await db.rpc("famipay_sandbox_mark_uncertain", {
         p_payment_id: payment.id, p_error_code: "provider_request_failed",
       }, null, true);
+      await notifyPayment({...payment,status:"reconciliation_required"});
       throw new ApiError(503, "The provider outcome is uncertain. This payment is held for reconciliation; do not retry it.");
     }
   }));
@@ -1534,6 +1547,7 @@ function createApp({
         throw new ApiError(503, "Payment status is temporarily unavailable; no new payment was created.");
       }
     }
+    await notifyPayment(updated);
     res.set("Cache-Control", "no-store").json({
       payment: paymentView(updated), sandbox: true,
     });
