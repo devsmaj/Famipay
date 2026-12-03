@@ -681,11 +681,11 @@
             'UBA':'https://www.ubagroup.com/wp-content/uploads/2018/11/UBA-Logo.svg',
             'Ecobank':'https://commons.wikimedia.org/wiki/Special:FilePath/Ecobank_logo.svg',
             'Airtel Money':'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg',
-            'MTN Mobile Money':'https://commons.wikimedia.org/wiki/Special:FilePath/MTN_Logo.svg'
+            'Moov Money':'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg'
         };
         const providerMark = name => {
             const mark = element('span', null, 'fp-transfer-provider-mark');
-            const fallback = () => mark.replaceChildren(svgIcon('bank'));
+            const fallback = () => {mark.replaceChildren(element('span',name==='UBA'?'UBA':name==='Ecobank'?'ECO':name.split(/\s+/).slice(0,2).map(x=>x[0]).join('')));mark.style.cssText='display:grid;place-items:center;background:#e4f4ec;color:#00865f;font-size:10px;font-weight:700;min-width:32px;min-height:32px';};
             if (!providerLogos[name]) { fallback(); return mark; }
             const img = document.createElement('img');
             img.src = providerLogos[name]; img.alt = ''; img.referrerPolicy = 'no-referrer';
@@ -737,7 +737,7 @@
             entry.append(shell(state.bank === 'FAMIPAY' ? 'Recipient Account' : 'Enter recipient’s account number'));
             const account = document.createElement('input');
             account.type = 'tel'; account.inputMode = 'numeric'; account.autocomplete = 'off';
-            account.placeholder = translateText('000 000 0000');
+            account.placeholder = state.bank === 'FAMIPAY' || /Money$/.test(state.bank) ? '00 00 00 00' : translateText('Account number');
             account.maxLength = state.bank === 'FAMIPAY' ? 8 : 24; account.value = state.account;
             account.setAttribute('aria-label', translateText('Recipient account number'));
             account.addEventListener('input', () => {
@@ -757,8 +757,8 @@
                 clearInput.hidden=!account.value;account.addEventListener('input',()=>{clearInput.hidden=!account.value;});inputWrap.append(clearInput);
             }
             const bankButton = makeButton(state.bank || (isBank ? 'Select recipient bank' : 'FAMIPAY'), 'fp-transfer-provider', () => {
-                const choices = ['FAMIPAY', 'UBA', 'Ecobank', 'Airtel Money', 'MTN Mobile Money'];
-                const sheet = openBottomSheet('Select recipient bank', []);
+                const choices = ['FAMIPAY', 'Moov Money', 'Airtel Money', 'UBA', 'Ecobank', 'Orabank Tchad', 'Vista Bank Tchad', 'Coris Bank International Tchad', 'Commercial Bank Tchad (CBT)', 'Banque Commerciale du Chari (BCC)', 'BSIC Tchad', 'Banque de l’Habitat du Tchad (BHT)', 'Banque Agricole et Commerciale (BAC)'];
+                const sheet = openBottomSheet('Select recipient bank', []);sheet.style.maxHeight='75dvh';sheet.style.overflowY='auto';
                 choices.forEach(name => {
                     const option = makeButton(name, 'fp-transfer-provider-option', () => {
                         state.bank = name; sheet.parentElement.remove();
@@ -771,9 +771,7 @@
             });
             bankButton.prepend(providerMark(state.bank));
             bankButton.append(svgIcon('chevron-down'));
-            if(state.bank==='FAMIPAY'&&!isBank){
-                bankButton.replaceChildren(svgIcon('chevron-down'));bankButton.setAttribute('aria-label',translateText('Select recipient bank'));bankButton.title=translateText('Select recipient bank');bankButton.style.cssText='display:inline-flex;width:auto;min-height:28px;padding:4px;border:0;background:transparent;color:#00865f;align-self:flex-end;margin-top:4px';
-            }
+            bankButton.style.cssText='display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 0;border:0;border-top:1px solid #eee;background:transparent;color:#00865f;text-align:start';
             entry.append(bankButton);
             root.append(entry);
             let request=0;
