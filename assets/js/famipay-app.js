@@ -758,20 +758,28 @@
             }
             const bankButton = makeButton(state.bank || (isBank ? 'Select recipient bank' : 'FAMIPAY'), 'fp-transfer-provider', () => {
                 const choices = ['FAMIPAY', 'Moov Money', 'Airtel Money', 'UBA', 'Ecobank', 'Orabank Tchad', 'Vista Bank Tchad', 'Coris Bank International Tchad', 'Commercial Bank Tchad (CBT)', 'Banque Commerciale du Chari (BCC)', 'BSIC Tchad', 'Banque de l’Habitat du Tchad (BHT)', 'Banque Agricole et Commerciale (BAC)'];
-                const sheet = openBottomSheet('Select recipient bank', []);sheet.style.maxHeight='75dvh';sheet.style.overflowY='auto';
-                choices.forEach(name => {
-                    const option = makeButton(name, 'fp-transfer-provider-option', () => {
-                        state.bank = name; sheet.parentElement.remove();
-                        if (name === 'FAMIPAY') { state.account=state.account.slice(0,8); render(); } else if (state.account.length >= 8) go(1); else render();
-                    });
-                    option.prepend(providerMark(name));
-                    option.style.gap = '12px';
-                    sheet.append(option);
-                });
+                const lang = (document.documentElement.lang || 'en').slice(0,2);
+                const copy = (en,fr,ar) => lang==='fr'?fr:lang==='ar'?ar:en;
+                const page=document.createElement('dialog');
+                page.style.cssText='position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;padding:0;background:#fff;color:#172b31;box-sizing:border-box;overflow:hidden';
+                const frame=element('div');frame.style.cssText='height:100%;display:flex;flex-direction:column;min-height:0;background:white';
+                const header=element('div');header.style.cssText='display:flex;align-items:center;gap:12px;padding:12px 16px;flex-shrink:0';
+                const close=makeButton('×','',()=>page.close());close.setAttribute('aria-label',copy('Close','Fermer','إغلاق'));close.style.cssText='border:0;background:white;font-size:30px;width:40px;height:40px;color:inherit';
+                header.append(close,element('strong',copy('Select bank or wallet','Choisir une banque ou un portefeuille','اختر البنك أو المحفظة')));
+                const search=document.createElement('input');search.type='search';search.placeholder=copy('Search bank name','Rechercher une banque','ابحث عن اسم البنك');search.setAttribute('aria-label',search.placeholder);search.style.cssText='margin:0 16px 12px;padding:12px;border:0;border-radius:8px;background:#f4f5f5;font-size:16px;flex-shrink:0';
+                const body=element('div');body.style.cssText='display:flex;flex:1;min-height:0';
+                const list=element('div');list.style.cssText='flex:1;overflow:auto;min-width:0;padding:0 16px 16px';
+                const index=element('div');index.style.cssText='display:flex;flex-direction:column;justify-content:space-evenly;overflow:auto;width:24px;flex-shrink:0';
+                const select=name=>{state.bank=name;page.close();if(name==='FAMIPAY'){state.account=state.account.slice(0,8);render();}else if(state.account.length>=8)go(1);else render();};
+                const option=(name,tile=false)=>{const btn=makeButton(name,'fp-transfer-provider-option',()=>select(name));btn.prepend(providerMark(name));btn.style.cssText=tile?'display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:10px 2px;border:0;background:transparent;color:inherit;font-size:12px;white-space:normal;text-align:center;min-width:0':'display:flex;align-items:center;gap:12px;width:100%;min-height:58px;border:0;border-bottom:1px solid #f0f1f1;background:white;color:inherit;text-align:start';return btn;};
+                const draw=()=>{list.replaceChildren();index.replaceChildren();const q=search.value.trim().toLowerCase();if(!q){list.append(element('strong',copy('Popular banks and wallets','Banques et portefeuilles populaires','البنوك والمحافظ الشائعة')));const grid=element('div');grid.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f6f7f7;border-radius:10px;margin:12px 0 18px;padding:8px';choices.slice(0,6).forEach(n=>grid.append(option(n,true)));list.append(grid);}const groups=new Map();choices.filter(n=>n.toLowerCase().includes(q)).sort((a,b)=>a.localeCompare(b)).forEach(n=>{const k=n[0].toUpperCase();if(!groups.has(k))groups.set(k,[]);groups.get(k).push(n);});if(!groups.size)list.append(element('p',copy('No banks found','Aucune banque trouvée','لم يتم العثور على بنوك')));groups.forEach((names,k)=>{const heading=element('div',k);heading.style.cssText='background:#f5f6f6;padding:6px 8px;color:#65736f;font-size:13px';list.append(heading);names.forEach(n=>list.append(option(n)));const jump=makeButton(k,'',()=>heading.scrollIntoView({block:'start'}));jump.style.cssText='border:0;background:white;color:#53645e;font-size:11px;padding:3px 0;min-height:0';index.append(jump);});};
+                search.addEventListener('input',draw);body.append(list,index);frame.append(header,search,body);page.append(frame);page.addEventListener('close',()=>page.remove(),{once:true});document.body.append(page);draw();page.showModal();
             });
-            bankButton.prepend(providerMark(state.bank));
-            bankButton.append(svgIcon('chevron-down'));
-            bankButton.style.cssText='display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 0;border:0;border-top:1px solid #eee;background:transparent;color:#00865f;text-align:start';
+            bankButton.prepend(providerMark(state.bank || 'FAMIPAY'));
+            const bankHint=element('span', (document.documentElement.lang||'en').startsWith('fr')?'Choisir la banque':(document.documentElement.lang||'en').startsWith('ar')?'اختر البنك':'Select bank');
+            bankHint.style.cssText='margin-inline-start:auto;font-size:12px;font-weight:500;color:#00865f';
+            bankButton.append(bankHint,svgIcon('chevron-down'));
+            bankButton.style.cssText='display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 0;border:0;border-top:1px solid #eee;background:transparent;color:#00865f;text-align:start';
             entry.append(bankButton);
             root.append(entry);
             let request=0;
