@@ -4284,13 +4284,16 @@
         const user = window.Famina?.user || {};
         const rawPhone = user.phone || user.phone_number || '';
         const phoneDigits = String(rawPhone).replace(/\D/g, '');
-        const registeredPhone = phoneDigits.length === 11 && phoneDigits.startsWith('235')
+        const registeredPhone = phoneDigits.length === 13 && phoneDigits.startsWith('00235')
+            ? phoneDigits.slice(2)
+            : phoneDigits.length === 11 && phoneDigits.startsWith('235')
             ? phoneDigits
             : phoneDigits.length === 8 ? `235${phoneDigits}` : '';
         const registeredPhoneVerified = Boolean(registeredPhone && user.phone_verified === true);
         if (!registeredPhoneVerified && addMoneyFlow.phoneMode === 'registered')
             addMoneyFlow.phoneMode = 'other';
-        const accountNumber = registeredPhone ? '+' + registeredPhone : '';
+        // Wallet account identifiers use Chad's eight local digits; provider phones remain international.
+        const accountNumber = registeredPhone ? registeredPhone.slice(3) : '';
         const accountHolder = profileDisplayName();
         const titleByScreen = {
             'add-money': 'Add Money',
