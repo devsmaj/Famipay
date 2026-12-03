@@ -1427,7 +1427,7 @@ function createApp({
       throw new ApiError(503, "Payment quotes are unavailable until the server fee schedule and settlement database are configured.");
     if (direction !== "deposit" && !sandboxPaymentsEnabled)
       throw new ApiError(503, "Moov Money sandbox payments are not configured.");
-    const amount = integer(req.body.amount, 100, 1000000);
+    const amount = direction === 'deposit' ? integer(req.body.amount, 50, Number.MAX_SAFE_INTEGER) : integer(req.body.amount, 100, 1000000);
     const operator = req.params.provider === "airtel_money" ? "AIRTEL" : "MOOV";
     const fee = paymentFee(direction, amount);
     if (fee === null || (direction === "deposit" && amount <= fee))
