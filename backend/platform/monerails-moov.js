@@ -10,10 +10,15 @@ const OPERATORS = new Set(['MOOV','AIRTEL']);
 const PHONE_RE = /^235\d{8}$/;
 const COLLECTION_STATUSES = new Set(['pending', 'requires_otp', 'processing', 'succeeded', 'failed', 'expired']);
 const PAYOUT_STATUSES = new Set(['pending', 'processing', 'succeeded', 'failed']);
+const OPERATOR_CACHE_MS = 10 * 60 * 1000;
 
 function normalizePhone(phone) {
   if (typeof phone !== 'string') return null;
-  const digits = phone.replace(/[\s()+.-]/g, '');
+  const formatted = phone.trim().replace(/[\s().-]/g, '');
+  if (!/^\+?\d+$/.test(formatted)) return null;
+  let digits = formatted.startsWith('+') ? formatted.slice(1) : formatted;
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 8) digits = `235${digits}`;
   return PHONE_RE.test(digits) ? digits : null;
 }
 
@@ -138,6 +143,9 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
   const webhookSecret = env.MONERAILS_WEBHOOK_SECRET || '';
   const apiBase = apiBaseFrom(env.MONERAILS_API_URL);
   const enabled = mode === 'test' && /^mr_test_[A-Za-z0-9_-]{8,}$/.test(apiKey) && Boolean(apiBase);
+  let operatorsCache;
+  let operatorsCacheExpiresAt = 0;
+  let operatorsRequest;
 
   function assertEnabled() {
     if (!enabled) throw new ApiError(503, 'Moov Money Chad test mode is not configured.');
@@ -171,21 +179,61 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
         field: typeof field === 'string' && /^[a-zA-Z_][a-zA-Z0-9_.]{0,63}$/.test(field) ? field : undefined,
         requestId: typeof requestId === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(requestId) ? requestId : undefined,
       });
-      throw new ApiError(status, safeCode === 'operator_unsupported' ? 'Moov Money is not available through the provider in this environment.' : 'Mobile money provider request failed.', null, safeCode);
+      const message = ({
+        operator_unsupported: 'This mobile money operator is not enabled for Chad XAF payments in Monerails test mode.',
+        country_unsupported: 'Chad XAF payments are not enabled for this Monerails test key.',
+        currency_unsupported: 'XAF payments are not enabled for this Monerails test key.',
+        phone_invalid: 'Enter a valid Chad mobile number.',
+        test_phone_required: 'Use a Monerails Chad sandbox test phone number.',
+        permission_denied: 'This Monerails test key is not authorized to create this payment.',
+        rate_limited: 'The payment provider is busy. Please wait before trying again.',
+        provider_insufficient_funds: 'The provider cannot process this payout right now.',
+      })[safeCode] || 'Mobile money provider request failed.';
+      throw new ApiError(status, message, null, safeCode);
     }
     return payload;
+  }
+
+  async function listOperators() {
+    assertEnabled();
+    if (operatorsCache && operatorsCacheExpiresAt > now()) return operatorsCache;
+    if (operatorsRequest) return operatorsRequest;
+    operatorsRequest = (async () => {
+      const payload = await call('/operators?currency=XAF&country=TD');
+      const operators = Array.isArray(payload) ? payload : payload?.data;
+      if (!Array.isArray(operators)) throw new ApiError(502, 'Monerails returned an invalid operator list.');
+      operatorsCache = Object.freeze(operators.filter((item) =>
+        item && item.country === 'TD' && item.currency === 'XAF' && OPERATORS.has(item.code)));
+      operatorsCacheExpiresAt = now() + OPERATOR_CACHE_MS;
+      return operatorsCache;
+    })();
+    try {
+      return await operatorsRequest;
+    } finally {
+      operatorsRequest = null;
+    }
+  }
+
+  async function assertOperatorSupported(operator) {
+    if (!OPERATORS.has(operator)) throw new ApiError(400, 'Choose a supported Chad mobile money operator.');
+    let operators;
+    try {
+      operators = await listOperators();
+    } catch (error) {
+      error.submissionNotSent = true;
+      throw error;
+    }
+    if (!operators.some((item) => item.code === operator)) {
+      throw new ApiError(400, 'This mobile money operator is not enabled for Chad XAF payments in Monerails test mode.', null, 'operator_unsupported');
+    }
+    return operator;
   }
 
   return Object.freeze({
     enabled,
     mode: enabled ? 'test' : 'disabled',
-    async listOperators() {
-      assertEnabled();
-      const payload = await call('/operators?currency=XAF&country=TD');
-      const operators = Array.isArray(payload) ? payload : payload?.data;
-      if (!Array.isArray(operators)) throw new ApiError(502, 'Monerails returned an invalid operator list.');
-      return operators.filter((item) => item && OPERATORS.has(item.code));
-    },
+    listOperators,
+    assertOperatorSupported,
     async createCollection({ operator = 'MOOV', amount, phone, customerName, clientReference, idempotencyKey, description = 'FAMIPAY wallet deposit', metadata = {} }) {
       assertEnabled();
       const normalizedPhone = normalizePhone(phone);
@@ -196,15 +244,16 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
           !metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
         throw new ApiError(400, 'Invalid Moov Money collection details.');
       }
+      const providerOperator = await assertOperatorSupported(operator);
       const data = await call('/collections', {
         method: 'POST', idempotencyKey,
         body: {
-          amount, currency: 'XAF', phone: normalizedPhone, operator,
+          amount, currency: 'XAF', phone: normalizedPhone, operator: providerOperator,
           customer: { name: customerName.trim(), country: 'TD' },
           description, client_reference: clientReference, metadata: normalizeMetadata(metadata),
         },
       });
-      return normalizeCollection(data, { amount, phone: normalizedPhone, clientReference, operator });
+      return normalizeCollection(data, { amount, phone: normalizedPhone, clientReference, operator: providerOperator });
     },
     async findCollection({ clientReference, amount, phone }) {
       assertEnabled();
@@ -231,15 +280,16 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
           !metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
         throw new ApiError(400, 'Invalid Moov Money payout details.');
       }
+      const providerOperator = await assertOperatorSupported(operator);
       const data = await call('/payouts', {
         method: 'POST', idempotencyKey,
         body: {
           amount, currency: 'XAF',
-          recipient: { type: 'mobile_money', name: recipientName.trim(), phone: normalizedPhone, operator, country: 'TD' },
+          recipient: { type: 'mobile_money', name: recipientName.trim(), phone: normalizedPhone, operator: providerOperator, country: 'TD' },
           description, client_reference: clientReference, metadata: normalizeMetadata(metadata),
         },
       });
-      return normalizePayout(data, { amount, phone: normalizedPhone, clientReference, operator });
+      return normalizePayout(data, { amount, phone: normalizedPhone, clientReference, operator: providerOperator });
     },
     async getPayout(id) {
       assertEnabled();

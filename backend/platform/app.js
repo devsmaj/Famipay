@@ -38,7 +38,11 @@ const profileText = (value, field, label, max) => {
 };
 const chadPhone = (value) => {
   if (typeof value !== "string") return null;
-  const normalized = value.replace(/[\s()+.-]/g, "");
+  const formatted = value.trim().replace(/[\s().-]/g, "");
+  if (!/^\+?\d+$/.test(formatted)) return null;
+  let normalized = formatted.startsWith("+") ? formatted.slice(1) : formatted;
+  if (normalized.startsWith("00")) normalized = normalized.slice(2);
+  if (normalized.length === 8) normalized = "235" + normalized;
   return /^235\d{8}$/.test(normalized) ? normalized : null;
 };
 const displayName = (user) => {
@@ -1413,6 +1417,7 @@ function createApp({
       throw new ApiError(400, "The payment amount is not supported.");
     const phone = chadPhone(req.body.phone);
     if (!phone) throw new ApiError(400, "Enter a valid Chad mobile number.");
+    if (sandboxPaymentsEnabled) await monerails.assertOperatorSupported(operator);
     const customerName = displayName(req.user);
     const recipientName = direction === "withdrawal"
       ? text(req.body.recipient_name, 80)
@@ -1529,6 +1534,34 @@ function createApp({
       });
     } catch (error) {
       console.warn("Moov sandbox authorization failed", { stage, status: Number(error?.status) || 500 });
+      const definitiveProviderRejections = new Set([
+        "operator_unsupported", "country_unsupported", "currency_unsupported", "phone_invalid",
+        "test_phone_required", "permission_denied", "rate_limited", "balance_insufficient",
+        "recipient_invalid", "provider_insufficient_funds", "provider_unavailable", "resource_missing",
+      ]);
+      if (error?.submissionNotSent === true || definitiveProviderRejections.has(error?.code)) {
+        try {
+          const rejected = await db.rpc("famipay_sandbox_reject_submission", {
+            p_payment_id: payment.id,
+            p_error_code: /^[a-z][a-z0-9_]{0,63}$/.test(error?.code || "")
+              ? error.code
+              : "operator_validation_unavailable",
+          }, null, true);
+          if (rejected?.rejected === true && rejected.payment) {
+            await notifyPayment(rejected.payment);
+            res.status(200).set("Cache-Control", "no-store").json({
+              payment: paymentView(rejected.payment),
+              sandbox: true,
+              message: error.message || "The provider rejected the payment request. No provider transaction was created.",
+            });
+            return;
+          }
+        } catch (rejectionError) {
+          console.warn("Rejected sandbox payment could not be released", {
+            status: Number(rejectionError?.status) || 500,
+          });
+        }
+      }
       await db.rpc("famipay_sandbox_mark_uncertain", {
         p_payment_id: payment.id, p_error_code: "provider_request_failed",
       }, null, true);

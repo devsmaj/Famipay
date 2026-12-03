@@ -2919,6 +2919,13 @@
         clearTimeout(privateToast.timer);
         privateToast.timer = setTimeout(() => toast.classList.remove('fp-private-toast-visible'), 4200);
     }
+    function systemPaymentFeedback(message, type = 'info') {
+        if (window.FaminaNotifications?.show) {
+            window.FaminaNotifications.show(translateText(message), type);
+            return;
+        }
+        privateToast(message, type === 'error');
+    }
 
     function renderProfilePhoto(page) {
         page.classList.add('fp-me-photo-page');
@@ -4099,7 +4106,7 @@
                 copy.disabled = !accountNumber;
                 copy.onclick = async () => {
                     const copied = await copyText(accountNumber);
-                    messageArea.replaceChildren(notice(copied ? 'Account number copied.' : 'Unable to copy the account number.', copied ? 'success' : 'error'));
+                    systemPaymentFeedback(copied ? 'Account number copied.' : 'Unable to copy the account number.', copied ? 'success' : 'error');
                 };
                 row.append(copy);
                 card.append(row);
@@ -4116,7 +4123,7 @@
         const fundingIcon=(name,logo)=>{const wrap=element('span',null,'fp-funding-icon');const fallback=addMoneyIcon(name);wrap.append(fallback);if(logo){const img=element('img');img.alt='';img.src=logo;img.onload=()=>wrap.replaceChildren(img);img.onerror=()=>{};}return wrap;};
         const fundingRow=(title,description,icon,handler,logo)=>{const row=element('button',null,'fp-funding-row');row.type='button';row.append(fundingIcon(icon,logo));const copy=element('span',null,'fp-funding-copy');copy.append(element('strong',t(title)),element('small',t(description)));if(!handler)copy.append(element('small',t('Coming soon'),'fp-add-money-coming'));row.append(copy,addMoneyIcon('chevron'));row.disabled=!handler;if(handler)row.onclick=handler;return row;};
         const detailsText=()=> 'FAMIPAY · '+accountNumber+' · '+accountHolder+' · Chad · XAF';
-        const copyFunding=async(value,button)=>{if(await copyText(value)){button.textContent=t('Copied');}else messageArea.replaceChildren(notice('Unable to copy the account number.','error'));};
+        const copyFunding=async(value,button)=>{if(await copyText(value)){button.textContent=t('Copied');systemPaymentFeedback('Account number copied.','success');}else systemPaymentFeedback('Unable to copy the account number.','error');};
         if (screenId === 'add-money') {
             const card=element('section',null,'fp-funding-card');
             card.append(fundingRow('Receive from FAMIPAY','Receive money from another FAMIPAY customer.','wallet',()=>navigate('funding-account-details')),element('hr',null,'fp-funding-rule'),element('span',t('FAMIPAY Account Number'),'fp-funding-label'),element('strong',displayAccount,'fp-funding-number'));
@@ -4226,18 +4233,22 @@
                     item.id === addMoneyFlow.operator && item.enabled && item.sandbox));
                 addMoneyFlow.quoteEnabled = config?.paymentQuotesEnabled === true;
                 if (!addMoneyFlow.providerEnabled) {
+                    const warning = addMoneyFlow.quoteEnabled
+                        ? providerName+' sandbox authorization is currently unavailable. You can still review the server-calculated fee; no deposit can be authorized.'
+                        : providerName+' sandbox is unavailable and the server fee schedule is not configured. No deposit can be submitted.';
                     providerNotice.replaceChildren(notice(
-                        addMoneyFlow.quoteEnabled
-                            ? providerName+' sandbox authorization is currently unavailable. You can still review the server-calculated fee; no deposit can be authorized.'
-                            : providerName+' sandbox is unavailable and the server fee schedule is not configured. No deposit can be submitted.',
-                        'warning',
+                        warning, 'warning',
                     ));
+                    systemPaymentFeedback(warning, 'warning');
                 }
             }).catch(() => {
                 providerCheck = true;
                 addMoneyFlow.providerEnabled = false;
                 addMoneyFlow.quoteEnabled = false;
-                if (form.isConnected) providerNotice.replaceChildren(notice('Payment provider status could not be loaded. You may review your details, but no deposit will be submitted.', 'warning'));
+                if (form.isConnected) {
+                    providerNotice.replaceChildren(notice('Payment provider status could not be loaded. You may review your details, but no deposit will be submitted.', 'warning'));
+                    systemPaymentFeedback('Payment provider status could not be loaded. You may review your details, but no deposit will be submitted.', 'warning');
+                }
             });
             registeredRadio.addEventListener('change', () => {
                 if (!registeredRadio.checked) return;
@@ -4270,17 +4281,17 @@
                     : normalizedPhone(phoneInput.value);
                 const amount = Number(String(amountInput.value).replace(/\D/g, ''));
                 if (!phone) {
-                    providerNotice.replaceChildren(notice('Enter a valid eight-digit Chad mobile number.', 'error'));
+                    systemPaymentFeedback('Enter a valid eight-digit Chad mobile number.', 'error');
                     phoneInput.focus();
                     return;
                 }
                 if (!Number.isSafeInteger(amount) || amount < 100 || amount > 1000000) {
-                    providerNotice.replaceChildren(notice('Enter an amount between 100 and 1,000,000 FCFA.', 'error'));
+                    systemPaymentFeedback('Enter an amount between 100 and 1,000,000 FCFA.', 'error');
                     amountInput.focus();
                     return;
                 }
                 if (!window.Famina?.api) {
-                    providerNotice.replaceChildren(notice('Payment service is unavailable. No deposit was submitted.', 'error'));
+                    systemPaymentFeedback('Payment service is unavailable. No deposit was submitted.', 'error');
                     return;
                 }
                 if (!addMoneyFlow.idempotencyKey) addMoneyFlow.idempotencyKey = makePaymentIdempotencyKey();
@@ -4305,7 +4316,7 @@
                     addMoneyFlow.providerEnabled = response.provider_enabled === true;
                     navigate('review-deposit');
                 } catch (error) {
-                    providerNotice.replaceChildren(notice(error?.message || 'Payment quote is unavailable. No deposit was submitted.', 'error'));
+                    systemPaymentFeedback(error?.message || 'Payment quote is unavailable. No deposit was submitted.', 'error');
                 } finally {
                     continueButton.disabled = false;
                     continueButton.textContent = t('Continue');
@@ -4371,18 +4382,7 @@
                 });
                 content.append(pinBoxRow);
                 let enteredPin = '';
-                const pinError = element('div', null, 'fp-add-money-message');
-                Object.assign(pinError.style,{position:'fixed',top:'max(12px, env(safe-area-inset-top))',left:'12px',right:'12px',zIndex:'2147483647',pointerEvents:'none'});
-                pinError.setAttribute('role','alert');
-                page.append(pinError);
-                let feedbackTimer;
-                const showPinFeedback=(message,kind='info')=>{
-                    clearTimeout(feedbackTimer);
-                    const banner=notice(message,kind);
-                    Object.assign(banner.style,{boxShadow:'0 5px 20px #0002',pointerEvents:'auto'});
-                    pinError.replaceChildren(banner);
-                    if(kind==='error')feedbackTimer=setTimeout(()=>pinError.replaceChildren(),6000);
-                };
+                const showPinFeedback=(message,kind='info')=>systemPaymentFeedback(message,kind);
                 const keypad = element('div', null, 'fp-add-money-keypad');
                 const updatePin = () => {
                     boxes.forEach((box, index) => {
@@ -4429,9 +4429,12 @@
                         if (!result?.payment || result.sandbox !== true) throw new Error('Payment status is unavailable.');
                         addMoneyFlow.payment = result.payment;
                         if (result.payment.status === 'successful' || ['failed','expired','cancelled'].includes(result.payment.status)) {
+                            if (result.payment.status === 'failed') systemPaymentFeedback(result.message || paymentStatusLabel(result.payment.status), 'error');
+                            else systemPaymentFeedback(paymentStatusLabel(result.payment.status), result.payment.status === 'successful' ? 'success' : 'warning');
                             refreshSettledPaymentData();
                             navigate('deposit-receipt');
                         } else {
+                            systemPaymentFeedback(paymentStatusLabel(result.payment.status), 'info');
                             navigate('process-deposit');
                         }
                     } catch (error) {
@@ -4475,16 +4478,17 @@
                 const rows=[['Balance Before',current.balance_before==null?'—':money(current.balance_before)],['Balance After',current.balance_after==null?'—':money(current.balance_after)],['Amount',money(current.amount)],['Our fee',current.fee==null?'—':money(current.fee)],[withdrawal?'Total Debit':'Expected wallet credit',current.fee==null?'—':money(Number(current.amount)+(withdrawal?1:-1)*Number(current.fee))],['Payment Method',method],['Transaction No.',current.client_reference||current.id],['Provider Reference',ref||t('Not yet assigned')],['Transaction Date',current.created_at?new Date(current.created_at).toLocaleString():'—']];
                 rows.forEach(([name,value])=>{const row=element('div',null,'fp-add-money-summary-row');row.append(element('span',t(name)),element('strong',String(value)));details.append(row);});content.append(details);
                 const actions=element('div');Object.assign(actions.style,{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px'});
-                actions.append(actionButton('Report Issue',()=>navigate('help-center'),true),actionButton(final?'Share Receipt':'Check status',async()=>{if(!final)return poll(true);const receipt=['FAMIPAY',...rows.map(([k,v])=>t(k)+': '+v),t('Status')+': '+t(paymentStatusLabel(current.status))].join('\n');if(navigator.share){try{await navigator.share({text:receipt});return;}catch{}}await copyText(receipt);}));
+                actions.append(actionButton('Report Issue',()=>navigate('help-center'),true),actionButton(final?'Share Receipt':'Check status',async()=>{if(!final)return poll(true);const receipt=['FAMIPAY',...rows.map(([k,v])=>t(k)+': '+v),t('Status')+': '+t(paymentStatusLabel(current.status))].join('\n');if(navigator.share){try{await navigator.share({text:receipt});return;}catch{}}if(await copyText(receipt))systemPaymentFeedback('Receipt copied.','success');else systemPaymentFeedback('Unable to copy the receipt.','error');}));
                 content.append(actions,actionButton('View transaction history',()=>navigate('transaction-history'),true));
             };
             const poll=async manual=>{
                 if(busy||!page.isConnected||!current?.id||terminal(current.status))return;
                 if(addMoneyFlow.pollTimer)clearTimeout(addMoneyFlow.pollTimer);
-                if(manual)checks=0;if(checks++>=60)return;busy=true;
-                try{const result=await window.Famina.api('/payments/'+encodeURIComponent(current.id),{method:'GET',background:true});if(!result?.payment||result.sandbox!==true)throw Error('Invalid status');current=result.payment;addMoneyFlow.payment=current;if(page.isConnected){draw();if(terminal(current.status))refreshSettledPaymentData();}}
-                catch{if(page.isConnected){const alert=notice('Payment status could not be refreshed yet. Do not start another deposit.','error');Object.assign(alert.style,{position:'fixed',top:'12px',left:'12px',right:'12px',zIndex:'10000'});page.append(alert);setTimeout(()=>alert.remove(),4500);}}
-                finally{busy=false;if(page.isConnected&&!terminal(current.status))addMoneyFlow.pollTimer=setTimeout(()=>poll(false),5000);}
+                if(manual)checks=0;busy=true;
+                const previousStatus=current.status;
+                try{const result=await window.Famina.api('/payments/'+encodeURIComponent(current.id),{method:'GET',background:true});if(!result?.payment||result.sandbox!==true)throw Error('Invalid status');current=result.payment;addMoneyFlow.payment=current;if(page.isConnected){draw();if(terminal(current.status))refreshSettledPaymentData();if(current.status!==previousStatus)systemPaymentFeedback(paymentStatusLabel(current.status),current.status==='successful'?'success':terminal(current.status)?'error':'info');}}
+                catch{if(page.isConnected)systemPaymentFeedback('Payment status could not be refreshed yet. Do not start another deposit.','warning');}
+                finally{busy=false;if(page.isConnected&&!terminal(current.status)){checks++;addMoneyFlow.pollTimer=setTimeout(()=>poll(false),Math.min(30000,5000*2**Math.min(checks,3)));}}
             };
             draw();if(current?.id&&!terminal(current.status))addMoneyFlow.pollTimer=setTimeout(()=>poll(false),2500);
         }
