@@ -1,6 +1,28 @@
 (() => {
     'use strict';
 
+    // Solid green cards, scoped to services and the two reward tiles.
+    const serviceCardTheme = document.createElement('style');
+    serviceCardTheme.textContent = `
+        .fp-premium-service-grid .fp-premium-service,
+        .fp-shortcut-rewards .fp-shortcut-reward {
+            background: #00865f !important;
+            border-color: #00865f !important;
+            color: #fff !important;
+        }
+        .fp-premium-service-grid .fp-premium-service span,
+        .fp-shortcut-rewards .fp-shortcut-reward span,
+        .fp-shortcut-rewards .fp-shortcut-reward strong {
+            color: #fff !important;
+        }
+        .fp-premium-service-grid .fp-premium-service svg {
+            color: #fff !important;
+            filter: brightness(0) invert(1);
+        }
+    `;
+    document.head.appendChild(serviceCardTheme);
+
+
     const screens = [
         {group:'Money',title:'Wallet',id:'wallet'},
         {group:'Cards',title:'My Cards',id:'my-cards'},
