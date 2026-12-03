@@ -10,5 +10,5 @@
     <string name="qr_not_found">Aucun code QR trouvé dans cette image.</string>
     <string name="qr_image_failed">Impossible de lire l’image sélectionnée.</string>
     <string name="qr_image_open_failed">Impossible d’ouvrir l’image sélectionnée.</string>
-    <string name="fp_notification_body">Vous avez une nouvelle notification. Ouvrez FAMIPAY pour la consulter en toute s?curit?.</string>
+    <string name="fp_notification_body">Vous avez une nouvelle notification. Ouvrez FAMIPAY pour la consulter en toute sécurité.</string>
 </resources>
