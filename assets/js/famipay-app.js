@@ -4266,135 +4266,48 @@
                 content.append(authorize);
                 updatePin();
             }
-        } else if (screenId === 'process-deposit') {
-            const payment = addMoneyFlow.payment || addMoneyFlow.intent;
-            if (payment?.id) addMoneyFlow.payment = payment;
-            if (!payment) {
-                content.append(notice('Payment status is unavailable. Do not start another deposit.', 'error'));
-                content.append(actionButton('View transaction history', () => navigate('transaction-history')));
-                content.append(actionButton('Back to home', () => navigate('home'), true));
-            } else {
-                const terminal = status => status === 'successful' || ['failed','expired','cancelled'].includes(status);
-                const icon = element('div', null, 'fp-add-money-feature-icon pending');
-                icon.append(addMoneyIcon('clock'));
-                content.append(icon);
-                const statusTitle = element('h2', t('Awaiting confirmation'), 'fp-add-money-status-title');
-                content.append(statusTitle);
-                content.append(element('strong', money(payment.amount), 'fp-add-money-review-amount'));
-                content.append(element('p', t('We are checking your sandbox payment with the provider. Do not submit another deposit.'), 'fp-add-money-intro'));
-                content.append(element('p', t('Reference') + ': ' + (payment.client_reference || payment.id), 'fp-add-money-live-status'));
-                const progress = element('section', null, 'fp-add-money-progress');
-                const renderProgress = current => {
-                    progress.replaceChildren();
-                    const rows = [
-                        ['Payment request created', true],
-                        ['FAMIPAY authorization', current.status !== 'initiated' && current.status !== 'authorized'],
-                        ['Provider confirmation pending', false],
-                    ];
-                    rows.forEach(([label, complete]) => {
-                        const row = element('div', null, 'fp-add-money-progress-row');
-                        const indicator = element('span', null, `fp-add-money-progress-icon${complete ? ' complete' : ' pending'}`);
-                        indicator.append(addMoneyIcon(complete ? 'check' : 'clock'));
-                        row.append(indicator, element('span', t(label)));
-                        progress.append(row);
-                    });
-                };
-                renderProgress(payment);
-                content.append(progress);
-                const liveStatus = element('p', t('Checking payment status…'), 'fp-add-money-live-status');
-                content.append(liveStatus);
-                const refreshStatus = actionButton('Check status', async () => poll(true), true);
-                content.append(refreshStatus);
-                let pollCount = 0;
-                let pollBusy = false;
-                const poll = async manual => {
-                    if (pollBusy || !page.isConnected || terminal(addMoneyFlow.payment?.status)) return;
-                    if (addMoneyFlow.pollTimer) clearTimeout(addMoneyFlow.pollTimer);
-                    if (manual) pollCount = 0;
-                    if (!manual && pollCount++ >= 60) {
-                        liveStatus.textContent = t('Status checks paused. Check again before retrying; do not submit another deposit.');
-                        return;
-                    }
-                    pollBusy = true;
-                    refreshStatus.disabled = true;
-                    try {
-                        const result = await window.Famina.api(`/payments/${encodeURIComponent(addMoneyFlow.payment.id)}`, {method:'GET', background:true});
-                        if (!result?.payment || result.sandbox !== true) throw new Error('Invalid payment status');
-                        addMoneyFlow.payment = result.payment;
-                        renderProgress(result.payment);
-                        statusTitle.textContent = translateText(paymentStatusLabel(result.payment.status));
-                        liveStatus.textContent = t('Payment status:') + ' ' + translateText(paymentStatusLabel(result.payment.status));
-                        if (terminal(result.payment.status)) {
-                            if (result.payment.status === 'successful' || ['failed','expired','cancelled'].includes(result.payment.status)) refreshSettledPaymentData();
-                            navigate('deposit-receipt');
-                            return;
-                        }
-                    } catch {
-                        liveStatus.textContent = t('Payment status could not be refreshed yet. Do not start another deposit.');
-                    } finally {
-                        pollBusy = false;
-                        refreshStatus.disabled = false;
-                    }
-                    if (page.isConnected && !terminal(addMoneyFlow.payment?.status)) {
-                        addMoneyFlow.pollTimer = setTimeout(() => poll(false), 5000);
-                    }
-                };
-                addMoneyFlow.pollTimer = setTimeout(() => poll(false), 2500);
-            }
-        } else if (screenId === 'deposit-receipt') {
-            const payment = addMoneyFlow.payment;
-            const success = payment?.status === 'successful';
-            const failed = payment && ['failed','expired','cancelled'].includes(payment.status);
-            if (!payment || (!success && !failed)) {
-                content.append(notice('Payment has not reached a confirmed final status. Your receipt is not available yet.', 'warning'));
-                content.append(actionButton('Check payment status', () => navigate('process-deposit')));
-            } else {
-                const icon = element('div', null, `fp-add-money-result-icon${success ? '' : ' failed'}`);
-                icon.append(addMoneyIcon(success ? 'check' : 'close'));
-                content.append(icon);
-                content.append(element('h2', t(success ? 'Money added successfully' : 'Deposit unsuccessful'), 'fp-add-money-status-title'));
-                content.append(element('strong', money(payment.amount), `fp-add-money-result-amount${success ? '' : ' failed'}`));
-                content.append(element('p', t(success
-                    ? 'Your deposit was confirmed and your sandbox wallet was updated.'
-                    : 'Your FAMIPAY balance has not changed.'), 'fp-add-money-intro'));
-                const receipt = element('section', null, 'fp-add-money-receipt');
-                [
-                    ['Status', t(success ? 'Successful' : paymentStatusLabel(payment.status))],
-                    ['Method', 'Moov Money'],
-                    ['Account', displayAccount],
-                    ['Reference', String(payment.client_reference || payment.id)],
-                    ['Environment', 'Sandbox'],
-                ].forEach(([label, value]) => {
-                    const row = element('div', null, 'fp-add-money-summary-row');
-                    row.append(element('span', t(label)));
-                    const output = element('strong', String(value));
-                    if (label === 'Account' || label === 'Reference') output.setAttribute('translate', 'no');
-                    row.append(output);
-                    receipt.append(row);
-                });
-                content.append(receipt);
-                content.append(actionButton('Copy receipt', async () => {
-                    const receiptText = [
-                        'FAMIPAY — ' + t('Payment receipt'),
-                        t('Status') + ': ' + t(success ? 'Successful' : paymentStatusLabel(payment.status)),
-                        t('Method') + ': Moov Money',
-                        t('Amount') + ': ' + money(payment.amount),
-                        t('Account') + ': ' + displayAccount,
-                        t('Reference') + ': ' + String(payment.client_reference || payment.id),
-                        t('Environment') + ': Sandbox',
-                    ].join('\n');
-                    const copied = await copyText(receiptText);
-                    messageArea.replaceChildren(notice(copied ? 'Receipt copied.' : 'Unable to copy the receipt.', copied ? 'success' : 'error'));
-                }, true));
-                content.append(actionButton('Back to home', () => {
-                    addMoneyFlow.intent = null;
-                    addMoneyFlow.quote = null;
-                    addMoneyFlow.payment = null;
-                    addMoneyFlow.idempotencyKey = null;
-                    navigate('home');
-                }));
-                content.append(messageArea);
-            }
+         } else if (screenId === 'process-deposit' || screenId === 'deposit-receipt') {
+            let current = addMoneyFlow.payment || addMoneyFlow.intent;
+            page.style.background = '#fff';
+            content.style.background = '#fff';
+            const terminal = v => ['successful','failed','expired','cancelled','reversed'].includes(v);
+            let busy = false, checks = 0;
+            const draw = () => {
+                content.replaceChildren();
+                if (!current?.id) {
+                    content.append(notice('Payment details unavailable. Open transaction history to recover your payment.', 'warning'), actionButton('View transaction history', () => navigate('transaction-history')));
+                    return;
+                }
+                const success = current.status === 'successful', final = terminal(current.status);
+                const method = current.service === 'airtel_money' ? 'Airtel Money' : 'Moov Money';
+                const withdrawal = current.direction === 'withdrawal';
+                const card = () => { const node=element('section'); Object.assign(node.style,{background:'#fff',border:'1px solid #edf0ee',borderRadius:'18px',padding:'16px',marginBottom:'12px'});return node; };
+                const summary=card(); summary.style.textAlign='center';
+                const icon=element('div',null,'fp-add-money-feature-icon '+(success?'':'pending'));icon.append(addMoneyIcon(success?'check':final?'close':'phone'));summary.append(icon);
+                summary.append(element('p',t(withdrawal?'Withdrawal to':'Deposit from')+' '+method),element('strong',money(current.amount),'fp-add-money-review-amount'));
+                const label=element('p',t(paymentStatusLabel(current.status)));label.style.color=success?'#00865c':final?'#b42318':'#a77a17';summary.append(label);
+                if(current.created_at)summary.append(element('p',new Date(current.created_at).toLocaleString(),'fp-add-money-live-status'));
+                const timeline=element('div');Object.assign(timeline.style,{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'6px',margin:'20px 0'});
+                [withdrawal?'Withdrawal initiated':'Payment initiated','Provider processed',withdrawal?'Recipient credited':'Wallet credited'].forEach((label,i)=>{
+                    const step=element('div');step.style.textAlign='center';const dot=element('span',null,'fp-add-money-progress-icon'+(i===0||success?' complete':' pending'));dot.append(addMoneyIcon(i===0||success?'check':'clock'));dot.style.margin='0 auto 8px';step.append(dot,element('div',t(label)));step.style.fontSize='12px';timeline.append(step);
+                });summary.append(timeline,notice(success?'Your transaction has been completed successfully.':final?'This transaction has reached a final status.':'We are checking your payment with the provider. Do not repeat this transaction.',success?'success':final?'error':'warning'));content.append(summary);
+                const details=card();details.append(element('h3',t('Transaction Details')));
+                const ref=current.provider_reference||current.provider_operation_id;
+                const rows=[['Balance Before',current.balance_before==null?'—':money(current.balance_before)],['Balance After',current.balance_after==null?'—':money(current.balance_after)],['Amount',money(current.amount)],['Our fee',current.fee==null?'—':money(current.fee)],[withdrawal?'Total Debit':'Expected wallet credit',current.fee==null?'—':money(Number(current.amount)+(withdrawal?1:-1)*Number(current.fee))],['Payment Method',method],['Transaction No.',current.client_reference||current.id],['Provider Reference',ref||t('Not yet assigned')],['Transaction Date',current.created_at?new Date(current.created_at).toLocaleString():'—']];
+                rows.forEach(([name,value])=>{const row=element('div',null,'fp-add-money-summary-row');row.append(element('span',t(name)),element('strong',String(value)));details.append(row);});content.append(details);
+                const actions=element('div');Object.assign(actions.style,{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px'});
+                actions.append(actionButton('Report Issue',()=>navigate('help-center'),true),actionButton(final?'Share Receipt':'Check status',async()=>{if(!final)return poll(true);const receipt=['FAMIPAY',...rows.map(([k,v])=>t(k)+': '+v),t('Status')+': '+t(paymentStatusLabel(current.status))].join('\n');if(navigator.share){try{await navigator.share({text:receipt});return;}catch{}}await copyText(receipt);}));
+                content.append(actions,actionButton('View transaction history',()=>navigate('transaction-history'),true));
+            };
+            const poll=async manual=>{
+                if(busy||!page.isConnected||!current?.id||terminal(current.status))return;
+                if(addMoneyFlow.pollTimer)clearTimeout(addMoneyFlow.pollTimer);
+                if(manual)checks=0;if(checks++>=60)return;busy=true;
+                try{const result=await window.Famina.api('/payments/'+encodeURIComponent(current.id),{method:'GET',background:true});if(!result?.payment||result.sandbox!==true)throw Error('Invalid status');current=result.payment;addMoneyFlow.payment=current;if(page.isConnected){draw();if(terminal(current.status))refreshSettledPaymentData();}}
+                catch{if(page.isConnected){const alert=notice('Payment status could not be refreshed yet. Do not start another deposit.','error');Object.assign(alert.style,{position:'fixed',top:'12px',left:'12px',right:'12px',zIndex:'10000'});page.append(alert);setTimeout(()=>alert.remove(),4500);}}
+                finally{busy=false;if(page.isConnected&&!terminal(current.status))addMoneyFlow.pollTimer=setTimeout(()=>poll(false),5000);}
+            };
+            draw();if(current?.id&&!terminal(current.status))addMoneyFlow.pollTimer=setTimeout(()=>poll(false),2500);
         }
 
         document.title = `${t(titleByScreen[screenId] || 'Add money')} · FAMIPAY`;
