@@ -694,7 +694,7 @@
                 photo.alt = translateText('Your profile photo');
                 photo.referrerPolicy = 'no-referrer';
                 photo.loading = 'eager';
-                photo.addEventListener('error', () => photo.replaceWith(mark), {once: true});
+                photo.addEventListener('error', () => {mark.textContent=firstName().slice(0,1).toUpperCase()||'U';}, {once: true});
                 mark.replaceChildren(photo);
             }
             const info = element('div', null, 'fp-transfer-source-info');
@@ -917,18 +917,12 @@
             const total = element('strong', currency(state.amount), 'fp-transfer-review-total');
             const words = element('span', translateText('Review the transfer details before proceeding.'), 'fp-transfer-review-words');
             sheet.append(total);
-            const summary = element('section', null, 'fp-transfer-summary-card');
-            const recipient = element('div', null, 'fp-transfer-summary-recipient');
-            recipient.append(element('strong', 'To ' + state.recipient), element('span', (state.bank || '') + ' · ' + state.account));
-            summary.append(recipient);
-            [['Amount', currency(state.amount)], ['Transfer fee', internal ? currency(0) : translateText('Unavailable')], ['VAT', internal ? currency(0) : translateText('Unavailable')]].forEach(([label, value]) => {
-                const row = element('div', null, 'fp-transfer-summary-row');
-                row.append(element('span', translateText(label)), element('strong', value));
-                summary.append(row);
-            });
-            const totalRow = element('div', null, 'fp-transfer-summary-total');
-            totalRow.append(element('strong', translateText('Total debit')), element('strong', internal ? currency(state.amount) : translateText('Unavailable')));
-            summary.append(totalRow); const wallet=walletCard(); sheet.append(summary,wallet);
+            const summary=element('section');summary.style.cssText='background:#f7f8f8;border-radius:14px;padding:14px';
+            const line=(label,value)=>{const row=element('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 0;font-size:13px';const l=element('span',translateText(label));l.style.color='#777';row.append(l,value);summary.append(row);};
+            line('Account Number',element('strong',state.account));
+            const name=element('span');name.style.cssText='display:flex;align-items:center;gap:6px;text-align:end';const av=element('span',state.recipient.split(/\s+/).slice(0,2).map(x=>x[0]).join(''));av.style.cssText='width:25px;height:25px;border-radius:50%;background:#e0f4e9;color:#00865f;display:grid;place-items:center;overflow:hidden;flex-shrink:0;font-size:10px';const photo=safePhoto(state.recipientProfile?.avatar_url||'');if(photo){const img=document.createElement('img');img.src=photo;img.style.cssText='width:100%;height:100%;object-fit:cover';img.onerror=()=>img.remove();av.append(img);}name.append(av,element('strong',state.recipient));line('Name',name);line('Amount',element('strong',currency(state.amount)));line('Transfer fee',element('strong',internal?translateText('Free'):translateText('Unavailable')));
+            const method=element('p',translateText('Payment Method'));method.style.cssText='color:#888;margin:23px 0 16px';
+            const wallet=walletCard();wallet.style.cssText='background:#f7f8f8;border:0;border-radius:14px;padding:14px';wallet.querySelector('.fp-transfer-label')?.remove();const info=wallet.querySelector('.fp-transfer-source-info');info.replaceChildren(element('strong',translateText('Available balance')));const bal=wallet.querySelector('.fp-transfer-source-balance');bal.textContent=translateText('Loading');const walletBottom=element('div');walletBottom.style.cssText='display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #ddd;margin-top:16px;padding-top:16px;color:#888;font-size:13px';const walletAmount=element('span',translateText('FAMIPAY Wallet'));const add=makeButton('Add Money','',()=>{sheet.close();navigate('add-money');});add.style.cssText='border:0;background:none;color:#00865f;padding:8px';walletBottom.append(walletAmount,add);const warning=element('p');warning.style.cssText='color:#ce2451;margin:12px 0 0';wallet.append(warning,walletBottom);sheet.append(summary,method,wallet);
             const narration = element('section', null, 'fp-transfer-narration');
             narration.append(element('span', translateText('Narration'), 'fp-transfer-label'));
             const note = document.createElement('textarea');
@@ -949,7 +943,7 @@
                 d.addEventListener('close',()=>{d.remove();after?.();},{once:true});document.body.append(d);d.showModal();
             };
             const busy=(b,on,label)=>{b.disabled=on;b.replaceChildren();if(on){const spin=element('span');spin.style.cssText='display:inline-block;width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:middle;margin-inline-end:8px';spin.animate([{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}],{duration:700,iterations:Infinity});b.append(spin);}b.append(document.createTextNode(translateText(label)));};
-            const payLabel='Pay '+currency(state.amount);
+            const payLabel='Pay';
             const pay=makeButton(payLabel,'fp-transfer-primary fp-transfer-pay',()=>{
                 if(!internal||!quote){popup('Payment unavailable','A confirmed payment quote is required.');return;}
                 if(!quote.sufficient_balance){popup('Insufficient balance','Your wallet does not have enough money.');return;}
@@ -969,13 +963,14 @@
                 d.append(element('h3',translateText('Authorize payment')),element('p',currency(quote.total_debit)),pin,cancel,submit);
                 d.addEventListener('cancel',e=>{if(submit.disabled)e.preventDefault();});d.addEventListener('close',()=>{pin.value='';d.remove();},{once:true});document.body.append(d);d.showModal();pin.focus();
             });
-            sheet.append(pay);
+            pay.style.cssText='display:block;width:86%;margin:26px auto 4px;border-radius:32px;min-height:54px;font-size:18px';sheet.append(pay);
             if(!internal){pay.disabled=true;popup('Payment unavailable','External bank transfer is not connected yet.');return;}
-            const load=async()=>{busy(pay,true,'Checking payment');try{await window.Famina.ready;const q=await window.Famina.api('/transfers/quote',{method:'POST',background:true,body:{recipient_account_number:state.account,amount:Number(state.amount)}});
+            const load=async()=>{busy(pay,true,'Checking payment');try{await window.Famina.ready;const q=await window.Famina.api('/transfers/quote',{method:'POST',body:{recipient_account_number:state.account,amount:Number(state.amount)}});
                 if(!pay.isConnected)return;
                 if(q.recipient?.account_number!==state.account||q.recipient?.account_holder_name!==state.recipient||q.amount!==Number(state.amount)||q.fee!==0||q.total_debit!==q.amount)throw Error('Payment details changed. Recheck the recipient.');
-                quote=q;wallet.querySelector('.fp-transfer-source-balance').textContent=currency(q.available);busy(pay,false,payLabel);if(!q.sufficient_balance){pay.disabled=true;const warning=element('p',translateText('Insufficient balance'));warning.style.color='#c62828';wallet.append(warning,makeButton('Add Money','fp-transfer-secondary',()=>{sheet.close();navigate('add-money');}));}
-            }catch(e){if(!pay.isConnected)return;busy(pay,false,'Retry');pay.disabled=true;const retry=makeButton('Retry','fp-transfer-secondary',()=>{retry.remove();load();});sheet.append(retry);popup('Payment unavailable',e?.message||'Unable to load payment details.');}};
+                if(!Number.isSafeInteger(q.available)||q.available<0)throw Error('Wallet balance unavailable.');
+                quote=q;bal.textContent=currency(q.available);walletAmount.textContent=translateText('Wallet')+' ('+currency(q.available)+')';busy(pay,false,payLabel);pay.disabled=!q.sufficient_balance;warning.textContent=q.sufficient_balance?'':translateText('Insufficient balance');
+            }catch(e){if(!pay.isConnected)return;quote=null;bal.textContent=translateText('Unavailable');busy(pay,false,payLabel);pay.disabled=true;popup('Payment unavailable',e?.message||'Unable to load payment details.',()=>{if(sheet.open)sheet.close();});}};
             load();
         };
         function render() {
