@@ -917,6 +917,7 @@
             root.append(continueButton);
         };
         const renderReview = () => {
+            const internal=state.bank==='FAMIPAY'; let quote=null;
             const top = element('div', null, 'fp-transfer-review-top');
             top.append(makeButton('Back', 'fp-transfer-back-link', () => go(2)), element('strong', translateText('Confirm payment')), makeButton('Cancel', 'fp-transfer-cancel-link', () => go(0)));
             root.append(top);
@@ -927,14 +928,14 @@
             const recipient = element('div', null, 'fp-transfer-summary-recipient');
             recipient.append(element('strong', 'To ' + state.recipient), element('span', (state.bank || '') + ' · ' + state.account));
             summary.append(recipient);
-            [['Amount', currency(state.amount)], ['Transfer fee', 'Shown after provider quote'], ['VAT', 'Shown after provider quote']].forEach(([label, value]) => {
+            [['Amount', currency(state.amount)], ['Transfer fee', internal ? currency(0) : translateText('Unavailable')], ['VAT', internal ? currency(0) : translateText('Unavailable')]].forEach(([label, value]) => {
                 const row = element('div', null, 'fp-transfer-summary-row');
                 row.append(element('span', translateText(label)), element('strong', value));
                 summary.append(row);
             });
             const totalRow = element('div', null, 'fp-transfer-summary-total');
-            totalRow.append(element('strong', translateText('Total debit')), element('strong', currency(state.amount) + ' + fees'));
-            summary.append(totalRow); root.append(summary, walletCard());
+            totalRow.append(element('strong', translateText('Total debit')), element('strong', internal ? currency(state.amount) : translateText('Unavailable')));
+            summary.append(totalRow); const wallet=walletCard(); root.append(summary,wallet);
             const narration = element('section', null, 'fp-transfer-narration');
             narration.append(element('span', translateText('Narration'), 'fp-transfer-label'));
             const note = document.createElement('textarea');
@@ -949,23 +950,40 @@
                 }));
             });
             narration.append(chips); root.append(narration);
-            const recurring = element('label', null, 'fp-transfer-recurring');
-            const recurringInput = document.createElement('input');
-            recurringInput.type = 'checkbox'; recurringInput.checked = state.recurring;
-            recurringInput.addEventListener('change', () => { state.recurring = recurringInput.checked; });
-            recurring.append(element('span', translateText('Make this a recurring payment')), recurringInput);
-            root.append(recurring);
-            const pay = makeButton('Pay ' + currency(state.amount), 'fp-transfer-primary fp-transfer-pay', () => {
-                state.previewNotice = true;
-                let notice = root.querySelector('.fp-transfer-preview-notice');
-                if (!notice) {
-                    notice = element('div', null, 'fp-transfer-preview-notice');
-                    notice.append(element('strong', translateText('Payment not submitted')));
-                    notice.append(element('span', translateText('Live recipient verification, provider fees and secure payment authorization are not connected yet. No money has been moved.')));
-                    root.append(notice);
-                }
+            const popup=(title,message,after)=>{
+                const d=document.createElement('dialog');d.style.cssText='border:0;border-radius:18px;padding:24px;width:min(88vw,360px);background:white;color:#173c30;text-align:center;box-sizing:border-box';
+                d.append(element('h3',translateText(title)),element('p',translateText(message)),makeButton('OK','fp-transfer-primary',()=>d.close()));
+                d.addEventListener('close',()=>{d.remove();after?.();},{once:true});document.body.append(d);d.showModal();
+            };
+            const busy=(b,on,label)=>{b.disabled=on;b.replaceChildren();if(on){const spin=element('span');spin.style.cssText='display:inline-block;width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:middle;margin-inline-end:8px';spin.animate([{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}],{duration:700,iterations:Infinity});b.append(spin);}b.append(document.createTextNode(translateText(label)));};
+            const payLabel='Pay '+currency(state.amount);
+            const pay=makeButton(payLabel,'fp-transfer-primary fp-transfer-pay',()=>{
+                if(!internal||!quote){popup('Payment unavailable','A confirmed payment quote is required.');return;}
+                if(!quote.sufficient_balance){popup('Insufficient balance','Your wallet does not have enough money.');return;}
+                const d=document.createElement('dialog');d.style.cssText='border:0;border-radius:18px;padding:24px;width:min(88vw,360px);background:white;color:#173c30;text-align:center;box-sizing:border-box';
+                const pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';pin.maxLength=6;pin.placeholder=translateText('Payment PIN');pin.style.cssText='width:100%;padding:14px;margin:16px 0;box-sizing:border-box';
+                const cancel=makeButton('Cancel','fp-transfer-secondary',()=>d.close());
+                const submit=makeButton('Confirm','fp-transfer-primary',async()=>{
+                    if(!/^\d{6}$/.test(pin.value)){popup('Payment PIN','Enter your six-digit payment PIN.');return;}
+                    const fingerprint=state.account+':'+state.amount;
+                    if(state.transferFingerprint!==fingerprint){state.transferKey=crypto.randomUUID();state.transferFingerprint=fingerprint;}
+                    busy(submit,true,'Processing');cancel.disabled=true;pin.disabled=true;
+                    try{const result=await window.Famina.api('/transfers',{method:'POST',background:true,headers:{'Idempotency-Key':state.transferKey},body:{recipient_account_number:state.account,amount:Number(state.amount),payment_pin:pin.value}});
+                        if(result?.transfer?.status!=='successful'||!result.transfer.id)throw Error('Transfer not confirmed. Check transaction history before retrying.');
+                        pin.value='';d.close();pay.disabled=true;popup('Transfer successful','Reference: '+result.transfer.id,()=>navigate('transaction-history'));
+                    }catch(e){pin.value='';popup('Transfer not confirmed',e?.message||'Check transaction history before retrying.');busy(submit,false,'Confirm');cancel.disabled=false;pin.disabled=false;}
+                });
+                d.append(element('h3',translateText('Authorize payment')),element('p',currency(quote.total_debit)),pin,cancel,submit);
+                d.addEventListener('cancel',e=>{if(submit.disabled)e.preventDefault();});d.addEventListener('close',()=>{pin.value='';d.remove();},{once:true});document.body.append(d);d.showModal();pin.focus();
             });
             root.append(pay);
+            if(!internal){pay.disabled=true;popup('Payment unavailable','External bank transfer is not connected yet.');return;}
+            const load=async()=>{busy(pay,true,'Checking payment');try{await window.Famina.ready;const q=await window.Famina.api('/transfers/quote',{method:'POST',background:true,body:{recipient_account_number:state.account,amount:Number(state.amount)}});
+                if(!pay.isConnected)return;
+                if(q.recipient?.account_number!==state.account||q.recipient?.account_holder_name!==state.recipient||q.amount!==Number(state.amount)||q.fee!==0||q.total_debit!==q.amount)throw Error('Payment details changed. Recheck the recipient.');
+                quote=q;wallet.querySelector('.fp-transfer-source-balance').textContent=currency(q.available);busy(pay,false,payLabel);
+            }catch(e){if(!pay.isConnected)return;busy(pay,false,'Retry');pay.disabled=true;const retry=makeButton('Retry','fp-transfer-secondary',()=>{retry.remove();load();});root.append(retry);popup('Payment unavailable',e?.message||'Unable to load payment details.');}};
+            load();
         };
         function render() {
             clear();
