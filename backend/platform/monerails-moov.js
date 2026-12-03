@@ -152,7 +152,16 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
     if (!response.ok) {
       const status = response.status === 429 ? 429 : response.status >= 500 ? 503 : response.status;
       const code = typeof payload?.error?.code === 'string' ? payload.error.code : 'provider_error';
-      throw new ApiError(status, `Mobile money provider request failed (${code}).`);
+      const safeCode = /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(code) ? code : 'provider_error';
+      const field = payload?.error?.field || payload?.error?.param;
+      const requestId = response.headers?.get?.('x-request-id');
+      console.warn('Monerails mobile money rejection', {
+        status, method, endpoint: path.split('?')[0].replace(/\/[0-9a-f-]{36}$/i, '/:id'),
+        code: safeCode,
+        field: typeof field === 'string' && /^[a-zA-Z_][a-zA-Z0-9_.]{0,63}$/.test(field) ? field : undefined,
+        requestId: typeof requestId === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(requestId) ? requestId : undefined,
+      });
+      throw new ApiError(status, 'Mobile money provider request failed.');
     }
     return payload;
   }
