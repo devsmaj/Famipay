@@ -4372,7 +4372,17 @@
                 content.append(pinBoxRow);
                 let enteredPin = '';
                 const pinError = element('div', null, 'fp-add-money-message');
-                content.append(pinError);
+                Object.assign(pinError.style,{position:'fixed',top:'max(12px, env(safe-area-inset-top))',left:'12px',right:'12px',zIndex:'2147483647',pointerEvents:'none'});
+                pinError.setAttribute('role','alert');
+                page.append(pinError);
+                let feedbackTimer;
+                const showPinFeedback=(message,kind='info')=>{
+                    clearTimeout(feedbackTimer);
+                    const banner=notice(message,kind);
+                    Object.assign(banner.style,{boxShadow:'0 5px 20px #0002',pointerEvents:'auto'});
+                    pinError.replaceChildren(banner);
+                    if(kind==='error')feedbackTimer=setTimeout(()=>pinError.replaceChildren(),6000);
+                };
                 const keypad = element('div', null, 'fp-add-money-keypad');
                 const updatePin = () => {
                     boxes.forEach((box, index) => {
@@ -4410,7 +4420,7 @@
                     const paymentPin = enteredPin;
                     enteredPin = '';
                     updatePin();
-                    pinError.replaceChildren(notice('Authorizing payment…'));
+                    showPinFeedback('Authorizing payment…');
                     try {
                         const result = await window.Famina.api(`/payments/${encodeURIComponent(addMoneyFlow.intent.id)}/authorize`, {
                             method: 'POST',
@@ -4425,7 +4435,7 @@
                             navigate('process-deposit');
                         }
                     } catch (error) {
-                        pinError.replaceChildren(notice(error?.message || 'Payment authorization failed. No success has been confirmed.', 'error'));
+                        showPinFeedback(error?.message || 'Payment authorization failed. No success has been confirmed.', 'error');
                     } finally {
                         busy = false;
                         updatePin();
