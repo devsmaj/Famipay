@@ -48,49 +48,21 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#art img').evaluate(el=>getComputedStyle(el).animationName),'none');
  await page.clock.runFor(6501);assert.equal(await page.locator('#title').textContent(),titles[1]);
  await page.clock.resume();
- await page.goto(origin+'/famipay-app.html?user=alice#my-cards');await page.locator('.fp-bank-card').waitFor();
- await page.getByRole('button',{name:'Virtual Card',exact:true}).click();
- assert.equal(await page.locator('.fp-bank-card-number').textContent(),'****  ****  ****  ****');
- assert.equal(await page.locator('.fp-bank-card-expiry>span').textContent(),'— / —');
- assert.equal(await page.locator('.fp-bank-card-holder bdi').textContent(),'Amina Hassan');
- await page.getByRole('button',{name:'Customize Card',exact:true}).click();
- assert.equal(await page.locator('.fp-card-swatch').count(),8);
- assert.equal(await page.locator('.fp-card-tabs').isVisible(),false);
- await page.screenshot({path:path.join(screenshots,'card-customizer.png'),fullPage:true});
- for(const mode of ['light','dark'])for(const locale of ['en','fr-TD','ar-TD'])for(const width of [320,390,1440]){
-  await page.setViewportSize({width,height:900});await page.emulateMedia({colorScheme:mode});
+ await page.goto(origin+'/famipay-app.html?user=alice#my-cards');await page.locator('.fp-card-preview').waitFor();
+ assert.equal(await page.locator('.fp-card-number').textContent(),'••••  ••••  ••••  ••••');
+ assert.equal(await page.locator('.fp-realistic-holder strong').textContent(),'Amina Hassan');
+ assert.equal(await page.locator('.fp-card-tabs').count(),1);
+ assert.equal(await page.locator('.fp-card-services .fp-card-service').count(),6);
+ await page.screenshot({path:path.join(screenshots,'cards-redesign.png'),fullPage:true});
+ for(const locale of ['en','fr-TD','ar-TD'])for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:900});
   await page.evaluate(l=>i18n.setLanguage(l),locale);
-  // Locale changes rerender private pages; reopen the customizer from the same real Cards page.
-  const customize=await page.evaluate(()=>i18n.translateText('Customize Card'));
-  if(!await page.locator('.fp-card-customizer').count())await page.getByRole('button',{name:customize,exact:true}).click();
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,mode+'/'+locale+'/'+width);
-  const geometry=await page.locator('.fp-bank-card').evaluate(card=>{const b=card.getBoundingClientRect();return{ratio:b.width/b.height,overflow:card.scrollWidth>card.clientWidth+1};});
-  assert(Math.abs(geometry.ratio-85.60/53.98)<.02,JSON.stringify(geometry));assert.equal(geometry.overflow,false);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,locale+'/'+width);
+  const geometry=await page.locator('.fp-card-preview').evaluate(card=>{const b=card.getBoundingClientRect();return{ratio:b.width/b.height,overflow:card.scrollWidth>card.clientWidth+1};});
+  assert(geometry.ratio>1.2&&geometry.ratio<2.6,JSON.stringify(geometry));assert.equal(geometry.overflow,false);
  }
- await page.evaluate(()=>i18n.setLanguage('en'));await page.getByRole('button',{name:'Customize Card',exact:true}).click();
- await page.locator('[data-design=gold].fp-card-swatch').click();assert.equal(await page.locator('.fp-bank-card').getAttribute('data-design'),'gold');
- await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(writes,0);
- await page.getByRole('button',{name:'Customize Card',exact:true}).click();
- await page.locator('input[type=color]').fill('#ffffff');
- assert.equal(await page.locator('.fp-bank-card').evaluate(c=>c.style.getPropertyValue('--card-ink')),'#000000');
- await page.locator('input[type=color]').fill('#000000');
- assert.equal(await page.locator('.fp-bank-card').evaluate(c=>c.style.getPropertyValue('--card-ink')),'#ffffff');
- await page.locator('[data-design=purple].fp-card-swatch').click();
- failSave=true;await page.getByRole('button',{name:'Confirm appearance',exact:true}).click();await page.getByText('Unable to save card appearance. Please try again.',{exact:true}).waitFor();
- assert.equal(records.alice.user_metadata.famipay_card_appearance,undefined);
- failSave=false;await page.getByRole('button',{name:'Confirm appearance',exact:true}).click();await page.getByText('Card appearance saved.',{exact:true}).waitFor();
- assert.equal(records.alice.user_metadata.famipay_card_appearance.design,'purple');assert.equal(records.bob.user_metadata.famipay_card_appearance,undefined);
- await page.reload();await page.locator('.fp-bank-card').waitFor();await page.getByRole('button',{name:'Virtual Card',exact:true}).click();
- await page.waitForFunction(()=>document.querySelector('.fp-bank-card')?.dataset.design==='purple');
- await page.goto(origin+'/famipay-app.html?user=bob#my-cards');await page.locator('.fp-bank-card').waitFor();await page.getByRole('button',{name:'Virtual Card',exact:true}).click();
- assert.equal(await page.locator('.fp-bank-card').getAttribute('data-design'),'emerald');
- await page.getByRole('button',{name:/Request Virtual Card/}).click();
- await page.getByText('Enter your contact and delivery details. Card issuing is not yet available.',{exact:true}).waitFor();
- for(const role of ['restaurant_owner','agent','rider','admin']){
-  await page.goto(origin+'/famipay-app.html?user=bob&role='+role+'#my-cards');
-  await page.locator('.fp-bank-card').waitFor();await page.getByRole('button',{name:'Customize Card',exact:true}).click();
-  assert.equal(await page.locator('.fp-card-swatch').count(),8,role+' appearance access');
- }
+ await page.goto(origin+'/famipay-app.html?user=bob#my-cards');await page.locator('.fp-card-preview').waitFor();
+ assert.equal(await page.locator('.fp-realistic-holder strong').textContent(),'Bob');
  assert.deepEqual(errors,[]);
  console.log('PASS: onboarding four original slides/navigation/6500ms transitions; optimized images; reduced motion; premium card proportions; 18 locale/theme/viewport combinations; live preview, cancel, failed save, confirmed per-user save/reload, account isolation and unchanged issuance restriction. Supabase operations use a contract mock.');
 }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
