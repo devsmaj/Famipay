@@ -1444,12 +1444,25 @@
                 const cardMessages={
                   card_issued:['Your virtual card is ready.','Votre carte virtuelle est prête.','بطاقتك الافتراضية جاهزة.'],
                   card_pending:['Your virtual card request is pending.','Votre demande de carte virtuelle est en attente.','طلب بطاقتك الافتراضية قيد الانتظار.'],
+                  cardholder_verified:['Your identity was verified by the card issuer.','Votre identité a été vérifiée par l’émetteur de la carte.','تم التحقق من هويتك من جهة إصدار البطاقة.'],
+                  cardholder_rejected:['The card issuer could not verify your identity.','L’émetteur de la carte n’a pas pu vérifier votre identité.','تعذّر على جهة إصدار البطاقة التحقق من هويتك.'],
+                  cardholder_pending:['Your card identity review is pending.','La vérification de votre identité par l’émetteur est en attente.','التحقق من هويتك لدى جهة إصدار البطاقة قيد الانتظار.'],
                   card_failed:['Your virtual card request was unsuccessful.','Votre demande de carte virtuelle a échoué.','لم ينجح طلب بطاقتك الافتراضية.'],
                   card_terminated:['Your virtual card has been closed.','Votre carte virtuelle a été clôturée.','تم إغلاق بطاقتك الافتراضية.'],
                   card_frozen:['Your virtual card has been frozen.','Votre carte virtuelle a été bloquée.','تم تجميد بطاقتك الافتراضية.'],
                   card_unfrozen:['Your virtual card has been unfrozen.','Votre carte virtuelle a été débloquée.','تم إلغاء تجميد بطاقتك الافتراضية.'],
+                  card_freeze_pending:['Your card freeze request is awaiting issuer confirmation.','La mise en blocage de la carte attend la confirmation de l’émetteur.','طلب تجميد البطاقة بانتظار تأكيد جهة الإصدار.'],
+                  card_unfreeze_pending:['Your card unfreeze request is awaiting issuer confirmation.','La réactivation de la carte attend la confirmation de l’émetteur.','طلب إلغاء تجميد البطاقة بانتظار تأكيد جهة الإصدار.'],
                   card_funding_success:['Your virtual card funding succeeded.','Votre carte virtuelle a été rechargée.','تم شحن بطاقتك الافتراضية بنجاح.'],
-                  card_withdrawal_success:['Your virtual card withdrawal succeeded.','Le retrait de votre carte virtuelle a réussi.','تم السحب من بطاقتك الافتراضية بنجاح.']
+                  card_funding_failed:['Your card funding failed. Any wallet reservation was released.','Le rechargement de la carte a échoué. Les fonds réservés ont été libérés.','فشل شحن البطاقة وتم تحرير المبلغ المحجوز من المحفظة.'],
+                  card_funding_pending:['Your card funding is awaiting issuer confirmation.','Le rechargement attend la confirmation de l’émetteur.','شحن البطاقة بانتظار تأكيد جهة الإصدار.'],
+                  card_transaction_pending:['A card transaction is awaiting issuer confirmation.','Une transaction par carte attend la confirmation de l’émetteur.','معاملة البطاقة بانتظار تأكيد جهة الإصدار.'],
+                  card_withdrawal_success:['Your virtual card withdrawal succeeded.','Le retrait de votre carte virtuelle a réussi.','تم السحب من بطاقتك الافتراضية بنجاح.'],
+                  card_withdrawal_failed:['Your card withdrawal failed.','Le retrait de la carte a échoué.','فشل السحب من البطاقة.'],
+                  card_withdrawal_pending:['Your card withdrawal is awaiting issuer confirmation.','Le retrait attend la confirmation de l’émetteur.','السحب من البطاقة بانتظار تأكيد جهة الإصدار.'],
+                  card_transaction:['A card transaction was confirmed by the issuer.','Une transaction par carte a été confirmée par l’émetteur.','أكدت جهة الإصدار معاملة البطاقة.'],
+                  card_transaction_failed:['A card transaction was declined.','Une transaction par carte a été refusée.','رُفضت معاملة البطاقة.'],
+                  card_authorization_declined:['A card payment authorization was declined.','Une autorisation de paiement par carte a été refusée.','رُفض طلب تفويض الدفع بالبطاقة.']
                 };
                 Object.assign(cardMessages,{
                   mobile_money_pending:['Your mobile money payment is pending.','Votre paiement mobile est en attente.','دفعتك عبر الهاتف قيد الانتظار.'],
@@ -1670,19 +1683,22 @@
         let network='visa';
         let issuedCards=[],cardLoadState='loading';
         const selectedCard=()=>issuedCards.find(c=>c.network===network&&['active','frozen','pending'].includes(c.status));
-        async function refreshCards(){const account=window.Famina?.user?.id;try{await window.Famina.ready;const result=await window.Famina.api('/cards',{background:true});if(!page.isConnected||account!==window.Famina?.user?.id)return;if(!Array.isArray(result.cards))throw Error('Invalid card list');issuedCards=result.cards;cardLoadState='ready';}catch(e){cardLoadState='error';}if(page.isConnected&&!header.hidden)draw();}
+        async function refreshCards(){try{await window.Famina.ready;const account=window.Famina?.user?.id;if(!account)throw new Error('Please sign in again.');const result=await window.Famina.api('/cards',{background:true});if(!page.isConnected||account!==window.Famina?.user?.id)return;if(!Array.isArray(result.cards))throw Error('Invalid card list');issuedCards=result.cards;cardLoadState='ready';}catch(e){cardLoadState='error';}if(page.isConnected&&!header.hidden)draw();}
         page.addEventListener('famipay-card-refresh',refreshCards);
         let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
         const holder=()=>profileDisplayName();
         const services=[
             ['Fund','plus','fund'],['Withdraw','download','withdraw'],['Freeze','snowflake','freeze'],['Details','eye','details'],['Transactions','receipt','transactions']
         ];
+        let sensitiveTimeout,clearSensitiveDetails;
         function operationScreen(id){
+            if(clearSensitiveDetails)clearSensitiveDetails();
             header.hidden=true;content.replaceChildren();
             const detail=element('section',null,'fp-card-detail fp-operation-screen');
             const t=s=>translateText(s);
+            const usdMoney=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(cents)/100);
             const button=(label,fn,secondary=false)=>{const b=element('button',t(label),secondary?'fp-op-secondary':'fp-card-submit');b.type='button';b.onclick=fn;return b;};
-            const home=()=>{if(id==='settings'){operationScreen('details');return;}header.hidden=false;draw();};
+            const home=()=>{if(clearSensitiveDetails)clearSensitiveDetails();if(id==='settings'){operationScreen('details');return;}header.hidden=false;draw();};
             const titles={fund:'Fund card',withdraw:'Withdraw funds',freeze:'Freeze card',details:'Card details',transactions:'Card transactions',apply:'Virtual card application',settings:'Card Settings'};
             const icon=(name)=>{const e=element('span',null,'fp-op-icon');const paths={wallet:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6v5h6"/>',card:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/>',receipt:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',shield:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM9 12l2 2 4-4"/>',back:'<path d="m12 5-7 7 7 7M5 12h15"/>',user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',check:'<path d="m5 12 4 4L19 6"/>'};e.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';return e;};
             const route=(name,label,value,sub)=>{const e=element('div',null,'fp-op-route');const info=element('div');info.append(element('small',t(label)),element('strong',value));if(sub)info.append(element('small',sub));e.append(icon(name),info);return e;};
@@ -1690,19 +1706,145 @@
             const body=element('div',null,'fp-op-body');detail.append(body);content.append(detail);
             const panel=()=>element('div',null,'fp-op-panel');
             const row=(label,value)=>{const e=element('div',null,'fp-op-row');e.append(element('span',t(label)),element('strong',value));return e;};
+            let securePayload=null,sensitivePanel=null;
+            const clearDetails=()=>{
+                if(sensitiveTimeout){clearTimeout(sensitiveTimeout);sensitiveTimeout=null;}
+                if(securePayload){for(const key of Object.keys(securePayload))securePayload[key]='';securePayload=null;}
+                if(sensitivePanel?.isConnected)sensitivePanel.replaceChildren(row('Cardholder',''),row('Card number','•••• •••• •••• ••••'),row('Expiry date','•• / ••'),row('CVV','•••'),row('Currency','USD'),row('Card status',t(selectedCard()?.status||'Unavailable')));
+                sensitivePanel=null;
+                if(clearSensitiveDetails===clearDetails)clearSensitiveDetails=null;
+            };
+            clearSensitiveDetails=clearDetails;
             const notice=msg=>element('div',t(msg),'fp-card-notice');
             const unavailable='An issued card and connected card provider are required. No money will be moved.';
             const cardName=network==='visa'?'Visa':'Mastercard';
             const progress=n=>{const p=element('div',null,'fp-op-progress');['Amount','Review','Authorize'].forEach((label,i)=>{if(i)p.append(element('i'));const step=element('span',null,i<n?'active':'');step.append(element('b',String(i+1)),element('small',t(label)));p.append(step);});return p;};
             if(id==='fund'||id==='withdraw'){
-                const fund=id==='fund',currency=fund?'FCFA':'USD';let amount='';
-                function entry(){body.replaceChildren(progress(1));const source=panel();source.append(route(fund?'wallet':'card','From',fund?'FAMIPAY Wallet':cardName,t('Available balance')+': '+t('Unavailable')),element('div',null,'fp-op-connector'),route(fund?'card':'wallet','To',fund?cardName+' · USD':'FAMIPAY Wallet · FCFA'));const inputPanel=panel();const label=element('label',t('Enter amount'),'fp-card-field');const input=document.createElement('input');input.type='number';input.inputMode='decimal';input.min=fund?'1':'0.01';input.step=fund?'1':'0.01';input.placeholder='0.00';input.value=amount;label.append(input);inputPanel.append(label,element('small',currency));const chips=element('div',null,'fp-op-chips');(fund?[3000,6000,12000]:[5,10,20]).forEach(v=>chips.append(button(String(v),()=>{input.value=String(v);},true)));inputPanel.append(chips);const dest=panel();dest.append(row('To',fund?cardName+' · USD':'FAMIPAY Wallet · FCFA'));const feedback=element('p',null,'fp-card-feedback');feedback.setAttribute('role','status');body.append(source,inputPanel,notice(unavailable),feedback,button('Continue',()=>{if(!input.checkValidity()||!Number.isFinite(Number(input.value))||Number(input.value)<=0){feedback.textContent=t('Enter a valid amount.');return;}amount=input.value;review();}));}
-                function review(){body.replaceChildren(progress(2));const summary=panel();summary.append(row('Amount',amount+' '+currency),row('From',fund?'FAMIPAY Wallet':cardName),row('To',fund?cardName:'FAMIPAY Wallet'),row('Exchange rate',t('Unavailable')),row('Fees',t('Unavailable')),row('You receive',t('Unavailable')),row('Total debit',t('Unavailable')));body.append(summary,notice('A verified provider quote is required before payment authorization.'),(()=>{const b=button('Confirm payment',()=>{});b.disabled=true;return b;})(),button('Back to amount',entry,true));}
+                const fund=id==='fund';let amount='',quote=null,quoteKey=null,pollTimer=null;
+                const feedback=element('p',null,'fp-card-feedback');feedback.setAttribute('role','status');
+                const clearPoll=()=>{if(pollTimer)clearTimeout(pollTimer);pollTimer=null;};
+                function entry(){
+                    clearPoll();body.replaceChildren(progress(1));
+                    const current=selectedCard();
+                    const source=panel();
+                    source.append(route(fund?'wallet':'card','From',fund?'FAMIPAY Wallet':cardName,fund?t('Balance loads securely from your sandbox wallet.'):current?usdMoney(current.balance_minor):t('Unavailable')),element('div',null,'fp-op-connector'),route(fund?'card':'wallet','To',fund?cardName+' · USD':'FAMIPAY Wallet · XAF',fund&&current?usdMoney(current.balance_minor):''));
+                    const inputPanel=panel(),label=element('label',t('Enter amount in FCFA'),'fp-card-field'),input=document.createElement('input');
+                    input.type='number';input.inputMode='numeric';input.min='100';input.step='1';input.placeholder='0';input.value=amount;input.required=true;
+                    label.append(input);inputPanel.append(label);
+                    const chips=element('div',null,'fp-op-chips');
+                    [5000,10000,25000,50000].forEach(value=>chips.append(button(value.toLocaleString()+' FCFA',()=>{input.value=String(value);amount=String(value);},true)));
+                    inputPanel.append(chips);
+                    feedback.textContent='';
+                    const continueButton=button('Get verified quote',async()=>{
+                        const xaf=Number(input.value);
+                        if(!Number.isSafeInteger(xaf)||xaf<100){feedback.textContent=t('Enter at least 100 XAF.');return;}
+                        if(!current){feedback.textContent=t('An active issued card is required.');return;}
+                        continueButton.disabled=true;feedback.textContent=t('Loading verified fees and exchange rate…');
+                        try{
+                            quoteKey=crypto.randomUUID();
+                            const result=await window.Famina.api('/cards/quote',{method:'POST',background:true,headers:{'Idempotency-Key':quoteKey},body:{card_id:current.id,direction:fund?'fund':'withdraw',xaf_amount:xaf}});
+                            if(result?.sandbox!==true||!result.quote?.id)throw Error('Verified sandbox quote unavailable.');
+                            quote=result.quote;amount=String(xaf);review();
+                        }catch(error){feedback.textContent=error.message||t('A verified rate and fee schedule are required.');continueButton.disabled=false;}
+                    });
+                    body.append(source,inputPanel,notice('Card funding and withdrawal use sandbox funds only.'),feedback,continueButton,button('Back to cards',home,true));
+                    if(fund)window.Famina.api('/wallet',{background:true}).then(wallet=>{if(body.isConnected&&wallet?.sandbox===true&&Number.isSafeInteger(Number(wallet.available)))source.firstElementChild.lastElementChild.textContent=t('Available balance')+': '+window.i18n?.formatCurrency(Number(wallet.available),'XAF');}).catch(()=>{});
+                }
+                function review(){
+                    body.replaceChildren(progress(2));
+                    const summary=panel(),usd=Number(quote.usd_cents),fee=Number(quote.famipay_fee_xaf),walletAmount=fund?Number(quote.xaf_amount):Number(quote.wallet_credit_xaf);
+                    summary.append(row('Amount',String(quote.xaf_amount)+' XAF'),row('Direction',fund?'FAMIPAY Wallet → '+cardName:cardName+' → FAMIPAY Wallet'),row('Verified rate',String(quote.exchange_rate_numerator)+' XAF / '+String(quote.exchange_rate_denominator)+' USD'),row('FAMIPAY fee',String(fee)+' XAF'),row('Issuer amount',usdMoney(usd)),row(fund?'Wallet reservation':'Wallet credit',String(walletAmount)+' XAF'),row('Quote expires',new Date(quote.expires_at).toLocaleString()));
+                    feedback.textContent='';
+                    const info=notice('Review the verified quote, then authorize with your payment PIN.');
+                    const pinLabel=element('label',t('Six-digit payment PIN'),'fp-card-field'),pinInput=document.createElement('input');
+                    pinInput.type='password';pinInput.inputMode='numeric';pinInput.autocomplete='off';pinInput.maxLength=6;pinInput.pattern='[0-9]{6}';pinInput.placeholder='••••••';pinInput.setAttribute('aria-label',t('Six-digit payment PIN'));pinLabel.append(pinInput);
+                    const authorize=button('Authorize sandbox operation',async()=>{
+                        if(!/^\d{6}$/.test(pinInput.value)){feedback.textContent=t('Enter your six-digit payment PIN.');return;}
+                        authorize.disabled=true;pinInput.disabled=true;feedback.textContent=t('Sending request to Monerails sandbox…');
+                        const operationKey=crypto.randomUUID();
+                        try{
+                            const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(quote.id)+'/authorize',{method:'POST',background:true,headers:{'Idempotency-Key':operationKey},body:{payment_pin:pinInput.value}});
+                            pinInput.value='';
+                            if(result?.sandbox!==true||!result.operation)throw Error('Provider operation status could not be verified.');
+                            await showOperationStatus(result.operation);
+                        }catch(error){pinInput.value='';feedback.textContent=error.message||t('Card operation could not be confirmed.');authorize.disabled=false;pinInput.disabled=false;}
+                    });
+                    authorize.disabled=true;pinInput.addEventListener('input',()=>{pinInput.value=pinInput.value.replace(/\D/g,'').slice(0,6);authorize.disabled=pinInput.value.length!==6;});
+                    body.append(summary,info,pinLabel,feedback,authorize,button('Back to amount',entry,true));
+                }
+                async function showOperationStatus(operation,attempt=0){
+                    if(!body.isConnected)return;
+                    body.replaceChildren(progress(3));
+                    const state=panel();state.append(element('h3',operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('Operation failed'):t('Awaiting provider confirmation')),row('Reference',operation.id),row('Status',t(operation.status||'pending')),row('Environment','SANDBOX'));
+                    body.append(state,notice('No wallet or card balance changes are shown as complete until the provider confirms them.'),feedback);
+                    if(operation.status==='successful'){
+                        feedback.textContent=t('Provider confirmed this operation.');
+                        window.dispatchEvent(new Event('famina-wallet-updated'));
+                        window.dispatchEvent(new Event('famina-notifications-updated'));
+                        await refreshCards();
+                        return;
+                    }
+                    if(operation.status==='failed'){feedback.textContent=t('The operation failed. Any wallet reservation was released.');return;}
+                    if(attempt>=12){feedback.textContent=t('Still waiting for Monerails. Your reserved funds remain protected; check again later.');body.append(button('Check status',async()=>{try{const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(operation.id),{background:true});await showOperationStatus(result.operation);}catch(error){feedback.textContent=error.message||t('Operation status unavailable.');}},true));return;}
+                    pollTimer=setTimeout(async()=>{try{const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(operation.id),{background:true});if(result?.operation)await showOperationStatus(result.operation,attempt+1);}catch(error){feedback.textContent=error.message||t('Operation status unavailable.');if(body.isConnected&&attempt<11)pollTimer=setTimeout(()=>showOperationStatus(operation,attempt+1),5000);else if(body.isConnected)body.append(button('Check status',async()=>{try{const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(operation.id),{background:true});await showOperationStatus(result.operation);}catch(retryError){feedback.textContent=retryError.message||t('Operation status unavailable.');}},true));}},5000);
+                }
                 entry();
             }else if(id==='freeze'){
-                const p=panel();p.append((()=>{const e=element('div',null,'fp-op-symbol');e.innerHTML='<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7"/></svg>';return e;})(),element('h3',t('Temporarily lock your card')),element('p',t('Prevent new card purchases until you choose to unfreeze it.')),row('Card',cardName),row('Current status',t('Not issued')));body.append(p,notice(unavailable),button('Back to cards',home,true));
+                const current=selectedCard(),action=current?.status==='frozen'?'unfreeze':'freeze',p=panel(),feedback=element('p',null,'fp-card-feedback');
+                p.append((()=>{const e=element('div',null,'fp-op-symbol');e.innerHTML='<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7"/></svg>';return e;})(),element('h3',t(action==='freeze'?'Temporarily lock your card':'Unfreeze your card')),element('p',t(action==='freeze'?'Prevent new card purchases until you choose to unfreeze it.':'Allow your card to make purchases again.')),row('Card',cardName),row('Current status',t(current?.status||'Not issued')));
+                if(current&&['active','frozen'].includes(current.status)){
+                    const pinLabel=element('label',t('Six-digit payment PIN'),'fp-card-field'),pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';pin.maxLength=6;pinLabel.append(pin);
+                    async function waitForStatus(operation,attempt=0){
+                        for(let i=attempt;i<12;i++){
+                            if(!body.isConnected)return;
+                            await new Promise(resolve=>setTimeout(resolve,5000));
+                            try{
+                                const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(operation.id),{background:true});
+                                if(result?.operation?.status==='successful'){
+                                    feedback.textContent=t(action==='freeze'?'Card frozen by the provider.':'Card unfrozen by the provider.');
+                                    submit.disabled=false;await refreshCards();window.dispatchEvent(new Event('famina-notifications-updated'));return;
+                                }
+                                if(result?.operation?.status==='failed'){
+                                    feedback.textContent=t('The provider did not complete this card status change.');submit.disabled=false;return;
+                                }
+                            }catch(error){feedback.textContent=error.message||t('Card status is still being verified.');}
+                        }
+                        if(body.isConnected){feedback.textContent=t('Card status is still being verified.');body.append(button('Check provider status',()=>waitForStatus(operation),true));}
+                    }
+                    const submit=button(action==='freeze'?'Freeze card':'Unfreeze card',async()=>{
+                        if(!/^\d{6}$/.test(pin.value)){feedback.textContent=t('Enter your six-digit payment PIN.');return;}
+                        submit.disabled=pin.disabled=true;
+                        try{const result=await window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/'+action,{method:'POST',background:true,headers:{'Idempotency-Key':crypto.randomUUID()},body:{payment_pin:pin.value}});pin.value='';if(!result?.sandbox)throw Error('Provider status was not confirmed.');if(result.operation&&['pending','reconciliation_required'].includes(result.operation.status)){feedback.textContent=t('Waiting for provider confirmation.');await waitForStatus(result.operation);return;}if(!result.card)throw Error('Provider status was not confirmed.');feedback.textContent=result.card.status==='frozen'?t('Card frozen by the provider.'):t('Card unfrozen by the provider.');submit.disabled=false;await refreshCards();window.dispatchEvent(new Event('famina-notifications-updated'));}
+                        catch(error){pin.value='';feedback.textContent=error.message||t('Card status could not be updated.');submit.disabled=pin.disabled=false;}
+                    });
+                    body.append(p,pinLabel,feedback,submit);
+                }else{feedback.textContent=t('An active issued card is required.');body.append(p,feedback);}
+                body.append(notice(unavailable),button('Back to cards',home,true));
             }else if(id==='details'){
-                const p=panel();p.append(row('Cardholder',holder()||t('Unavailable')),row('Card number',selectedCard()?.masked_number||'•••• •••• •••• ••••'),row('Expiry date','•• / ••'),row('CVV','•••'),row('Currency','USD'),row('Card status',t(selectedCard()?.status||'Unconfirmed')));body.append(p,notice('Secure authentication and an issued card are required to reveal card details.'),button('Card settings',()=>showDetail('settings'),true),button('Card support',()=>showDetail('support'),true));
+                const current=selectedCard(),p=panel(),feedback=element('p',null,'fp-card-feedback');
+                p.append(row('Cardholder',holder()||t('Unavailable')),row('Card number',current?.masked_number||'•••• •••• •••• ••••'),row('Expiry date','•• / ••'),row('CVV','•••'),row('Currency','USD'),row('Card status',t(current?.status||'Unconfirmed')));
+                if(current&&['active','frozen'].includes(current.status)){
+                    const pinLabel=element('label',t('Six-digit payment PIN'),'fp-card-field'),pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';pin.maxLength=6;pinLabel.append(pin);
+                    const reveal=button('Verify PIN and reveal details',async()=>{
+                        if(!/^\d{6}$/.test(pin.value)){feedback.textContent=t('Enter your six-digit payment PIN.');return;}
+                        reveal.disabled=pin.disabled=true;
+                        try{
+                            const result=await window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/details',{method:'POST',background:true,headers:{'Idempotency-Key':crypto.randomUUID()},body:{payment_pin:pin.value}});
+                            pin.value='';
+                            if(result?.sandbox!==true||!result.details?.number||!result.details?.cvc)throw Error('Issuer card details could not be confirmed.');
+                            const d=result.details;
+                            securePayload={number:String(d.number),cvc:String(d.cvc),exp_month:String(d.exp_month),exp_year:String(d.exp_year),cardholder_name:String(d.cardholder_name)};
+                            sensitivePanel=p;
+                            p.replaceChildren(row('Cardholder',securePayload.cardholder_name),row('Card number',securePayload.number),row('Expiry date',securePayload.exp_month.padStart(2,'0')+' / '+securePayload.exp_year),row('CVV',securePayload.cvc),row('Currency','USD'),row('Card status',t(current.status)));
+                            p.setAttribute('autocomplete','off');p.setAttribute('data-sensitive','true');
+                            sensitiveTimeout=setTimeout(()=>clearSensitiveDetails?.(),30000);
+                            feedback.textContent=t('Details are visible temporarily and will be cleared in 30 seconds.');
+                        }catch(error){pin.value='';feedback.textContent=error.message||t('Secure card details are unavailable.');}
+                        finally{reveal.disabled=pin.disabled=false;}
+                    });
+                    body.append(p,pinLabel,feedback,reveal,notice('Card details are retrieved directly from the issuer and automatically cleared.'));
+                }else body.append(p,notice('An active issued card is required to reveal secure details.'),feedback);
+                body.append(button('Back to cards',home,true));
              }else if(id==='settings'){
  const face=element('div',null,'fp-settings-card');const top=element('div',null,'fp-settings-card-row');top.append(icon('card'),element('strong',t('Virtual Card')),element('strong',cardName));face.append(top,element('strong','•••• •••• •••• ••••','fp-settings-number'),row('Card status',t(selectedCard()?.status||'Unconfirmed')));body.append(face);
  const paths={freeze:'<path d="M12 2v20M3 7l18 10M3 17 21 7"/>',limits:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/>',online:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',report:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM12 8v5M12 16h.01"/>',support:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H3zM17 13h4v7h-4z"/>',close:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>'};
@@ -1715,7 +1857,26 @@
                 if(window.FamipayVirtualCards?.renderApplication) window.FamipayVirtualCards.renderApplication(target);
                 else target.append(notice('Card application service unavailable. Refresh and try again.'));
             }else{
-                const p=panel();p.append(row('Available card balance',t('Unavailable')));const filters=element('div',null,'fp-op-chips');const empty=element('div',null,'fp-op-empty');const message=element('p',t('No card transactions available.'));empty.append(icon('receipt'),element('h3',t('No transactions yet')),message);['All','Purchases','Funding','Withdrawals','Refunds'].forEach(label=>filters.append(button(label,()=>{Array.from(filters.children).forEach(b=>b.classList.remove('active'));const selected=Array.from(filters.children).find(b=>b.textContent===t(label));if(selected)selected.classList.add('active');message.textContent=t('No card transactions available.');},true)));filters.firstElementChild.classList.add('active');body.append(p,filters,empty,button('Card support',()=>showDetail('support'),true));
+                const current=selectedCard(),list=panel(),feedback=element('p',null,'fp-card-feedback');
+                list.append(element('p',t('Loading verified card transactions…')));
+                async function loadTransactions(){
+                    if(!current){list.replaceChildren(element('p',t('An issued card is required to view transactions.')));return;}
+                    list.replaceChildren(element('p',t('Loading verified card transactions…')));feedback.textContent='';
+                    try{
+                        const result=await window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/transactions',{background:true});
+                        if(result?.sandbox!==true||!Array.isArray(result.transactions))throw Error('Verified transaction history unavailable.');
+                        list.replaceChildren();
+                        const header=panel();header.append(row('Current card balance',usdMoney(result.balance_minor)));list.append(header);
+                        if(!result.transactions.length)list.append(element('p',t('No card transactions have been recorded by the issuer.')));
+                        for(const tx of result.transactions){
+                            const item=panel(),signed=Number(tx.amount_minor);
+                            item.append(element('h3',tx.merchant_name||tx.transaction_type),row('Amount',usdMoney(Math.abs(signed))+(signed<0?' · debit':' · credit')),row('Status',t(tx.status)),row('Reference',tx.reference||tx.provider_transaction_id),row('Date',new Date(tx.occurred_at).toLocaleString()));
+                            item.append(element('small','SANDBOX · Monerails issuer history'));list.append(item);
+                        }
+                    }catch(error){list.replaceChildren(element('p',t('Card transactions could not be loaded.')));feedback.textContent=error.message||t('Issuer history is unavailable.');list.append(button('Retry',loadTransactions,true));}
+                }
+                body.append(list,feedback,button('Refresh transactions',loadTransactions,true),button('Card support',()=>showDetail('support'),true));
+                loadTransactions();
             }
             window.i18n?.updatePageTranslations();
         }

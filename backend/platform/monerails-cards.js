@@ -2,6 +2,10 @@
 const { ApiError } = require('./supabase');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[A-Za-z0-9._:-]{8,255}$/;
+const CARD_TRANSACTION_TYPES = new Set([
+ 'card_funding','card_withdrawal','card_payment','card_refund','card_reversal',
+ 'card_fee','card_fee_refund','card_issuing_fee','card_funding_reversal'
+]);
 function id(v){if(!UUID.test(v||''))throw new ApiError(400,'Invalid provider identifier.');return v;}
 function amount(v,min=1){if(!Number.isSafeInteger(v)||v<min||v>10000000)throw new ApiError(400,'Invalid USD cent amount.');return v;}
 function createMonerailsCardsAdapter({env=process.env,request=fetch}={}){
@@ -26,6 +30,8 @@ function createMonerailsCardsAdapter({env=process.env,request=fetch}={}){
   return {pending:res.status===202,data};
  }
  function card(r,expected){const d=r.data;if(d?.object!=='card'||d.livemode!==false||d.currency!=='USD'||d.type!=='customer'||!UUID.test(d.id||'')||!UUID.test(d.cardholder||'')||(expected&&d.id!==expected)||!['pending','active','frozen','failed','terminated'].includes(d.status)||!['visa','mastercard'].includes(d.network)||(d.balance===null?!['pending','failed','terminated'].includes(d.status):!Number.isSafeInteger(d.balance)||d.balance<0))throw new ApiError(502,'Unexpected card response.');return {pending:r.pending,id:d.id,cardholder:d.cardholder,status:d.status,network:d.network,balance:d.balance??0,currency:d.currency,last4:/^\d{4}$/.test(d.last4||'')?d.last4:null};}
+ function details(r,expected){const d=r.data;if(d?.object!=='card_details'||d.livemode!==false||d.card!==expected||!/^\d{12,19}$/.test(d.number||'')||!/^\d{3,4}$/.test(d.cvc||'')||!Number.isInteger(d.exp_month)||d.exp_month<1||d.exp_month>12||!Number.isInteger(d.exp_year)||d.exp_year<new Date().getUTCFullYear()||typeof d.cardholder_name!=='string'||!d.cardholder_name.trim())throw new ApiError(502,'Unexpected card details response.');return {number:d.number,cvc:d.cvc,exp_month:d.exp_month,exp_year:d.exp_year,cardholder_name:d.cardholder_name};}
+ function transaction(d,expectedCard){if(d?.object!=='transaction'||d.livemode!==false||d.card!==expectedCard||!UUID.test(d.id||'')||!CARD_TRANSACTION_TYPES.has(d.type)||!['pending','succeeded','failed','reversed'].includes(d.status)||!Number.isSafeInteger(d.amount)||d.currency!=='USD'||!Number.isFinite(Date.parse(d.created_at||'')))throw new ApiError(502,'Unexpected card transaction response.');return {id:d.id,type:d.type,status:d.status,amount:d.amount,currency:d.currency,merchant_name:typeof d.counterparty==='string'?d.counterparty.slice(0,120):typeof d.description==='string'?d.description.slice(0,120):null,occurred_at:new Date(d.created_at).toISOString()};}
  function holder(r,expected){const d=r.data;if(d?.object!=='cardholder'||d.livemode!==false||d.type!=='customer'||!UUID.test(d.id||'')||(expected&&expected!==d.id)||!['pending','in_review','verified','rejected'].includes(d.verification?.status))throw new ApiError(502,'Unexpected cardholder response.');return {id:d.id,status:d.verification.status,pending:r.pending};}
  return Object.freeze({enabled,
   async createCardholder(details,key){return holder(await call('/cardholders','POST',{...details,type:'customer'},key));},
@@ -47,6 +53,26 @@ function createMonerailsCardsAdapter({env=process.env,request=fetch}={}){
     throw new ApiError(503,'Issuer card list exceeds reconciliation limit.');
   },
   async getCard(cardId){return card(await call('/cards/'+id(cardId)),cardId);},
+  async getCardDetails(cardId){const cardIdValid=id(cardId);return details(await call('/cards/'+cardIdValid+'/details'),cardIdValid);},
+  normalizeCardTransaction(data,cardId){return transaction(data,id(cardId));},
+  async listCardTransactions(cardId){
+    const cardIdValid=id(cardId),transactions=[],seen=new Set();let cursor=null;
+    for(let page=0;page<10;page++){
+      const r=await call('/transactions?limit=100'+(cursor?'&starting_after='+encodeURIComponent(cursor):''));
+      const d=r.data;
+      if(d?.object!=='list'||!Array.isArray(d.data)||typeof d.has_more!=='boolean'||d.data.length>100)throw new ApiError(502,'Invalid issuer transaction list.');
+      for(const item of d.data){
+        if(item?.card!==cardIdValid)continue;
+        const tx=transaction(item,cardIdValid);
+        if(!seen.has(tx.id)){seen.add(tx.id);transactions.push(tx);}
+      }
+      if(!d.has_more)return transactions;
+      if(!d.data.length)throw new ApiError(502,'Invalid issuer transaction pagination.');
+      cursor=d.data[d.data.length-1]?.id;
+      if(!UUID.test(cursor||''))throw new ApiError(502,'Invalid issuer transaction cursor.');
+    }
+    throw new ApiError(503,'Issuer transaction history exceeds reconciliation limit.');
+  },
   async fund(cardId,cents,key){return card(await call('/cards/'+id(cardId)+'/fund','POST',{amount:amount(cents)},key),cardId);},
   async withdraw(cardId,cents,key){return card(await call('/cards/'+id(cardId)+'/withdraw','POST',{amount:amount(cents)},key),cardId);},
   async freeze(cardId,key){return card(await call('/cards/'+id(cardId)+'/freeze','POST',{},key),cardId);},

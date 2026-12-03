@@ -16,19 +16,75 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
   if(!app||!db)throw new TypeError('Express app and database adapter are required.');
   const router=express.Router();
   const notifications=createNotificationService(db);
-  async function notify(user,event,reference,params={},dedupe=reference){
+  async function notify(user,event,reference,params={},dedupe=reference,strict=false){
     try{await notifications.create({customerId:user,category:'transaction',eventType:event,translationKey:'notifications.cards.'+event,params,relatedReference:reference,dedupeKey:'card:'+user+':'+event+':'+dedupe});}
-    catch(e){console.warn('Card notification persistence failed',{event,status:Number(e?.status)||500});}
+    catch(e){console.warn('Card notification persistence failed',{event,status:Number(e?.status)||500});if(strict)throw e;}
   }
   const provider=createMonerailsCardsAdapter({env,request:fetchImpl});
   const enabled=env.MONERAILS_MODE==='test'&&env.FAMIPAY_SANDBOX_CARDS==='true'&&provider.enabled&&env.SUPABASE_SERVICE_ROLE_KEY;
   const run=fn=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
   const requireEnabled=()=>{if(!enabled)throw new ApiError(503,'Virtual card sandbox is not enabled.');};
   const key=req=>{const value=req.get('Idempotency-Key');if(typeof value!=='string'||!IDEM.test(value))throw new ApiError(400,'A unique idempotency key is required.');return value;};
-  router.use(async(req,res,next)=>{try{if(req.user?.id&&req.token){if(!['customer','admin'].includes(req.user.role))throw new ApiError(403,'Access denied.');return next();}const token=/^Bearer (\S+)$/.exec(req.headers.authorization||'')?.[1];if(!token)throw new ApiError(401,'Please sign in.');const firebaseConfigured=Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON||env.FIREBASE_USE_APPLICATION_DEFAULT==='true'||env.GOOGLE_APPLICATION_CREDENTIALS);if(firebaseConfigured&&token.split('.').length===3){const auth=await authenticateFirebase(token,{env,db});req.user=auth.profile;req.token=auth.supabaseToken;}else{req.user=await db.authenticate(token);req.token=token;}if(!['customer','admin'].includes(req.user.role))throw new ApiError(403,'Access denied.');next();}catch(e){next(e);}});
+  router.use(async(req,res,next)=>{try{if(req.method==='POST'&&req.path==='/webhook')return next();if(req.user?.id&&req.token){if(!['customer','admin'].includes(req.user.role))throw new ApiError(403,'Access denied.');return next();}const token=/^Bearer (\S+)$/.exec(req.headers.authorization||'')?.[1];if(!token)throw new ApiError(401,'Please sign in.');const firebaseConfigured=Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON||env.FIREBASE_USE_APPLICATION_DEFAULT==='true'||env.GOOGLE_APPLICATION_CREDENTIALS);if(firebaseConfigured&&token.split('.').length===3){const auth=await authenticateFirebase(token,{env,db});req.user=auth.profile;req.token=auth.supabaseToken;}else{req.user=await db.authenticate(token);req.token=token;}if(!['customer','admin'].includes(req.user.role))throw new ApiError(403,'Access denied.');next();}catch(e){next(e);}});
   async function ownCard(req){if(!UUID.test(req.params.id||''))throw new ApiError(400,'Invalid card identifier.');const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&id=eq.${req.params.id}&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&limit=1`,null,true);if(!rows?.[0])throw new ApiError(404,'Card was not found.');return rows[0];}
   async function ownHolder(user){const rows=await db.rows('famipay_cardholders',`select=id,customer_id,provider_cardholder_id,status,provider_status,identity_consent_at,identity_consent_reference&customer_id=eq.${encodeURIComponent(user)}&environment=eq.test&limit=1`,null,true);return rows?.[0]||null;}
-  async function storeCard(user,holder,card){if(!CARD_STATUSES.has(card.status)||!Number.isSafeInteger(card.balance)||card.balance<0)throw new ApiError(502,'Provider returned invalid card state.');const saved=await db.rpc('famipay_card_store_card',{p_customer:user,p_cardholder:holder.id,p_provider_card:card.id,p_network:card.network,p_status:card.status,p_masked:card.last4?'•••• •••• •••• '+card.last4:null,p_balance:card.balance,p_payload:{pending:card.pending===true}},null,true);await notify(user,({active:'card_issued',pending:'card_pending',failed:'card_failed',terminated:'card_terminated',frozen:'card_frozen'})[card.status],card.id,{last4:card.last4||''});return saved;}
+  async function storeCard(user,holder,card){if(!CARD_STATUSES.has(card.status)||!Number.isSafeInteger(card.balance)||card.balance<0)throw new ApiError(502,'Provider returned invalid card state.');const saved=await db.rpc('famipay_card_store_card',{p_customer:user,p_cardholder:holder.id,p_provider_card:card.id,p_network:card.network,p_status:card.status,p_masked:card.last4?'•••• •••• •••• '+card.last4:null,p_balance:card.balance,p_payload:{pending:card.pending===true}},null,true);await notify(user,({active:'card_issued',pending:'card_pending',failed:'card_failed',terminated:'card_terminated',frozen:'card_frozen'})[card.status],card.id,{last4:card.last4||''},card.id,true);return saved;}
+  const providerCardRow=async providerId=>(await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,status,balance_minor&provider_card_id=eq.${encodeURIComponent(providerId)}&environment=eq.test&limit=1`,null,true))?.[0]||null;
+  const scrub=(value)=>Array.isArray(value)?value.map(scrub):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([key])=>!['number','pan','card_number','cvc','cvv','pin','security_code'].includes(key.toLowerCase())).map(([key,item])=>[key,scrub(item)])):value;
+  const transactionEvent=tx=>{
+    const operation=tx.type==='card_funding'?'card_funding':tx.type==='card_withdrawal'?'card_withdrawal':null;
+    if(operation&&tx.status==='succeeded')return operation+'_success';
+    if(operation&&tx.status==='failed')return operation+'_failed';
+    if(operation&&tx.status==='pending')return operation+'_pending';
+    return tx.status==='failed'?'card_transaction_failed':tx.status==='pending'?'card_transaction_pending':'card_transaction';
+  };
+  async function persistTransactions(user,card,transactions,webhookType=null){
+    if(!transactions.length)return;
+    const records=transactions.map(tx=>({card_id:card.id,customer_id:user,provider_transaction_id:tx.id,transaction_type:tx.type,status:tx.status,amount_minor:tx.amount,currency:tx.currency,merchant_name:tx.merchant_name,reference:tx.id,provider_payload:{},occurred_at:tx.occurred_at}));
+    const ids=records.map(tx=>tx.provider_transaction_id);
+    const existing=await db.rows('famipay_card_transactions',`select=provider_transaction_id,status&card_id=eq.${card.id}&provider_transaction_id=in.(${ids.join(',')})`,null,true);
+    await db.call('/rest/v1/famipay_card_transactions?on_conflict=card_id,provider_transaction_id',{method:'POST',service:true,body:records,extraHeaders:{Prefer:'resolution=merge-duplicates,return=minimal'}});
+    if(webhookType){
+      const old=new Map((existing||[]).map(tx=>[tx.provider_transaction_id,tx.status]));
+      for(const tx of transactions)if(!old.has(tx.id)||old.get(tx.id)!==tx.status){
+        const event=webhookType||transactionEvent(tx);
+        await notify(user,event,tx.id,{amount:(Math.abs(tx.amount)/100).toFixed(2),currency:tx.currency},tx.id+':'+tx.status,true);
+      }
+    }
+  }
+  async function issuerTransactions(user,card,notificationType=null){
+      const transactions=await provider.listCardTransactions(card.provider_card_id);
+      await persistTransactions(user,card,transactions,notificationType);
+      return transactions;
+  }
+  function operationTransactions(transactions,operation){
+      const type=operation.operation==='fund'?'card_funding':'card_withdrawal';
+      const amount=operation.operation==='fund'?Number(operation.amount_minor):-Number(operation.amount_minor);
+      const started=Date.parse(operation.created_at||'');
+    return transactions.filter(tx=>{
+      const occurred=Date.parse(tx.occurred_at);
+      return tx.type===type&&tx.amount===amount&&Number.isFinite(started)&&Number.isFinite(occurred)&&occurred>=started-120000&&occurred<=started+24*60*60*1000;
+    }).sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at));
+  }
+  function operationTransaction(transactions,operation){const candidates=operationTransactions(transactions,operation);return candidates.length===1?candidates[0]:null;}
+    async function settleConfirmedOperation(user,operation,card,tx){
+      if(!tx||!['succeeded','failed'].includes(tx.status))return null;
+      const current=await provider.getCard(card.provider_card_id);
+      await storeCard(user,await ownHolder(user),current);
+      const status=tx.status==='succeeded'?'successful':'failed';
+      const result=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:status,p_provider_operation:tx.id,p_confirmed_balance:current.balance,p_failure_code:status==='failed'?'provider_operation_failed':null},null,true);
+      await db.rpc('famipay_card_record_operation',{p_customer:user,p_card:card.id,p_operation:operation.operation,p_idempotency:operation.idempotency_key,p_provider:tx.id,p_status:status,p_amount:Math.abs(tx.amount),p_currency:tx.currency,p_payload:{}},null,true);
+      await persistTransactions(user,card,[tx],transactionEvent(tx));
+      return result?.operation||null;
+  }
+    async function reconcileCardOperations(user,card,transactions){
+      const pending=await db.rows('famipay_card_operations',`select=id,customer_id,card_id,operation,idempotency_key,status,amount_minor,created_at&customer_id=eq.${encodeURIComponent(user)}&card_id=eq.${card.id}&status=in.(pending,reconciliation_required)&operation=in.(fund,withdraw)&order=created_at.asc&limit=100`,null,true);
+      const candidates=(pending||[]).map(operation=>({operation,transactions:operationTransactions(transactions,operation)}));
+      const usage=new Map();
+      for(const entry of candidates)for(const tx of entry.transactions)usage.set(tx.id,(usage.get(tx.id)||0)+1);
+      for(const entry of candidates)if(entry.transactions.length===1&&usage.get(entry.transactions[0].id)===1)
+        await settleConfirmedOperation(user,entry.operation,card,entry.transactions[0]);
+  }
   function rateConfig(){const numerator=Number(env.FAMIPAY_CARD_RATE_XAF_NUMERATOR),denominator=Number(env.FAMIPAY_CARD_RATE_USD_DENOMINATOR),feeBps=Number(env.FAMIPAY_CARD_FX_FEE_BPS),providerFund=Number(env.FAMIPAY_CARD_PROVIDER_FUND_FEE_CENTS),providerWithdraw=Number(env.FAMIPAY_CARD_PROVIDER_WITHDRAW_FEE_CENTS),verifiedAt=env.FAMIPAY_CARD_RATE_VERIFIED_AT,source=env.FAMIPAY_CARD_RATE_SOURCE;const date=Date.parse(verifiedAt||'');if(!Number.isSafeInteger(numerator)||numerator<=0||!Number.isSafeInteger(denominator)||denominator<=0||!Number.isInteger(feeBps)||feeBps<0||feeBps>10000||!Number.isSafeInteger(providerFund)||providerFund<0||!Number.isSafeInteger(providerWithdraw)||providerWithdraw<0||!source||!Number.isFinite(date)||date>Date.now()||Date.now()-date>15*60*1000)throw new ApiError(503,'A recent verified exchange rate and fee schedule are not configured.');return{numerator,denominator,feeBps,providerFund,providerWithdraw,verifiedAt:new Date(date).toISOString(),source};}
   async function recoverCards(user,holder){
     if(!holder?.provider_cardholder_id)return [];
@@ -136,15 +192,201 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
   }));
 
   router.post('/quote',run(async(req,res)=>{requireEnabled();const config=rateConfig();const status=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);if(status!=='verified')throw new ApiError(403,'Identity verification is required.');const cardId=req.body?.card_id;if(!UUID.test(cardId||''))throw new ApiError(400,'Choose an active card.');const direction=req.body?.direction;if(!['fund','withdraw'].includes(direction))throw new ApiError(400,'Choose card funding or withdrawal.');const xaf=Number(req.body?.xaf_amount);if(!Number.isSafeInteger(xaf)||xaf<100)throw new ApiError(400,'Enter at least 100 XAF.');const card=await ownCard({params:{id:cardId},user:req.user});if(card.status!=='active')throw new ApiError(409,'Card must be active.');const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:direction,p_xaf_amount:xaf,p_rate_numerator:config.numerator,p_rate_denominator:config.denominator,p_fee_bps:config.feeBps,p_provider_fee_usd_cents:direction==='fund'?config.providerFund:config.providerWithdraw,p_rate_source:config.source,p_rate_verified_at:config.verifiedAt,p_idempotency_key:key(req)},null,true);res.set('Cache-Control','no-store').json({quote,sandbox:true});}));
-  router.post('/operations/:quoteId/authorize',run(async(req,res)=>{requireEnabled();const quoteId=req.params.quoteId;if(!UUID.test(quoteId||''))throw new ApiError(400,'Invalid quote.');const idem=key(req);const pinHash=await verifyPaymentPin({db,env,userId:req.user.id,pin:req.body?.payment_pin});const started=await db.rpc('famipay_card_begin_operation',{p_customer:req.user.id,p_quote:quoteId,p_idempotency_key:idem,p_expected_pin_hash:pinHash},null,true);const op=started?.operation;if(!op?.id)throw new ApiError(503,'Card operation could not be reserved.');if(started.duplicate)return res.status(200).set('Cache-Control','no-store').json({operation:op,duplicate:true,sandbox:true});const amount=Number(op.amount_minor);try{const result=op.operation==='fund'?await provider.fund((await ownCard({params:{id:op.card_id},user:req.user})).provider_card_id,amount,idem):await provider.withdraw((await ownCard({params:{id:op.card_id},user:req.user})).provider_card_id,amount,idem);const current=await provider.getCard(result.id);const success=op.operation==='fund'?current.balance>=Number(result.balance):current.balance<=Number((await ownCard({params:{id:op.card_id},user:req.user})).balance_minor)-amount;const finalStatus=result.pending||!success?'reconciliation_required':'successful';const settled=await db.rpc('famipay_card_settle_operation',{p_operation:op.id,p_status:finalStatus,p_provider_operation:result.id,p_confirmed_balance:current.balance,p_failure_code:null},null,true);if(finalStatus==='successful'){const eventType=op.operation==='fund'?'card_funding_success':'card_withdrawal_success';await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:op.card_id,p_operation:op.operation,p_idempotency:idem,p_provider:result.id,p_status:'successful',p_amount:amount,p_currency:'USD',p_payload:{}},null,true); await notify(req.user.id,eventType,op.id,{amount:(amount/100).toFixed(2),currency:'USD'}); }return res.status(finalStatus==='successful'?200:202).set('Cache-Control','no-store').json({operation:settled.operation,provider_status:current.status,sandbox:true});}catch(error){await db.rpc('famipay_card_settle_operation',{p_operation:op.id,p_status:'reconciliation_required',p_provider_operation:null,p_confirmed_balance:null,p_failure_code:'provider_outcome_uncertain'},null,true);throw new ApiError(503,'Provider result is uncertain; funds are held for reconciliation. Do not retry with a new key.');}}));
-  router.get('/operations/:id',run(async(req,res)=>{if(!UUID.test(req.params.id||''))throw new ApiError(400,'Invalid operation identifier.');const result=await db.rpc('famipay_card_owned_operation',{p_customer:req.user.id,p_operation:req.params.id},null,true);if(!result?.operation)throw new ApiError(404,'Card operation was not found.');const op=result.operation;if(['pending','reconciliation_required'].includes(op.status)&&op.card_id){const card=await ownCard({params:{id:op.card_id},user:req.user});const current=await provider.getCard(card.provider_card_id);if(op.operation==='fund'&&current.balance>=Number(card.balance_minor)+Number(op.amount_minor)){const settled=await db.rpc('famipay_card_settle_operation',{p_operation:op.id,p_status:'successful',p_provider_operation:op.provider_operation_id,p_confirmed_balance:current.balance,p_failure_code:null},null,true);return res.set('Cache-Control','no-store').json({operation:settled.operation,sandbox:true});} }res.set('Cache-Control','no-store').json({operation:op,sandbox:true});}));
+  router.post('/:id/details',run(async(req,res)=>{
+    requireEnabled();
+    const card=await ownCard(req);
+    await verifyPaymentPin({db,env,userId:req.user.id,pin:req.body?.payment_pin});
+    const current=await provider.getCard(card.provider_card_id);
+    if(!['active','frozen'].includes(current.status))throw new ApiError(409,'Card details are available only after issuance.');
+    await storeCard(req.user.id,await ownHolder(req.user.id),current);
+    const details=await provider.getCardDetails(card.provider_card_id);
+    res.set('Cache-Control','no-store, private').json({details,sandbox:true});
+  }));
+  router.get('/:id/transactions',run(async(req,res)=>{
+    requireEnabled();
+    const card=await ownCard(req);
+    const current=await provider.getCard(card.provider_card_id);
+    await storeCard(req.user.id,await ownHolder(req.user.id),current);
+    const transactions=await issuerTransactions(req.user.id,card);
+    await reconcileCardOperations(req.user.id,card,transactions);
+    const limit=Math.min(100,Math.max(1,Number.parseInt(req.query.limit,10)||30));
+    const offset=Math.max(0,Math.min(100000,Number.parseInt(req.query.offset,10)||0));
+    const rows=await db.rows('famipay_card_transactions',`select=id,provider_transaction_id,transaction_type,status,amount_minor,currency,merchant_name,reference,occurred_at&card_id=eq.${card.id}&customer_id=eq.${encodeURIComponent(req.user.id)}&order=occurred_at.desc&limit=${limit}&offset=${offset}`,null,true);
+    res.set('Cache-Control','no-store').json({transactions:Array.isArray(rows)?rows:[],status:current.status,balance_minor:current.balance,limit,offset,sandbox:true});
+  }));
+  router.post('/operations/:quoteId/authorize',run(async(req,res)=>{
+    requireEnabled();
+    const quoteId=req.params.quoteId;
+    if(!UUID.test(quoteId||''))throw new ApiError(400,'Invalid quote.');
+    const idem=key(req);
+    const pinHash=await verifyPaymentPin({db,env,userId:req.user.id,pin:req.body?.payment_pin});
+    const started=await db.rpc('famipay_card_begin_operation',{p_customer:req.user.id,p_quote:quoteId,p_idempotency_key:idem,p_expected_pin_hash:pinHash},null,true);
+    const operation=started?.operation;
+    if(!operation?.id)throw new ApiError(503,'Card operation could not be reserved.');
+    if(started.duplicate)return res.status(200).set('Cache-Control','no-store').json({operation,duplicate:true,sandbox:true});
+    const card=await ownCard({params:{id:operation.card_id},user:req.user});
+    const amount=Number(operation.amount_minor);
+    let providerResponseComplete=false;
+    try{
+      const before=await provider.getCard(card.provider_card_id);
+      if(before.status!=='active')throw new ApiError(409,'Card is not active.');
+      await storeCard(req.user.id,await ownHolder(req.user.id),before);
+      const result=operation.operation==='fund'
+        ?await provider.fund(card.provider_card_id,amount,idem)
+        :await provider.withdraw(card.provider_card_id,amount,idem);
+      providerResponseComplete=true;
+      if(result.pending){
+        const pending=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:'reconciliation_required',p_provider_operation:null,p_confirmed_balance:null,p_failure_code:'awaiting_issuer_confirmation'},null,true);
+        return res.status(202).set('Cache-Control','no-store').json({operation:pending.operation,sandbox:true});
+      }
+      const current=await provider.getCard(card.provider_card_id);
+      const expected=operation.operation==='fund'?before.balance+amount:before.balance-amount;
+      if(current.balance!==expected){
+        const uncertain=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:'reconciliation_required',p_provider_operation:null,p_confirmed_balance:current.balance,p_failure_code:'issuer_balance_mismatch'},null,true);
+        await storeCard(req.user.id,await ownHolder(req.user.id),current);
+        return res.status(202).set('Cache-Control','no-store').json({operation:uncertain.operation,sandbox:true});
+      }
+      const settled=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:'successful',p_provider_operation:null,p_confirmed_balance:current.balance,p_failure_code:null},null,true);
+      await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:operation.operation,p_idempotency:idem,p_provider:null,p_status:'successful',p_amount:amount,p_currency:'USD',p_payload:{}},null,true);
+      await storeCard(req.user.id,await ownHolder(req.user.id),current);
+      const transactions=await provider.listCardTransactions(card.provider_card_id);
+      await persistTransactions(req.user.id,card,transactions);
+      const tx=operationTransaction(transactions,operation);
+      const event=operation.operation==='fund'?'card_funding_success':'card_withdrawal_success';
+      await notify(req.user.id,event,operation.id,{amount:(amount/100).toFixed(2),currency:'USD'},operation.id,true);
+      if(tx)await notify(req.user.id,'card_transaction',tx.id,{amount:(Math.abs(tx.amount)/100).toFixed(2),currency:tx.currency},tx.id+':'+tx.status,true);
+      res.status(200).set('Cache-Control','no-store').json({operation:settled.operation,sandbox:true});
+    }catch(error){
+      if(!providerResponseComplete&&[400,402,409].includes(Number(error?.status))){
+        const failed=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:'failed',p_provider_operation:null,p_confirmed_balance:null,p_failure_code:'provider_rejected'},null,true);
+        await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:operation.operation,p_idempotency:idem,p_provider:null,p_status:'failed',p_amount:amount,p_currency:'USD',p_payload:{}},null,true);
+        await notify(req.user.id,operation.operation==='fund'?'card_funding_failed':'card_withdrawal_failed',operation.id,{},operation.id,true);
+        return res.status(Number(error.status)).set('Cache-Control','no-store').json({message:error.message,operation:failed.operation,sandbox:true});
+      }
+      let reconciliation=operation;
+      try{
+        const held=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:'reconciliation_required',p_provider_operation:null,p_confirmed_balance:null,p_failure_code:'provider_outcome_uncertain'},null,true);
+        reconciliation=held?.operation||{...operation,status:'reconciliation_required'};
+      }catch(error){console.error('Card operation reservation could not be reconciled',{operation:operation.id,status:Number(error?.status)||503});reconciliation={...operation,status:'reconciliation_required'};}
+      await notify(req.user.id,operation.operation==='fund'?'card_funding_pending':'card_withdrawal_pending',operation.id,{},operation.id,true).catch(()=>{});
+      return res.status(202).set('Cache-Control','no-store').json({operation:reconciliation,message:'Provider outcome is being reconciled. Reserved sandbox funds remain held.',sandbox:true});
+    }
+  }));
+  router.get('/operations/:id',run(async(req,res)=>{
+    if(!UUID.test(req.params.id||''))throw new ApiError(400,'Invalid operation identifier.');
+    const result=await db.rpc('famipay_card_owned_operation',{p_customer:req.user.id,p_operation:req.params.id},null,true);
+    if(!result?.operation)throw new ApiError(404,'Card operation was not found.');
+    const operation=result.operation;
+    if(['pending','reconciliation_required'].includes(operation.status)&&operation.card_id){
+      requireEnabled();
+      const card=await ownCard({params:{id:operation.card_id},user:req.user});
+      if(['fund','withdraw'].includes(operation.operation)){
+        const transactions=await issuerTransactions(req.user.id,card);
+        await reconcileCardOperations(req.user.id,card,transactions);
+      }else if(['freeze','unfreeze'].includes(operation.operation)){
+        const current=await provider.getCard(card.provider_card_id);
+        const target=operation.operation==='freeze'?'frozen':'active';
+        await storeCard(req.user.id,await ownHolder(req.user.id),current);
+        if(current.status===target){
+          await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:operation.operation,p_idempotency:operation.idempotency_key,p_provider:null,p_status:'successful',p_amount:0,p_currency:'USD',p_payload:{}},null,true);
+        }
+      }
+      const refreshed=await db.rpc('famipay_card_owned_operation',{p_customer:req.user.id,p_operation:operation.id},null,true);
+      return res.set('Cache-Control','no-store').json({operation:refreshed.operation,sandbox:true});
+    }
+    res.set('Cache-Control','no-store').json({operation,sandbox:true});
+  }));
   router.post('/:id/fund',run(async(req,res)=>{requireEnabled();const card=await ownCard(req);const cents=Number(req.body?.usd_cents);if(!Number.isSafeInteger(cents)||cents<1)throw new ApiError(400,'Enter a positive USD cent amount.');const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:'fund',p_xaf_amount:Number(req.body?.xaf_amount),...rateConfigArgs(rateConfig()),p_idempotency_key:key(req)},null,true);res.status(201).set('Cache-Control','no-store').json({quote,sandbox:true});}));
   router.post('/:id/withdraw',run(async(req,res)=>{requireEnabled();const card=await ownCard(req);const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:'withdraw',p_xaf_amount:Number(req.body?.xaf_amount),...rateConfigArgs(rateConfig()),p_idempotency_key:key(req)},null,true);res.status(201).set('Cache-Control','no-store').json({quote,sandbox:true});}));
-  for(const action of ['freeze','unfreeze'])router.post('/:id/'+action,run(async(req,res)=>{requireEnabled();const card=await ownCard(req);await verifyPaymentPin({db,env,userId:req.user.id,pin:req.body?.payment_pin});const current=await provider.getCard(card.provider_card_id);if(action==='freeze'&&current.status==='frozen'||action==='unfreeze'&&current.status==='active')return res.set('Cache-Control','no-store').json({card:current,unchanged:true,sandbox:true});const changed=action==='freeze'?await provider.freeze(card.provider_card_id,key(req)):await provider.unfreeze(card.provider_card_id,key(req));const holder=await ownHolder(req.user.id);const saved=await db.rpc('famipay_card_store_card',{p_customer:req.user.id,p_cardholder:holder.id,p_provider_card:changed.id,p_network:changed.network,p_status:changed.status,p_masked:changed.last4?'•••• •••• •••• '+changed.last4:null,p_balance:changed.balance,p_payload:{}},null,true);await notify(req.user.id,action==='freeze'?'card_frozen':'card_unfrozen',changed.id,{last4:changed.last4||''},action==='freeze'?changed.id:key(req));res.set('Cache-Control','no-store').json({card:saved,sandbox:true});}));
-  router.get('/:id/transactions',run(async(req,res)=>{const card=await ownCard(req);const limit=Math.min(100,Math.max(1,Number.parseInt(req.query.limit,10)||30));const offset=Math.max(0,Number.parseInt(req.query.offset,10)||0);const rows=await db.rows('famipay_card_transactions',`select=id,provider_transaction_id,transaction_type,status,amount_minor,currency,merchant_name,reference,occurred_at&card_id=eq.${card.id}&customer_id=eq.${encodeURIComponent(req.user.id)}&order=occurred_at.desc&limit=${limit}&offset=${offset}`,null,true);res.set('Cache-Control','no-store').json({transactions:Array.isArray(rows)?rows:[],limit,offset,sandbox:true});}));
-
-  // Keep raw webhook evidence verifiable: createApp captures original bytes for this path.
-  router.post('/webhook',run(async(req,res)=>{if(env.MONERAILS_MODE!=='test'||!env.MONERAILS_WEBHOOK_SECRET)throw new ApiError(503,'Sandbox webhook is not configured.');const raw=req.rawBody;if(!Buffer.isBuffer(raw))throw new ApiError(400,'Raw webhook body is unavailable.');const eventId=req.get('Monerail-Event-Id');const signature=req.get('Monerail-Signature');const match=/t=(\d{10}),v1=([a-f0-9]{64})/i.exec(signature||'');if(!UUID.test(eventId||'')||!match||Math.abs(Date.now()/1000-Number(match[1]))>300)throw new ApiError(400,'Invalid webhook signature or timestamp.');const expected=crypto.createHmac('sha256',env.MONERAILS_WEBHOOK_SECRET).update(match[1]+'.').update(raw).digest();const supplied=Buffer.from(match[2],'hex');if(supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))throw new ApiError(400,'Invalid webhook signature.');let event;try{event=JSON.parse(raw.toString('utf8'));}catch{throw new ApiError(400,'Invalid webhook JSON.');}if(event?.id!==eventId||event?.object!=='event'||event?.livemode!==false||typeof event.type!=='string'||!event.type.startsWith('card.')&&!event.type.startsWith('cardholder.')&&!event.type.startsWith('transaction.'))throw new ApiError(400,'Unsupported sandbox card event.');const payload=JSON.parse(JSON.stringify(event));if(payload.data?.object){for(const k of ['number','pan','cvv','cvc','pin','card_number'])delete payload.data.object[k];}await db.rpc('famipay_card_record_webhook',{p_event_id:event.id,p_event_type:event.type,p_livemode:false,p_payload:payload},null,true);res.status(200).json({received:true,sandbox:true,reconciliation:'event persisted; financial settlement awaits provider operation verification'});}));
+  for(const action of ['freeze','unfreeze'])router.post('/:id/'+action,run(async(req,res)=>{
+    requireEnabled();
+    const card=await ownCard(req);
+    await verifyPaymentPin({db,env,userId:req.user.id,pin:req.body?.payment_pin});
+    const idem=key(req),target=action==='freeze'?'frozen':'active';
+    const current=await provider.getCard(card.provider_card_id);
+    if(current.status===target)return res.set('Cache-Control','no-store').json({card:current,unchanged:true,sandbox:true});
+    if(current.status!==(action==='freeze'?'active':'frozen'))throw new ApiError(409,'Card is not in a state that can be changed.');
+    const operation=await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:action,p_idempotency:idem,p_provider:null,p_status:'pending',p_amount:0,p_currency:'USD',p_payload:{}},null,true);
+    if(!operation?.id)throw new ApiError(503,'Card status change could not be recorded.');
+    let providerResponseComplete=false;
+    try{
+      const changed=action==='freeze'?await provider.freeze(card.provider_card_id,idem):await provider.unfreeze(card.provider_card_id,idem);
+      providerResponseComplete=true;
+      if(changed.pending||changed.status!==target){
+        res.status(202).set('Cache-Control','no-store').json({operation:{...operation,status:'pending'},card,sandbox:true});
+        return;
+      }
+      const holder=await ownHolder(req.user.id);
+      const saved=await storeCard(req.user.id,holder,changed);
+      const recorded=await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:action,p_idempotency:idem,p_provider:null,p_status:'successful',p_amount:0,p_currency:'USD',p_payload:{}},null,true);
+      res.set('Cache-Control','no-store').json({operation:recorded,card:saved,sandbox:true});
+    }catch(error){
+      if(!providerResponseComplete&&[400,402,409].includes(Number(error?.status))){
+        await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:action,p_idempotency:idem,p_provider:null,p_status:'failed',p_amount:0,p_currency:'USD',p_payload:{}},null,true);
+        throw error;
+      }
+      await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:action,p_idempotency:idem,p_provider:null,p_status:'reconciliation_required',p_amount:0,p_currency:'USD',p_payload:{}},null,true);
+      await notify(req.user.id,action==='freeze'?'card_freeze_pending':'card_unfreeze_pending',card.provider_card_id,{},idem,true);
+      res.status(202).set('Cache-Control','no-store').json({operation:{...operation,status:'reconciliation_required'},message:'Provider outcome is being reconciled.',sandbox:true});
+    }
+  }));
+  router.post('/webhook',run(async(req,res)=>{
+    if(env.MONERAILS_MODE!=='test'||!/^whsec_[A-Za-z0-9_-]{26,}$/.test(env.MONERAILS_WEBHOOK_SECRET||''))throw new ApiError(503,'Sandbox webhook is not configured.');
+    const raw=req.rawBody;
+    if(!Buffer.isBuffer(raw))throw new ApiError(400,'Raw webhook body is unavailable.');
+    const eventId=req.get('Monerail-Event-Id'),signature=req.get('Monerail-Signature');
+    const timestamp=/\bt=(\d{10})\b/.exec(signature||'')?.[1];
+    const signatures=[...(signature||'').matchAll(/\bv1=([a-f0-9]{64})\b/gi)].map(match=>match[1]);
+    if(!UUID.test(eventId||'')||!timestamp||!signatures.length||Math.abs(Date.now()/1000-Number(timestamp))>300)throw new ApiError(400,'Invalid webhook signature or timestamp.');
+    const expected=crypto.createHmac('sha256',env.MONERAILS_WEBHOOK_SECRET).update(timestamp+'.').update(raw).digest();
+    const valid=signatures.some(value=>{const supplied=Buffer.from(value,'hex');return supplied.length===expected.length&&crypto.timingSafeEqual(supplied,expected);});
+    if(!valid)throw new ApiError(400,'Invalid webhook signature.');
+    let event;
+    try{event=JSON.parse(raw.toString('utf8'));}catch{throw new ApiError(400,'Invalid webhook JSON.');}
+    const allowed=new Set(['cardholder.created','cardholder.kyc_updated','card.created','card.issued','card.issue_failed','card.frozen','card.unfrozen','card.terminated','card.funded','card.withdrawn','card.transaction','card.refunded','card.reversed','card.authorization_declined']);
+    if(event?.id!==eventId||event?.object!=='event'||event?.livemode!==false||!allowed.has(event.type)||req.get('Monerail-Event-Type')!==event.type||!event.data?.object)throw new ApiError(400,'Unsupported or inconsistent sandbox card event.');
+    const payload=scrub(event);
+    const saved=await db.rpc('famipay_card_record_webhook',{p_event_id:event.id,p_event_type:event.type,p_livemode:false,p_payload:payload},null,true);
+    if(['processed','duplicate'].includes(saved?.processing_status))return res.status(200).json({received:true,duplicate:true,sandbox:true});
+    try{
+      const object=event.data.object;
+      if(event.type.startsWith('cardholder.')){
+        const holderId=object?.id;
+        if(!UUID.test(holderId||''))throw new ApiError(400,'Invalid cardholder event.');
+        const rows=await db.rows('famipay_cardholders',`select=id,customer_id,provider_cardholder_id,identity_consent_at,identity_consent_reference&provider_cardholder_id=eq.${holderId}&environment=eq.test&limit=1`,null,true);
+        const holder=rows?.[0];
+        if(holder){
+          const current=await provider.getCardholder(holderId);
+          await db.rpc('famipay_card_store_cardholder',{p_customer:holder.customer_id,p_provider:holderId,p_status:current.status,p_provider_status:current.status,p_consent_at:holder.identity_consent_at,p_consent_reference:holder.identity_consent_reference,p_metadata:{}},null,true);
+          await notify(holder.customer_id,current.status==='verified'?'cardholder_verified':current.status==='rejected'?'cardholder_rejected':'cardholder_pending',holderId,{},holderId+':'+current.status,true);
+        }
+      }else{
+        const providerCardId=event.type==='card.authorization_declined'?object?.card?.id:object?.object==='transaction'?object.card:object?.id;
+        if(!UUID.test(providerCardId||''))throw new ApiError(400,'Invalid card event reference.');
+        const card=await providerCardRow(providerCardId);
+        if(card){
+          const holder=await ownHolder(card.customer_id);
+          if(event.type==='card.created'||event.type==='card.issued'||event.type==='card.issue_failed'||event.type==='card.frozen'||event.type==='card.unfrozen'||event.type==='card.terminated'){
+            const current=await provider.getCard(providerCardId);
+            await storeCard(card.customer_id,holder,current);
+          }
+          if(event.type==='card.funded'||event.type==='card.withdrawn'||event.type==='card.transaction'||event.type==='card.refunded'||event.type==='card.reversed'){
+            const tx=provider.normalizeCardTransaction(object,providerCardId);
+            await persistTransactions(card.customer_id,card,[tx]);
+            await reconcileCardOperations(card.customer_id,card,[tx]);
+            const eventName=transactionEvent(tx);
+            await notify(card.customer_id,eventName,tx.id,{amount:(Math.abs(tx.amount)/100).toFixed(2),currency:tx.currency},tx.id+':'+tx.status,true);
+          }
+          if(event.type==='card.authorization_declined')await notify(card.customer_id,'card_authorization_declined',event.id,{merchant_name:String(object.merchant||'').slice(0,80),reason:String(object.reason||'').slice(0,80)},event.id,true);
+        }
+      }
+      await db.call('/rest/v1/famipay_card_webhook_events?event_id=eq.'+encodeURIComponent(event.id),{method:'PATCH',service:true,body:{processing_status:'processed',processed_at:new Date().toISOString(),error_code:null},extraHeaders:{Prefer:'return=minimal'}});
+      res.status(200).json({received:true,sandbox:true});
+    }catch(error){
+      await db.call('/rest/v1/famipay_card_webhook_events?event_id=eq.'+encodeURIComponent(event.id),{method:'PATCH',service:true,body:{processing_status:'retry',attempt_count:(saved?.attempt_count||0)+1,error_code:String(error?.code||'processing_failed').slice(0,80)},extraHeaders:{Prefer:'return=minimal'}}).catch(()=>{});
+      throw error;
+    }
+  }));
 
   const stack=app._router?.stack;if(!Array.isArray(stack))throw new Error('Express router stack unavailable.');const index=stack.findIndex(layer=>!layer.route&&layer.handle?.toString().includes('Endpoint not found.'));if(index<0)throw new Error('Cannot mount card routes before the API not-found handler.');app.use('/api/cards',router);const added=stack.pop();stack.splice(index,0,added);
 }

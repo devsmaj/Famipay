@@ -160,7 +160,15 @@ function createApp({
       return res.status(503).json({ message: "Sandbox event processing unavailable." });
     }
   });
-  app.use(express.json({ limit: "64kb", strict: true }));
+  app.use(express.json({
+    limit: "64kb",
+    strict: true,
+    verify: (req, res, buffer) => {
+      if (req.method === "POST" &&
+          req.originalUrl.split("?")[0] === "/api/cards/webhook")
+        req.rawBody = Buffer.from(buffer);
+    },
+  }));
   const hits = new Map();
   app.use("/api", (req, res, next) => {
     const now = Date.now(),
@@ -180,6 +188,9 @@ function createApp({
     Promise.resolve(fn(req, res)).catch(next);
   const authenticate = async (req, res, next) => {
     try {
+      if (req.method === "POST" &&
+          req.originalUrl.split("?")[0] === "/api/cards/webhook")
+        return next();
       const match = /^Bearer (\S+)$/.exec(req.headers.authorization || "");
       req.token = match?.[1];
       const firebaseConfigured = Boolean(
