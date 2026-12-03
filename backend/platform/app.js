@@ -53,7 +53,8 @@ const paymentView = (payment) => {
     client_reference, provider_reference, provider_operation_id, created_at,
     expires_at, authorization_expires_at, environment } = payment;
   return { id, direction, service, recipient, amount, fee, currency, status,
-    client_reference, provider_reference, provider_operation_id, created_at,
+    client_reference, provider_reference: provider_reference || provider_operation_id || null, provider_operation_id, created_at,
+    updated_at: payment.updated_at || null, balance_before: payment.balance_before ?? null, balance_after: payment.balance_after ?? null,
     expires_at, authorization_expires_at, sandbox: environment === "test" };
 };
 function createApp({
