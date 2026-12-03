@@ -51,6 +51,13 @@ const displayName = (user) => {
     .join(" ").trim();
   return (firstLast || (typeof user.name === "string" ? user.name.trim() : "")).slice(0, 80);
 };
+// Optional sandbox-only provider tariff estimates; never substitute for settlement fees.
+const providerFeeEstimate = (env, operator, direction, amount) => {
+  if (env.MONERAILS_MODE !== "test" || !["MOOV","AIRTEL"].includes(operator) || !["deposit","withdrawal"].includes(direction) || !Number.isSafeInteger(amount) || amount <= 0) return null;
+  const raw = env["MONERAILS_"+operator+"_"+direction.toUpperCase()+"_PROVIDER_FEE_BPS"];
+  if (typeof raw !== "string" || !/^\d+$/.test(raw) || Number(raw)>10000) return null;
+  return Number((BigInt(amount)*BigInt(raw)+9999n)/10000n);
+};
 const paymentView = (payment) => {
   if (!payment || typeof payment !== "object") return payment;
   const { id, direction, service, recipient, amount, fee, currency, status,
@@ -1458,7 +1465,7 @@ function createApp({
     res.status(201).set("Cache-Control", "no-store").json({
       payment: paymentView(payment),
       quote: {
-        amount, fee, currency: "XAF", total_debit: totalDebit,
+        amount, fee, famipay_fee: fee, provider_fee: payment.provider_fee ?? null, provider_fee_estimate: providerFeeEstimate(env, operator, direction, amount), currency: "XAF", total_debit: totalDebit,
         wallet_credit: direction === "deposit" ? amount - fee : null,
       },
       provider_enabled: sandboxPaymentsEnabled,
