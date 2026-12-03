@@ -15,6 +15,7 @@
         {group:'Money',title:'Transaction History',id:'transaction-history'},
         {group:'Money',title:'Account Details',id:'funding-account-details'},
         {group:'Money',title:'Moov Money Deposit',id:'moov-money-deposit'},
+        {group:'Money',title:'Airtel Money Deposit',id:'airtel-money-deposit'},
         {group:'Money',title:'Review Deposit',id:'review-deposit'},
         {group:'Money',title:'Authorize Deposit',id:'authorize-deposit'},
         {group:'Money',title:'Process Deposit',id:'process-deposit'},
@@ -425,10 +426,11 @@
 
     const privateRouteStack = [];
     const addMoneyFlowRoutes = new Set([
-        'add-money', 'funding-account-details', 'moov-money-deposit',
+        'add-money', 'funding-account-details', 'moov-money-deposit', 'airtel-money-deposit',
         'review-deposit', 'authorize-deposit', 'process-deposit', 'deposit-receipt',
     ]);
     const addMoneyFlow = {
+        operator: 'moov_money',
         phoneMode: 'registered',
         alternatePhone: '',
         amount: 0,
@@ -3981,6 +3983,11 @@
     }
 
     function renderAddMoneyFlow(screenId) {
+        if (['moov-money-deposit','airtel-money-deposit'].includes(screenId)) {
+            const operator=screenId==='airtel-money-deposit'?'airtel_money':'moov_money';
+            if(addMoneyFlow.operator!==operator){Object.assign(addMoneyFlow,{operator, intent:null,quote:null,payment:null,idempotencyKey:null,providerEnabled:false,quoteEnabled:false});}
+        }
+        const providerName=addMoneyFlow.operator==='airtel_money'?'Airtel Money':'Moov Money';
         if (addMoneyFlow.pollTimer) clearTimeout(addMoneyFlow.pollTimer);
         addMoneyFlow.pollTimer = null;
         document.body.classList.add('fp-add-money-open');
@@ -4003,6 +4010,7 @@
             'add-money': 'Add Money',
             'funding-account-details': 'Account Details',
             'moov-money-deposit': 'Moov Money',
+            'airtel-money-deposit': 'Airtel Money',
             'review-deposit': 'Review payment',
             'authorize-deposit': 'Authorize payment',
             'process-deposit': 'Payment processing',
@@ -4116,14 +4124,14 @@
             const copy=actionButton('Copy Number',()=>copyFunding(accountNumber,copy));copy.disabled=!accountNumber;
             const share=actionButton('Share Details',async()=>{if(!accountNumber)return;if(navigator.share){try{await navigator.share({title:'FAMIPAY',text:detailsText()});return;}catch(e){if(e.name==='AbortError')return;}}navigate('funding-account-details');});share.disabled=!accountNumber;
             actions.append(copy,share);card.append(actions,element('hr',null,'fp-funding-rule'),element('span',t('Personal account · Chad · XAF'),'fp-funding-label'));content.append(card);
-            [['Moov Money','Add money from your mobile wallet.','phone',()=>navigate('moov-money-deposit'),'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg'],['Airtel Money','Fund your FAMIPAY wallet.','phone',null,'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg'],['Bank Transfer','Add money from your bank account.','bank-muted'],['Cash Deposit','Fund your wallet through nearby agents.','wallet'],['Debit or Credit Card','Top up directly from your bank card.','card-muted']].forEach(args=>{const c=element('section',null,'fp-funding-card');c.append(fundingRow(...args));content.append(c);});
+            [['Moov Money','Add money from your mobile wallet.','phone',()=>navigate('moov-money-deposit'),'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg'],['Airtel Money','Fund your FAMIPAY wallet.','phone',()=>navigate('airtel-money-deposit'),'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg'],['Bank Transfer','Add money from your bank account.','bank-muted'],['Cash Deposit','Fund your wallet through nearby agents.','wallet'],['Debit or Credit Card','Top up directly from your bank card.','card-muted']].forEach(args=>{const c=element('section',null,'fp-funding-card');c.append(fundingRow(...args));content.append(c);});
             content.append(messageArea);
         } else if (screenId === 'funding-account-details') {
             const card=element('section',null,'fp-funding-card');
             [[ 'FAMIPAY Account Number',displayAccount,'wallet'],['Wallet provider','FAMIPAY','wallet'],['Account holder',accountHolder,'wallet']].forEach(([label,value,icon],i)=>{if(i)card.append(element('hr',null,'fp-funding-rule'));const row=element('div',null,'fp-funding-row'),copy=element('div',null,'fp-funding-copy');copy.append(element('small',t(label)),element('strong',value,i===0?'fp-funding-number':''));row.append(fundingIcon(icon),copy);card.append(row);});
             const copy=actionButton('Copy Account Details',()=>copyFunding(detailsText(),copy));copy.classList.add('fp-funding-share');copy.disabled=!accountNumber;card.append(element('hr',null,'fp-funding-rule'),copy);content.append(card);
             const steps=element('section',null,'fp-funding-card');steps.append(element('strong',t('Receive money in three steps')));['Copy your FAMIPAY account number.','Ask the sender to open FAMIPAY and select Send Money.','The sender verifies your details and authorizes the transfer.'].forEach((step,i)=>steps.append(element('p',(i+1)+'. '+t(step))));content.append(steps,notice('For internal FAMIPAY transfers only. Not an external bank account.'),actionButton('Back to Add Money',()=>navigate('add-money'),true),messageArea);
-        } else if (screenId === 'moov-money-deposit') {
+        } else if (['moov-money-deposit','airtel-money-deposit'].includes(screenId)) {
             content.append(notice('Sandbox testing — no real funds used.', 'sandbox'));
             const form = element('form', null, 'fp-add-money-form');
             form.noValidate = true;
@@ -4144,9 +4152,9 @@
             otherRadio.name = 'funding-phone';
             otherRadio.value = 'other';
             otherRadio.checked = !registeredRadio.checked;
-            otherOption.append(otherRadio, element('span', t('Use another Moov Money number')));
+            otherOption.append(otherRadio, element('span', t('Use another '+providerName+' number')));
             form.append(otherOption);
-            if (!registeredPhoneVerified) form.append(notice('A verified phone number is not available on your account. Enter another Moov Money number.', 'warning'));
+            if (!registeredPhoneVerified) form.append(notice('A verified phone number is not available on your account. Enter another '+providerName+' number.', 'warning'));
             const phoneControl = element('div', null, 'fp-add-money-phone-control');
             const country = element('span', null, 'fp-add-money-country');
             country.append(element('span', '🇹🇩', 'fp-add-money-flag'), element('strong', 'TD'));
@@ -4215,13 +4223,13 @@
                 if (!form.isConnected) return;
                 providerCheck = true;
                 addMoneyFlow.providerEnabled = Boolean(config?.payments?.some(item =>
-                    item.id === 'moov_money' && item.enabled && item.sandbox));
+                    item.id === addMoneyFlow.operator && item.enabled && item.sandbox));
                 addMoneyFlow.quoteEnabled = config?.paymentQuotesEnabled === true;
                 if (!addMoneyFlow.providerEnabled) {
                     providerNotice.replaceChildren(notice(
                         addMoneyFlow.quoteEnabled
-                            ? 'Moov Money sandbox authorization is currently unavailable. You can still review the server-calculated fee; no deposit can be authorized.'
-                            : 'Moov Money sandbox is unavailable and the server fee schedule is not configured. No deposit can be submitted.',
+                            ? providerName+' sandbox authorization is currently unavailable. You can still review the server-calculated fee; no deposit can be authorized.'
+                            : providerName+' sandbox is unavailable and the server fee schedule is not configured. No deposit can be submitted.',
                         'warning',
                     ));
                 }
@@ -4280,7 +4288,7 @@
                 continueButton.textContent = t('Getting secure payment quote…');
                 providerNotice.replaceChildren();
                 try {
-                    const response = await window.Famina.api('/payments/moov_money', {
+                    const response = await window.Famina.api('/payments/'+addMoneyFlow.operator, {
                         method: 'POST',
                         headers: {'Idempotency-Key': addMoneyFlow.idempotencyKey},
                         body: {direction: 'deposit', phone, amount},
@@ -4312,7 +4320,7 @@
             const intent = addMoneyFlow.intent;
             if (!quote || !intent) {
                 content.append(notice('Payment quote is unavailable. No deposit was submitted.', 'error'));
-                content.append(actionButton('Back', () => navigate('moov-money-deposit'), true));
+                content.append(actionButton('Back', () => navigate(addMoneyFlow.operator==='airtel_money'?'airtel-money-deposit':'moov-money-deposit'), true));
             } else {
                 const icon = element('div', null, 'fp-add-money-feature-icon');
                 icon.append(addMoneyIcon('wallet'));
@@ -4321,7 +4329,7 @@
                 content.append(element('strong', money(quote.amount), 'fp-add-money-review-amount'));
                 const summary = element('section', null, 'fp-add-money-summary');
                 const rows = [
-                    ['Payment method', 'Moov Money'],
+                    ['Payment method', providerName],
                     ['Funding number', intent.recipient || ''],
                     ['Receiving account', displayAccount],
                     ['Transaction fee', money(quote.fee)],
@@ -4337,7 +4345,7 @@
                 });
                 content.append(summary);
                 content.append(notice('Check your details before authorizing the deposit.', 'info'));
-                if (!addMoneyFlow.providerEnabled) content.append(notice('Moov Money sandbox authorization is currently unavailable. You can still review the server-calculated fee; no deposit can be authorized.', 'warning'));
+                if (!addMoneyFlow.providerEnabled) content.append(notice(providerName+' sandbox authorization is currently unavailable. You can still review the server-calculated fee; no deposit can be authorized.', 'warning'));
                 content.append(actionButton('Confirm deposit', () => navigate('authorize-deposit')));
             }
         } else if (screenId === 'authorize-deposit') {
@@ -4347,7 +4355,7 @@
                 content.append(icon);
                 content.append(element('p', t('Payment authorization is unavailable'), 'fp-add-money-label-centered'));
                 content.append(element('strong', addMoneyFlow.quote ? money(addMoneyFlow.quote.amount) : '—', 'fp-add-money-review-amount'));
-                content.append(notice('Moov Money sandbox authorization is not enabled. No payment PIN was requested and no payment was submitted.', 'warning'));
+                content.append(notice(providerName+' sandbox authorization is not enabled. No payment PIN was requested and no payment was submitted.', 'warning'));
                 content.append(actionButton('Back to review', () => navigate('review-deposit'), true));
             } else {
                 const icon = element('div', null, 'fp-add-money-feature-icon');
@@ -4440,7 +4448,7 @@
                     return;
                 }
                 const success = current.status === 'successful', final = terminal(current.status);
-                const method = current.service === 'airtel_money' ? 'Airtel Money' : 'Moov Money';
+                const method = current.operator === 'AIRTEL' ? 'Airtel Money' : 'Moov Money';
                 const withdrawal = current.direction === 'withdrawal';
                 const card = () => { const node=element('section'); Object.assign(node.style,{background:'#fff',border:'1px solid #edf0ee',borderRadius:'18px',padding:'16px',marginBottom:'12px'});return node; };
                 const summary=card(); summary.style.textAlign='center';
