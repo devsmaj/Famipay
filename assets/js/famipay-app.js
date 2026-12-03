@@ -1757,6 +1757,18 @@
           .fp-cards-redesign .fp-promo-slide a{display:block;width:100%;height:100%}
           .fp-cards-redesign .fp-promo-photo{display:block;width:100%!important;height:100%!important;object-fit:cover!important}
           .fp-cards-redesign .fp-promo-dots{padding:0!important}
+          .fp-cards-redesign .fp-card-header{position:sticky!important;top:0!important;z-index:20;background:#fff!important;min-height:54px!important;padding:8px 18px!important}
+          .fp-cards-redesign .fp-owned-card-rail{display:flex;position:relative;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:12px;width:100%;min-width:0}
+          .fp-cards-redesign .fp-owned-card-rail::-webkit-scrollbar{display:none}
+          .fp-cards-redesign .fp-owned-card-rail>.fp-card-preview{flex:0 0 100%;width:100%!important;min-width:0!important;height:180px!important;min-height:180px!important;aspect-ratio:auto!important;scroll-snap-align:start;margin:0!important}
+          .fp-cards-redesign .fp-owned-card-dots{display:flex;justify-content:center;gap:6px}
+          .fp-cards-redesign .fp-owned-card-dots button{width:7px!important;height:7px!important;min-height:0!important;padding:0!important;border:0!important;border-radius:8px;background:#cedbd4}
+          .fp-cards-redesign .fp-owned-card-dots button[aria-current=true]{width:18px!important;background:#00865f}
+          .fp-cards-redesign .fp-card-amount-line{display:flex;align-items:center;gap:5px}
+          .fp-cards-redesign .fp-clean-card-offer{background:transparent!important;padding:0!important;margin:6px 0!important}
+          .fp-cards-redesign .fp-clean-card-offer button{width:100%;min-height:44px;border-radius:10px;background:#00865f;color:white;border:0}
+          .fp-cards-redesign .fp-promo-slide{height:48px!important}
+          .fp-cards-redesign .fp-promo-dots{display:none!important}
         `);page.append(compact);
         function promo(){
           const wrap=element('section',null,'fp-promo');wrap.setAttribute('aria-label','FAMIPAY promotions');
@@ -1778,7 +1790,9 @@
         let type='virtual';
         let network='visa';
         let issuedCards=[],cardLoadState='loading';
-        const selectedCard=()=>issuedCards.find(c=>c.network===network&&['active','frozen','pending'].includes(c.status));
+        const selectedIds={};
+        const networkCards=()=>issuedCards.filter(c=>c.network===network&&['active','frozen','pending'].includes(c.status));
+        const selectedCard=()=>networkCards().find(c=>c.id===selectedIds[network])||networkCards()[0];
         async function refreshCards(){try{await window.Famina.ready;const account=window.Famina?.user?.id;if(!account)throw new Error('Please sign in again.');const result=await window.Famina.api('/cards',{background:true});if(!page.isConnected||account!==window.Famina?.user?.id)return;if(!Array.isArray(result.cards))throw Error('Invalid card list');issuedCards=result.cards;cardLoadState='ready';}catch(e){cardLoadState='error';}if(page.isConnected&&!header.hidden)draw();}
         page.addEventListener('famipay-card-refresh',refreshCards);
         let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
@@ -2055,14 +2069,25 @@
                     choice.onclick=()=>{network=value;draw();};choices.append(choice);
                 });
                 const toolbar=element('div',null,'fp-card-toolbar');toolbar.append(choices,createCard);content.append(toolbar);
+                const rail=element('div',null,'fp-owned-card-rail');
+                const cards=networkCards(), chosen=selectedCard();
+                for(const card of cards.length?cards:[null]){
                 const preview=element('section',null,'fp-card-preview fp-realistic-card');
                 const top=element('div',null,'fp-card-preview-top');
                 const mark=document.createElement('img');mark.src='assets/branding/famipay-mark.svg';mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';top.append(mark,element('small',translateText('Virtual Card'),'fp-card-type-label'));
                 const chip=element('span',null,'fp-realistic-chip');chip.setAttribute('aria-hidden','true');
-                const number=element('strong',selectedCard()?.masked_number||'••••  ••••  ••••  ••••','fp-card-number');
+                const number=element('strong',card?.masked_number||'••••  ••••  ••••  ••••','fp-card-number');
                 const bottom=element('div',null,'fp-card-preview-bottom');
                 const name=element('div',null,'fp-realistic-holder');name.append(element('small',translateText('Cardholder')),element('strong',holder()||translateText('Cardholder')));
-                bottom.append(name,networkLogo(network));preview.append(top,number,bottom);content.append(preview);
+                bottom.append(name,networkLogo(network));preview.append(top,number,bottom);rail.append(preview);}
+                content.append(rail);
+                if(cards.length>1){
+                    const dots=element('div',null,'fp-owned-card-dots');
+                    const select=i=>{if(!cards[i])return;selectedIds[network]=cards[i].id;draw();};
+                    cards.forEach((c,i)=>{const dot=element('button');dot.type='button';dot.setAttribute('aria-label','Select card '+(i+1));dot.setAttribute('aria-current',String(c.id===chosen?.id));dot.onclick=()=>select(i);dots.append(dot);});content.append(dots);
+                    const initial=Math.max(0,cards.findIndex(c=>c.id===chosen?.id));
+                    requestAnimationFrame(()=>{if(!rail.isConnected)return;rail.scrollLeft=rail.children[initial].offsetLeft-rail.children[0].offsetLeft;let timer;rail.addEventListener('scroll',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!rail.isConnected)return;const i=Array.from(rail.children).reduce((best,c,j)=>Math.abs(c.offsetLeft-rail.children[0].offsetLeft-rail.scrollLeft)<Math.abs(rail.children[best].offsetLeft-rail.children[0].offsetLeft-rail.scrollLeft)?j:best,0);if(cards[i].id!==selectedCard()?.id)select(i);},100);},{passive:true});});
+                }
 
             }else{
                 content.append(window.FamipayCard.render({appearance:null,holder:holder(),type}));
@@ -2074,22 +2099,13 @@
             if(type==='virtual'&&cardLoadState==='ready'&&!existingCard){
                 const brand=network==='visa'?'Visa':'Mastercard';
                 createCard.hidden=true;
-                const offer=element('section',null,'fp-card-empty-offer');
-                offer.style.cssText='background:#f1f8f4;border-radius:12px;padding:14px;display:grid;gap:12px;margin:8px 0';
-                const line=element('div');line.style.cssText='display:flex;align-items:center;gap:12px';
-                const mark=element('span',null,'fp-card-service-icon');mark.append(svgIcon('credit-card'));mark.style.cssText='flex:none;display:grid;place-items:center;border-radius:50%;width:44px;height:44px;background:#dcefe5;color:#00865f';
-                const copy=element('div');copy.style.cssText='min-width:0;flex:1';
-                copy.append(element('strong',translateText('Get your '+brand)),element('p',translateText('Shop online and pay globally.')));
-                copy.lastChild.style.cssText='font-size:12px;color:#64756e;margin:4px 0 0';
-                line.append(mark,copy);
-                const apply=element('button',translateText('Create '+brand),'fp-card-submit');apply.type='button';apply.style.cssText='width:100%;min-height:44px;border-radius:10px;background:#00865f;color:white;border:0;font-weight:600';apply.disabled=issuanceBlocked;apply.onclick=()=>showDetail('apply');
-                offer.append(line,apply);
-                if(issuanceBlocked){const hint=element('small',translateText('You already have a card. Additional card issuance is currently unavailable.'));hint.style.color='#64756e';offer.append(hint);}
+                const offer=element('div',null,'fp-clean-card-offer');
+                const apply=element('button',translateText('Create '+brand),'fp-card-submit');apply.type='button';apply.disabled=issuanceBlocked;apply.onclick=()=>showDetail('apply');offer.append(apply);
                 content.append(offer,promo());return;
             }
             createCard.hidden=false;
             const status=element('div',null,'fp-card-status');
-            const current=selectedCard();const balanceBox=element('div');const label=element('div');label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;color:#64756e';const eye=element('button',null,'fp-balance-eye');eye.type='button';eye.setAttribute('aria-label','Toggle card balance');const amount=element('strong');const paintBalance=()=>{amount.textContent=current?(balanceHidden?'••••':current.balance_minor==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100)):'—';eye.replaceChildren(svgIcon(balanceHidden?'eye-off':'eye'));};eye.onclick=()=>{balanceHidden=!balanceHidden;paintBalance();};label.append(element('small',translateText('Available card balance')),eye);balanceBox.append(label,amount);paintBalance();if(cardLoadState==='loading'){const loader=element('span',null,'fp-card-loading');loader.setAttribute('role','status');loader.setAttribute('aria-label',translateText('Loading'));const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='';loader.append(logo);amount.replaceChildren(loader);eye.disabled=true;status.append(balanceBox);}else{status.append(balanceBox);if(current||cardLoadState==='ready'){const state=element('span',translateText(current?current.status:'Not issued'));state.style.cssText='background:#e3f5ed;color:#17654d;border-radius:20px;padding:7px 12px;font-size:12px;text-transform:capitalize';status.append(state);}}createCard.disabled=cardLoadState!=='ready'||issuedCards.some(c=>['active','pending','frozen'].includes(c.status));if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
+            const current=selectedCard();const balanceBox=element('div');const label=element('div');label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;color:#64756e';const eye=element('button',null,'fp-balance-eye');eye.type='button';eye.setAttribute('aria-label','Toggle card balance');const amount=element('strong');const paintBalance=()=>{amount.textContent=current?(balanceHidden?'••••':current.balance_minor==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100)):'—';eye.replaceChildren(svgIcon(balanceHidden?'eye-off':'eye'));};eye.onclick=()=>{balanceHidden=!balanceHidden;paintBalance();};label.append(element('small',translateText('Available card balance')));const amountLine=element('div',null,'fp-card-amount-line');amountLine.append(amount,eye);balanceBox.append(label,amountLine);paintBalance();if(cardLoadState==='loading'){const loader=element('span',null,'fp-card-loading');loader.setAttribute('role','status');loader.setAttribute('aria-label',translateText('Loading'));const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='';loader.append(logo);amount.replaceChildren(loader);eye.disabled=true;status.append(balanceBox);}else{status.append(balanceBox);if(current||cardLoadState==='ready'){const state=element('span',translateText(current?current.status:'Not issued'));state.style.cssText='background:#e3f5ed;color:#17654d;border-radius:20px;padding:7px 12px;font-size:12px;text-transform:capitalize';status.append(state);}}createCard.disabled=cardLoadState!=='ready'||issuedCards.some(c=>['active','pending','frozen'].includes(c.status));if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
             content.append(status);
 
             const grid=element('div',null,'fp-card-services');
