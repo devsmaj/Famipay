@@ -57,7 +57,7 @@
                 if (renderedRole === role) return Promise.resolve();
                 renderedRole = role; window.FAMIPAY_AUTH_ROLE = role; app.hidden = false;
                 return new Promise((resolve, reject) => {
-                    const script = document.createElement('script'); script.src = 'assets/js/famipay-app.js?v=20261203-network-carousel';
+                    const script = document.createElement('script'); script.src = 'assets/js/famipay-app.js?v=20261203-ledger-history';
                     script.onload = () => { resolve(); const receive = document.createElement('script'); receive.src = 'assets/js/famipay-receive.js?v=20261201-internal-transfer'; document.body.append(receive); };
                     script.onerror = () => { renderedRole = null; reject(new Error('Unable to load your account.')); };
                     document.body.append(script);
