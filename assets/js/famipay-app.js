@@ -3997,7 +3997,7 @@
         const registeredPhoneVerified = Boolean(registeredPhone && user.phone_verified === true);
         if (!registeredPhoneVerified && addMoneyFlow.phoneMode === 'registered')
             addMoneyFlow.phoneMode = 'other';
-        const accountNumber = registeredPhone ? registeredPhone.slice(3) : '';
+        const accountNumber = registeredPhone ? '+' + registeredPhone : '';
         const accountHolder = profileDisplayName();
         const titleByScreen = {
             'add-money': 'Add Money',
@@ -4149,16 +4149,16 @@
             if (!registeredPhoneVerified) form.append(notice('A verified phone number is not available on your account. Enter another Moov Money number.', 'warning'));
             const phoneControl = element('div', null, 'fp-add-money-phone-control');
             const country = element('span', null, 'fp-add-money-country');
-            country.append(element('span', '🇹🇩', 'fp-add-money-flag'), element('strong', '+235'));
+            country.append(element('span', '🇹🇩', 'fp-add-money-flag'), element('strong', 'TD'));
             const phoneInput = document.createElement('input');
             phoneInput.type = 'tel';
-            phoneInput.inputMode = 'numeric';
-            phoneInput.autocomplete = 'tel-national';
-            phoneInput.maxLength = 8;
-            phoneInput.placeholder = '00 00 00 00';
-            phoneInput.setAttribute('aria-label', t('Eight-digit Chad mobile number'));
+            phoneInput.inputMode = 'tel';
+            phoneInput.autocomplete = 'tel';
+            phoneInput.maxLength = 24;
+            phoneInput.placeholder = '+235 00 00 00 00';
+            phoneInput.setAttribute('aria-label', t('Chad mobile number in local or international format'));
             const currentPhone = addMoneyFlow.phoneMode === 'registered'
-                ? (registeredPhoneVerified ? registeredPhone.slice(3) : '')
+                ? (registeredPhoneVerified ? '+' + registeredPhone : '')
                 : addMoneyFlow.alternatePhone;
             phoneInput.value = currentPhone;
             phoneInput.disabled = addMoneyFlow.phoneMode === 'registered' && registeredPhoneVerified;
@@ -4234,7 +4234,7 @@
             registeredRadio.addEventListener('change', () => {
                 if (!registeredRadio.checked) return;
                 addMoneyFlow.phoneMode = 'registered';
-                phoneInput.value = registeredPhoneVerified ? registeredPhone.slice(3) : '';
+                phoneInput.value = registeredPhoneVerified ? '+' + registeredPhone : '';
                 phoneInput.disabled = registeredPhoneVerified;
             });
             otherRadio.addEventListener('change', () => {
@@ -4247,7 +4247,7 @@
             });
             phoneInput.addEventListener('input', () => {
                 if (addMoneyFlow.phoneMode === 'other') {
-                    addMoneyFlow.alternatePhone = phoneInput.value.replace(/\D/g, '').slice(0, 8);
+                    addMoneyFlow.alternatePhone = phoneInput.value.replace(/[^0-9+\s().-]/g, '').slice(0, 24);
                     phoneInput.value = addMoneyFlow.alternatePhone;
                 }
             });
@@ -4259,7 +4259,7 @@
                 if (continueButton.disabled) return;
                 const phone = addMoneyFlow.phoneMode === 'registered'
                     ? (registeredPhoneVerified ? registeredPhone : '')
-                    : normalizedPhone(`235${phoneInput.value}`);
+                    : normalizedPhone(phoneInput.value);
                 const amount = Number(String(amountInput.value).replace(/\D/g, ''));
                 if (!phone) {
                     providerNotice.replaceChildren(notice('Enter a valid eight-digit Chad mobile number.', 'error'));
