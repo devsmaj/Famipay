@@ -4622,7 +4622,8 @@
                     ['Payment method', providerName],
                     ['Funding number', intent.recipient || ''],
                     ['Receiving account', displayAccount],
-                    ['Transaction fee', money(quote.fee)],
+                    ['FAMIPAY fee', money(quote.famipay_fee ?? quote.fee)],
+                    [quote.provider_fee != null ? 'Provider fee' : 'Provider fee (estimated)', quote.provider_fee != null ? money(quote.provider_fee) : quote.provider_fee_estimate != null ? money(quote.provider_fee_estimate) : t('Confirmed by provider after payment')],
                     ['You receive', money(quote.wallet_credit)],
                 ];
                 rows.forEach(([label, value]) => {
@@ -4758,7 +4759,7 @@
                 const details=card();details.append(element('h3',t('Transaction Details')));
                 const ref=current.provider_reference||current.provider_operation_id;
                 const famipayFee=current.famipay_fee??current.fee;
-                const rows=[['Balance Before',current.balance_before==null?'—':money(current.balance_before)],['Balance After',current.balance_after==null?'—':money(current.balance_after)],['Amount',money(current.amount)],['FAMIPAY fee',famipayFee==null?'—':money(famipayFee)],['Provider fee',current.provider_fee==null?'—':money(current.provider_fee)],[withdrawal?'Total Debit':'Expected wallet credit',famipayFee==null?'—':money(Number(current.amount)+(withdrawal?1:-1)*Number(famipayFee))],['Payment Method',method],['Transaction No.',current.client_reference||current.id],['Provider Reference',ref||t('Not yet assigned')],['Transaction Date',current.created_at?new Date(current.created_at).toLocaleString():'—']];
+                const rows=[['Balance Before',current.balance_before==null?t('Awaiting settlement'):money(current.balance_before)],['Balance After',current.balance_after==null?t('Awaiting settlement'):money(current.balance_after)],['Amount',money(current.amount)],['FAMIPAY fee',famipayFee==null?'—':money(famipayFee)],['Provider fee',current.provider_fee==null?(final?t('Not reported by provider'):t('Awaiting provider confirmation')):money(current.provider_fee)],[withdrawal?'Total Debit':success?'Wallet credit':'Expected wallet credit',famipayFee==null?'—':money(Number(current.amount)+(withdrawal?1:-1)*Number(famipayFee))],['Payment Method',method],['Transaction No.',current.client_reference||current.id],['Provider Reference',ref||t('Not yet assigned')],['Transaction Date',current.created_at?new Date(current.created_at).toLocaleString():'—']];
                 rows.forEach(([name,value])=>{const row=element('div',null,'fp-add-money-summary-row');row.append(element('span',t(name)),element('strong',String(value)));details.append(row);});content.append(details);
                 const actions=element('div');Object.assign(actions.style,{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px'});
                 actions.append(actionButton('Report Issue',()=>navigate('help-center'),true),actionButton(final?'Share Receipt':'Check status',async()=>{if(!final)return poll(true);const receipt=['FAMIPAY',...rows.map(([k,v])=>t(k)+': '+v),t('Status')+': '+t(paymentStatusLabel(current.status))].join('\n');if(navigator.share){try{await navigator.share({text:receipt});return;}catch{}}if(await copyText(receipt))systemPaymentFeedback('Receipt copied.','success');else systemPaymentFeedback('Unable to copy the receipt.','error');}));
@@ -4769,8 +4770,8 @@
                 if(addMoneyFlow.pollTimer)clearTimeout(addMoneyFlow.pollTimer);
                 if(manual)checks=0;busy=true;
                 const previousStatus=current.status;
-                try{const result=await window.Famina.api('/payments/'+encodeURIComponent(current.id),{method:'GET',background:true});if(!result?.payment||result.sandbox!==true)throw Error('Invalid status');current=result.payment;addMoneyFlow.payment=current;if(page.isConnected){draw();if(terminal(current.status))refreshSettledPaymentData();if(current.status!==previousStatus)systemPaymentFeedback(paymentStatusLabel(current.status),current.status==='successful'?'success':terminal(current.status)?'error':'info');}}
-                catch{if(page.isConnected)systemPaymentFeedback('Payment status could not be refreshed yet. Do not start another deposit.','warning');}
+                try{const result=await window.Famina.api('/payments/'+encodeURIComponent(current.id),{method:'GET',background:true});if(!result?.payment||result.sandbox!==true)throw Error('Invalid status');current=result.payment;addMoneyFlow.payment=current;if(page.isConnected){draw();if(terminal(current.status))refreshSettledPaymentData();if(manual&&current.status!==previousStatus)systemPaymentFeedback(paymentStatusLabel(current.status),current.status==='successful'?'success':terminal(current.status)?'error':'info');}}
+                catch{if(manual&&page.isConnected)systemPaymentFeedback('Payment status could not be refreshed yet. Do not start another deposit.','warning');}
                 finally{busy=false;if(page.isConnected&&!terminal(current.status)){checks++;addMoneyFlow.pollTimer=setTimeout(()=>poll(false),Math.min(30000,5000*2**Math.min(checks,3)));}}
             };
             draw();if(current?.id&&!terminal(current.status))addMoneyFlow.pollTimer=setTimeout(()=>poll(false),2500);
