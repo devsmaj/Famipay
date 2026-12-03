@@ -216,7 +216,7 @@ function createApp({
         req.token = firebase.supabaseToken;
         req.firebaseUid = firebase.firebaseUid;
         if (firebase.authTime) {
-          notificationService.create({ customerId: firebase.profile.id, category: "security", eventType: "successful_login", translationKey: "notifications.login.success", dedupeKey: `firebase-login:${firebase.firebaseUid}:${firebase.authTime}` })
+          notificationService.create({ customerId: firebase.profile.id, category: "security", eventType: "successful_login", translationKey: "notifications.login.success", params: (() => { const ua = String(req.get("user-agent") || "").slice(0, 512); const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Macintosh/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "Unknown OS"; const browser = /Edg/i.test(ua) ? "Edge" : /OPR|Opera/i.test(ua) ? "Opera" : /Firefox|FxiOS/i.test(ua) ? "Firefox" : /Chrome|CriOS/i.test(ua) ? "Chrome" : /Safari/i.test(ua) ? "Safari" : "Unknown browser"; return { os, browser, device: /iPad|Tablet/i.test(ua) ? "Tablet" : /Mobile|Android|iPhone/i.test(ua) ? "Mobile device" : "Desktop or unknown device", login_time: Number.isFinite(Number(firebase.authTime)) && Number(firebase.authTime)>0 && Number(firebase.authTime)<1e12 ? new Date(Number(firebase.authTime)*1000).toISOString() : new Date().toISOString() }; })(), dedupeKey: `firebase-login:${firebase.firebaseUid}:${firebase.authTime}` })
             .catch(error => console.warn("Login notification could not be persisted:", apiErrorCode(error?.status || 503)));
         }
       } else {
