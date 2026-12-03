@@ -21,6 +21,16 @@
         }
     `;
     document.head.appendChild(serviceCardTheme);
+    function applySolidServiceCard(card) {
+        card.style.setProperty('background', '#00865f', 'important');
+        card.style.setProperty('background-color', '#00865f', 'important');
+        card.style.setProperty('border-color', '#00865f', 'important');
+        card.style.setProperty('color', '#ffffff', 'important');
+        card.querySelectorAll('span, strong, svg').forEach(child => {
+            child.style.setProperty('color', '#ffffff', 'important');
+            if (child.tagName.toLowerCase() === 'svg') child.style.setProperty('filter', 'brightness(0) invert(1)', 'important');
+        });
+    }
 
 
     const screens = [
@@ -1690,6 +1700,7 @@
         else if (iconPaths[id]) symbol.append(svgIcon(id));
         else symbol.textContent = screenSymbols[id] || '•';
         button.append(symbol, element('span', translateText(label || byId[id].title)));
+        applySolidServiceCard(button);
         button.onclick = () => navigate(id);
         container.append(button);
     }
@@ -4688,9 +4699,9 @@
             try { const saved=key && JSON.parse(localStorage.getItem(key)); if(Array.isArray(saved)) selected=[...new Set(saved)].filter(id=>available.includes(id)).slice(0,7); } catch {}
             const area=element('section',null,'fp-shortcut-area');
             main.append(area);
-            const tile=(grid,id,action,mark)=>{ const btn=element('button',null,'fp-premium-service');btn.type='button';btn.append(dashboardServiceIcon(id),element('span',translateText(labels[id]||byId[id]?.title||'More')));if(mark)btn.append(element('b',mark,'fp-shortcut-mark'));btn.onclick=action;grid.append(btn); };
+            const tile=(grid,id,action,mark)=>{ const btn=element('button',null,'fp-premium-service');btn.type='button';btn.append(dashboardServiceIcon(id),element('span',translateText(labels[id]||byId[id]?.title||'More')));if(mark)btn.append(element('b',mark,'fp-shortcut-mark'));applySolidServiceCard(btn);btn.onclick=action;grid.append(btn); };
             const draw=()=>{area.replaceChildren();const head=element('div',null,'fp-shortcut-heading');const edit=element('button',translateText('Edit'));edit.onclick=manage;head.append(element('span',translateText('Services')),edit);area.append(head);const grid=element('div',null,'fp-premium-service-grid');selected.forEach(id=>tile(grid,id,()=>navigate(id)));tile(grid,'more',()=>navigate('express-home'));area.append(grid);
-            const rewards=element('div',null,'fp-shortcut-heading');rewards.append(element('span',translateText('Rewards')));area.append(rewards);const rewardGrid=element('div',null,'fp-shortcut-rewards');['Cashback','Referrals'].forEach(label=>{const box=element('div',null,'fp-shortcut-reward');box.append(element('span',translateText(label)),element('strong','0 FCFA'));rewardGrid.append(box);});area.append(rewardGrid);
+            const rewards=element('div',null,'fp-shortcut-heading');rewards.append(element('span',translateText('Rewards')));area.append(rewards);const rewardGrid=element('div',null,'fp-shortcut-rewards');['Cashback','Referrals'].forEach(label=>{const box=element('div',null,'fp-shortcut-reward');box.append(element('span',translateText(label)),element('strong','0 FCFA'));applySolidServiceCard(box);rewardGrid.append(box);});area.append(rewardGrid);
             const recent=element('div',null,'fp-shortcut-heading');const all=element('button',translateText('View All'));all.onclick=()=>navigate('transaction-history');recent.append(element('span',translateText('Recent transactions')),all);area.append(recent);const list=element('div',null,'fp-shortcut-reward');area.append(list);list.append(element('p',translateText('Loading transactions…')));Promise.resolve().then(()=>window.Famina.api('/transactions',{method:'GET'})).then(rows=>{if(!Array.isArray(rows))throw Error();list.replaceChildren();if(!rows.length)list.append(element('p',translateText('No transactions yet.')));rows.slice(0,3).forEach(t=>{const row=element('div',null,'fp-shortcut-heading');row.append(element('span',String(t.recipient||t.service||'')),element('strong',String(t.amount)+' '+String(t.currency||'XAF')));list.append(row);});}).catch(()=>list.replaceChildren(element('p',translateText('Transactions unavailable'))));};
             function manage(){let draft=[...selected];const paint=()=>{area.replaceChildren();area.append(element('h2',translateText('Manage shortcuts')));const grid=element('div',null,'fp-premium-service-grid');draft.forEach(id=>tile(grid,id,()=>{draft=draft.filter(x=>x!==id);paint();},'−'));area.append(grid,element('p',translateText(draft.length>=7?'Remove some items to add new ones to shortcuts':'Available services')));const other=element('div',null,'fp-premium-service-grid');available.filter(id=>!draft.includes(id)).forEach(id=>tile(other,id,()=>{if(draft.length<7){draft.push(id);paint();}},'+'));area.append(other);const actions=element('div',null,'fp-shortcut-heading');const cancel=element('button',translateText('Cancel'));cancel.onclick=draw;const save=element('button',translateText('Save'));save.onclick=()=>{selected=draft;try{if(key)localStorage.setItem(key,JSON.stringify(selected));}catch{}draw();};actions.append(cancel,save);area.append(actions);};paint();}
             draw();
