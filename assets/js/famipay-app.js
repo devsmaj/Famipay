@@ -4418,11 +4418,11 @@
             const copy=actionButton('Copy Account Details',()=>copyFunding(detailsText(),copy));copy.classList.add('fp-funding-share');copy.disabled=!accountNumber;card.append(element('hr',null,'fp-funding-rule'),copy);content.append(card);
             const steps=element('section',null,'fp-funding-card');steps.append(element('strong',t('Receive money in three steps')));['Copy your FAMIPAY account number.','Ask the sender to open FAMIPAY and select Send Money.','The sender verifies your details and authorizes the transfer.'].forEach((step,i)=>steps.append(element('p',(i+1)+'. '+t(step))));content.append(steps,notice('For internal FAMIPAY transfers only. Not an external bank account.'),actionButton('Back to Add Money',()=>navigate('add-money'),true),messageArea);
         } else if (['moov-money-deposit','airtel-money-deposit'].includes(screenId)) {
-            content.append(notice('Sandbox testing — no real funds used.', 'sandbox'));
+            const test=element('small',t('Sandbox testing — no real funds used.'));test.style.cssText='color:#66736e;font-size:11px;display:block;text-align:end;margin-bottom:8px';content.append(test);content.style.background='#f5f5f7';
             const form = element('form', null, 'fp-add-money-form');
-            form.noValidate = true;
+            form.noValidate = true;form.style.cssText='display:flex;flex-direction:column;gap:8px';const compactCard=()=>{const c=element('section');c.style.cssText='background:#fff;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px';return c;};const phoneCard=compactCard(),amountCard=compactCard();form.append(phoneCard,amountCard);
             const phoneTitle = element('h2', t('Funding phone number'), 'fp-add-money-section-title');
-            form.append(phoneTitle);
+            phoneCard.append(phoneTitle);
             const registeredOption = element('label', null, 'fp-add-money-radio');
             const registeredRadio = document.createElement('input');
             registeredRadio.type = 'radio';
@@ -4431,7 +4431,7 @@
             registeredRadio.checked = addMoneyFlow.phoneMode === 'registered' && registeredPhoneVerified;
             registeredRadio.disabled = !registeredPhoneVerified;
             registeredOption.append(registeredRadio, element('span', t('Use my registered phone number')));
-            form.append(registeredOption);
+            phoneCard.append(registeredOption);
             const otherOption = element('label', null, 'fp-add-money-radio');
             const otherRadio = document.createElement('input');
             otherRadio.type = 'radio';
@@ -4439,8 +4439,8 @@
             otherRadio.value = 'other';
             otherRadio.checked = !registeredRadio.checked;
             otherOption.append(otherRadio, element('span', t('Use another '+providerName+' number')));
-            form.append(otherOption);
-            if (!registeredPhoneVerified) form.append(notice('A verified phone number is not available on your account. Enter another '+providerName+' number.', 'warning'));
+            phoneCard.append(otherOption);
+            if (!registeredPhoneVerified) {addMoneyFlow.phoneMode='other';const hint=element('small',t('A verified phone number is not available on your account.'));hint.style.cssText='font-size:11px;color:#777';phoneCard.append(hint);}
             const phoneControl = element('div', null, 'fp-add-money-phone-control');
             const country = element('span', null, 'fp-add-money-country');
             country.append(element('span', '🇹🇩', 'fp-add-money-flag'), element('strong', 'TD'));
@@ -4456,26 +4456,26 @@
                 : addMoneyFlow.alternatePhone;
             phoneInput.value = currentPhone;
             phoneInput.disabled = addMoneyFlow.phoneMode === 'registered' && registeredPhoneVerified;
-            phoneControl.append(country, phoneInput);
-            form.append(phoneControl);
+            phoneControl.style.cssText='display:flex;align-items:center;min-height:42px;height:auto;border:0;background:#f5f6f7;border-radius:8px;overflow:hidden';country.style.cssText='padding:6px 8px;display:flex;gap:5px;font-size:12px';phoneInput.style.cssText='flex:1;min-width:0;width:100%;height:42px;min-height:0;border:0;background:transparent;padding:6px;font-size:14px';phoneControl.append(country, phoneInput);for(const label of [registeredOption,otherOption])label.style.cssText='display:flex;align-items:center;gap:8px;font-size:13px;min-height:28px;margin:0;padding:0';phoneTitle.style.cssText='font-size:15px;margin:0';
+            phoneCard.append(phoneControl);
 
             const amountTitle = element('h2', t('Amount to deposit'), 'fp-add-money-section-title');
-            form.append(amountTitle);
+            amountCard.append(amountTitle);
             const amountControl = element('div', null, 'fp-add-money-amount-control');
             const amountInput = document.createElement('input');
             amountInput.type = 'text';
             amountInput.inputMode = 'numeric';
             amountInput.autocomplete = 'off';
-            amountInput.placeholder = '0';
+            amountInput.placeholder = '50 - 1,000,000 FCFA';
             amountInput.setAttribute('aria-label', t('Amount to deposit'));
             amountInput.value = addMoneyFlow.amount ? String(addMoneyFlow.amount) : '';
-            amountControl.append(amountInput, element('strong', 'FCFA'));
-            form.append(amountControl);
+            amountTitle.style.cssText='font-size:15px;margin:0';amountControl.style.cssText='display:block;border:0;border-bottom:1px solid #ddd;border-radius:0;min-height:0;height:auto;padding:0';amountInput.style.cssText='width:100%;border:0;background:transparent;font-size:clamp(18px,5.5vw,28px);font-weight:600;padding:12px 0;min-height:0;height:auto;box-sizing:border-box';amountControl.append(amountInput);
+            amountCard.append(amountControl);
             const quickAmounts = element('div', null, 'fp-add-money-quick-amounts');
             const amountButtons = [];
-            [1000, 2500, 5000, 10000].forEach(value => {
-                const button = element('button', money(value), 'fp-add-money-quick-amount');
-                button.type = 'button';
+            [1000, 5000, 10000, 20000, 50000].forEach(value => {
+                const button = element('button', value.toLocaleString(window.i18n?.getCurrentLanguage() || 'en'), 'fp-add-money-quick-amount');
+                button.type = 'button';button.style.cssText='border:0;border-radius:8px;background:#f5f6f7;padding:6px 1px;font-size:clamp(10px,3vw,12px);min-height:30px;height:auto;font-weight:500;min-width:0';
                 button.setAttribute('aria-pressed', String(addMoneyFlow.amount === value));
                 button.classList.toggle('selected', addMoneyFlow.amount === value);
                 button.onclick = () => {
@@ -4499,9 +4499,9 @@
                     item.setAttribute('aria-pressed', String(addMoneyFlow.amount === amount));
                 });
             });
-            quickAmounts.classList.add('fp-add-money-quick-grid');
-            form.append(quickAmounts);
-            form.append(notice('Funds will be credited to your FAMIPAY account after provider confirmation.', 'info'));
+            quickAmounts.classList.add('fp-add-money-quick-grid');quickAmounts.style.cssText='display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0';
+            amountCard.append(quickAmounts);
+            const note=element('small',t('Funds will be credited to your FAMIPAY account after provider confirmation.'));note.style.cssText='font-size:12px;color:#66736e;padding:4px';form.append(note);
             const providerNotice = element('div', null, 'fp-add-money-message');
             form.append(providerNotice);
             let providerCheck = false;
@@ -4551,7 +4551,7 @@
             });
             form.append(actionButton('Continue', async () => {}));
             const continueButton = form.querySelector('.fp-add-money-primary');
-            continueButton.type = 'submit';
+            continueButton.type = 'submit';continueButton.style.cssText='min-height:42px;height:auto;padding:10px;border-radius:24px;font-size:14px';
             form.addEventListener('submit', async event => {
                 event.preventDefault();
                 if (continueButton.disabled) return;
