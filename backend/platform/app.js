@@ -425,6 +425,11 @@ function createApp({
       account_number: phone.replace(/^\+?235/, ""), account_holder_name: req.user.full_name || req.user.name || "", phone: "+" + phone.replace(/^\+/, ""), currency: "XAF", sandbox: true,
     });
   }));
+  async function requireVerifiedIdentity(userId) {
+    const status = await db.rpc("famipay_identity_status", { p_user: userId }, null, true);
+    if (status !== "verified")
+      throw new ApiError(403, "Approved identity verification is required.");
+  }
   async function receivingAccount(accountNumber, requesterId) {
     if (typeof accountNumber !== "string" || !/^\d{8}$/.test(accountNumber))
       throw new ApiError(400, "Enter a valid eight-digit FAMIPAY account number.");
@@ -433,6 +438,7 @@ function createApp({
     }, null, true);
     if (!recipient?.user_id || recipient.user_id === requesterId)
       throw new ApiError(404, "Another active FAMIPAY customer was not found.");
+    await requireVerifiedIdentity(recipient.user_id);
     return recipient;
   }
   app.get("/api/receiving/qr", role("customer"), run(async (req, res) => {
@@ -463,6 +469,7 @@ function createApp({
     });
   }));
   app.post("/api/transfers/quote", role("customer"), run(async (req, res) => {
+    await requireVerifiedIdentity(req.user.id);
     if (!sandboxWalletTransfersEnabled)
       throw new ApiError(503, "Sandbox wallet transfers are not enabled.");
     if (!req.user.onboarding_complete)
@@ -487,6 +494,7 @@ function createApp({
     });
   }));
   app.post("/api/transfers", role("customer"), run(async (req, res) => {
+    await requireVerifiedIdentity(req.user.id);
     if (!sandboxWalletTransfersEnabled)
       throw new ApiError(503, "Sandbox wallet transfers are not enabled.");
     if (!req.user.onboarding_complete)
@@ -1407,6 +1415,7 @@ function createApp({
     return record.pin_hash;
   }
   app.post("/api/payments/:provider", role("customer"), run(async (req, res) => {
+    await requireVerifiedIdentity(req.user.id);
     if (!["moov_money","airtel_money"].includes(req.params.provider))
       throw new ApiError(404, "This payment provider is not available.");
     if (!paymentQuotesEnabled && !sandboxPaymentsEnabled)
@@ -1457,6 +1466,7 @@ function createApp({
     });
   }));
   app.post("/api/payments/:paymentId/authorize", role("customer"), run(async (req, res) => {
+    await requireVerifiedIdentity(req.user.id);
     if (!sandboxPaymentsEnabled)
       throw new ApiError(503, "Moov Money sandbox payments are not configured.");
     const paymentId = uuid(req.params.paymentId);
