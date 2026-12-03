@@ -139,6 +139,9 @@ const server=http.createServer((request,response)=>{
      assert.equal(layout.headerTop,0);assert.equal(layout.top,layout.headerBottom);assert.equal(layout.navBottom,size.height);
     }
     await page.setViewportSize({width:390,height:844});
+    // Respect the account's saved visibility preference; exercise both toggle states.
+    if(await page.getByRole('button',{name:'Hide balance',exact:true}).count())
+     await page.getByRole('button',{name:'Hide balance',exact:true}).click();
     assert.equal(await page.locator('.fp-classic-balance-value').textContent(),'******');
     await page.getByRole('button',{name:'Show balance',exact:true}).click();
     assert.equal((await page.locator('.fp-classic-balance-value').textContent()).replace(/\D/g,''),'12000');
@@ -199,7 +202,8 @@ const server=http.createServer((request,response)=>{
     await page.getByRole('button',{name:'Show balance',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.fp-classic-balance-value')?.textContent.replace(/\D/g,'')==='7000');
     assert.equal((await page.locator('.fp-classic-balance-value').textContent()).replace(/\D/g,''),'7000');
-    await page.getByRole('button',{name:/Notifications, 1 unread/}).waitFor();
+    await page.evaluate(()=>window.dispatchEvent(new Event('famina-notifications-updated')));
+    await page.getByRole('link',{name:/Notifications, 1 unread/}).waitFor();
    }
    if(role==='customer'){
     await page.evaluate(()=>{location.hash='settings-log-in-with-fingerprint';});

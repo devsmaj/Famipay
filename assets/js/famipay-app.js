@@ -1643,6 +1643,7 @@
     window.addEventListener('famina-signed-out',()=>{unreadCount=0;updateNotificationBadge();});
     window.addEventListener('famina-auth-updated',()=>{if(window.Famina?.user)loadUnreadNotifications();else{unreadCount=0;updateNotificationBadge();}});
     window.addEventListener('famina-notifications-updated',loadUnreadNotifications);
+    window.addEventListener('famina-notifications-updated',loadUnreadNotifications);
     window.addEventListener('famina-wallet-updated',()=>refreshDashboardBalance());
     window.addEventListener('focus',loadUnreadNotifications);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadUnreadNotifications();});
