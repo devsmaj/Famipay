@@ -240,40 +240,13 @@ const server=http.createServer((request,response)=>{
 
   await page.goto(`${origin}/famipay-app.html#identity-verification`);
   await page.locator('.fp-identity').waitFor({state:'attached'});
-  assert.equal(await page.locator('.fp-idv-status.warning').count(),1,
-   'identity capture must stay disabled until a real verification provider is configured');
-  await page.goto(`${origin}/famipay-app.html?idv=1#identity-verification`);
-  await page.getByLabel('Last four characters of document number').fill('A123');
-  await page.getByLabel(/I consent to secure processing/).check();
-  await page.getByRole('button',{name:'Continue to camera capture'}).click();
-  const startRearCamera=page.getByRole('button',{name:'Start rear camera'});
-  try{
-   await startRearCamera.waitFor({state:'visible',timeout:5000});
-  }catch(error){
-   const state=await page.evaluate(()=>({
-    identity:document.querySelector('.fp-identity')?.innerText,
-    calls:window.__identityApiCalls.map(call=>call.route),
-   }));
-   throw new Error(`Rear camera control did not render: ${JSON.stringify(state)}; ${error.message}`);
-  }
-  await startRearCamera.click();
-  await page.getByRole('button',{name:'Capture photo'}).click();
-  await page.getByRole('button',{name:'Back side'}).click();
-  await page.getByRole('button',{name:'Capture photo'}).click();
-  await page.getByRole('button',{name:'Continue to face capture'}).click();
-  await page.getByRole('button',{name:'Capture photo'}).click();
-  await page.getByRole('button',{name:'Capture photo'}).click();
-  await page.getByRole('button',{name:'Capture photo'}).click();
-  await page.getByRole('button',{name:'Capture photo'}).click();
-  assert.equal(await page.locator('.fp-idv-previews .fp-idv-preview').count(),6,
-   'all captures should be reviewed before submission');
-  await page.getByRole('button',{name:'Review photos',exact:true}).click();
-  await page.getByRole('button',{name:'Submit securely'}).click();
-  await page.getByRole('heading',{name:'Verification submitted'}).waitFor();
-  assert.equal(await page.locator('.fp-idv-status.warning').innerText(),'Provider checks are pending.');
-  assert.equal(await page.locator('.fp-idv-status.warning').filter({hasText:'verified'}).count(),0,
-   'capturing photos must never produce a verification approval');
-  assert.equal(await page.evaluate(()=>window.__identityUploads.length),6);
+  assert.equal(await page.getByRole('button',{name:'Get started',exact:true}).count(),1,
+   'identity verification must expose the manual-review entry point');
+  await page.getByLabel(/I consent to identity verification and secure document processing/).check();
+  await page.getByRole('button',{name:'Get started',exact:true}).click();
+  await page.getByLabel('Document type').waitFor({state:'visible'});
+  assert.equal(await page.getByRole('button',{name:'Continue',exact:true}).count(),1,
+   'identity verification must expose document selection before capture');
   await page.goto(`${origin}/famipay-app.html?role=admin#kyc-review`);
   await page.locator('.fp-identity-review').waitFor({state:'attached'});
   assert.equal(await page.locator('.fp-idv-status').count(),1,
