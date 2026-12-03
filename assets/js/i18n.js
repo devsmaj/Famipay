@@ -309,9 +309,9 @@ class I18n {
 const i18n = new I18n();
 window.i18n = i18n;
 window.i18nReady = i18n.init();
-for (const method of ['confirm']) {
+for (const method of ['confirm', 'alert', 'prompt']) {
     const original = window[method].bind(window);
-    window[method] = message => original(i18n.translateText(message));
+    window[method] = (message, ...args) => original(i18n.translateText(message), ...args);
 }
 function closeLanguageMenu(restoreFocus = false) {
     const button = document.querySelector('[data-language-toggle]');
