@@ -2466,7 +2466,7 @@
         const credentialKey=credential=>{const bytes=new Uint8Array(credential.rawId);let value='';for(const byte of bytes)value+=String.fromCharCode(byte);return btoa(value);};
         const readSaved=()=>{try{return JSON.parse(localStorage.getItem(storageKey)||'null');}catch{return null;}};
         const saveCredential=credential=>localStorage.setItem(storageKey,JSON.stringify({credentialId:credentialKey(credential),createdAt:new Date().toISOString()}));
-        (async()=>{loading.textContent=translateText('Checking device security…');try{supported=await checkSupport();const saved=readSaved();enabled=Boolean(saved?.credentialId);loaded=true;if(!supported&&!enabled){notify(unsupportedMessage(),'error');}else if(enabled&&!supported){enabled=false;localStorage.removeItem(storageKey);notify(unsupportedMessage(),'error');}}catch(e){fail(e);}finally{loading.textContent='';paint();}})();
+        (async()=>{loading.textContent=translateText('Checking device security…');try{supported=await checkSupport();const saved=readSaved();enabled=Boolean(saved?.credentialId);loaded=true;if(!supported&&!enabled){notify(unsupportedMessage(),'error');}else if(enabled&&!supported){notify(unsupportedMessage(),'error');}}catch(e){fail(e);}finally{loading.textContent='';paint();}})();
         toggle.onclick=async()=>{
             toggle.disabled=true;loading.textContent=translateText('Please wait…');
             try{
