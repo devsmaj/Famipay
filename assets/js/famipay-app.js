@@ -791,6 +791,47 @@
             const mark = element('span', null, 'fp-transfer-recipient-logo');
             mark.append(svgIcon('user-round'));
             card.append(mark);
+            if (state.bank === 'FAMIPAY') {
+                const number = state.account;
+                const name = element('strong', translateText('Checking recipient…'));
+                const message = element('span', '', 'fp-transfer-unverified');
+                mark.textContent = '…';
+                mark.style.cssText = 'display:grid;place-items:center;font-size:32px;font-weight:700;color:#00865f';
+                card.append(name, element('strong','FAMIPAY','fp-transfer-confirm-bank'), element('strong',number,'fp-transfer-confirm-account'),message);
+                root.append(card);
+                const actions = element('div',null,'fp-transfer-dual-actions');
+                const confirm = makeButton('Confirm','fp-transfer-primary',()=>go(2));
+                confirm.disabled = true;
+                actions.append(makeButton('Change','fp-transfer-secondary',()=>go(0)),confirm);
+                root.append(actions);
+                state.recipient = '';
+                const lookup = async () => {
+                    confirm.disabled = true;
+                    name.textContent = translateText('Checking recipient…');
+                    message.textContent = '';
+                    try {
+                        await window.Famina.ready;
+                        const result = await window.Famina.api('/receiving/lookup?account_number='+encodeURIComponent(number),{method:'GET',background:true});
+                        if (!card.isConnected || state.account !== number || state.step !== 1) return;
+                        if (result.account_number !== number || !String(result.account_holder_name||'').trim()) throw Error('Recipient unavailable');
+                        state.recipient = result.account_holder_name;
+                        name.textContent = state.recipient;
+                        mark.textContent = state.recipient.trim().split(/\s+/).slice(0,2).map(v=>Array.from(v)[0]).join('').toUpperCase();
+                        message.textContent = translateText('FAMIPAY account confirmed');
+                        message.style.color = '#00865f';
+                        confirm.disabled = false;
+                    } catch (_) {
+                        if (!card.isConnected) return;
+                        name.textContent = translateText('Recipient unavailable');
+                        mark.textContent = '?';
+                        message.textContent = translateText('Check the account number or try again.');
+                        const retry = makeButton('Retry','fp-transfer-secondary',()=>{retry.remove();lookup();});
+                        card.append(retry);
+                    }
+                };
+                lookup();
+                return;
+            }
             const recipientName = document.createElement('input');
             recipientName.type = 'text'; recipientName.value = state.recipient;
             recipientName.placeholder = translateText('Recipient name (as shown by their bank)');
