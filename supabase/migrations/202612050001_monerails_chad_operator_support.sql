@@ -11,6 +11,7 @@ alter table public.famipay_monerails_sandbox_operations
     check (operator in ('MOOV', 'AIRTEL'));
 
 drop function if exists public.famipay_sandbox_create_intent(uuid, text, bigint, bigint, text, uuid);
+drop function if exists public.famipay_sandbox_create_intent(uuid, text, bigint, bigint, text, uuid, text);
 
 create function public.famipay_sandbox_create_intent(
   p_user uuid,
