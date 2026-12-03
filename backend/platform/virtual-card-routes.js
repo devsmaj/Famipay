@@ -125,6 +125,11 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     } catch(error) {
       const status=Number(error?.status)||500;
       console.warn('Virtual card issuance failed',{stage,status});
+      if(['issuer_creation','card_persistence'].includes(stage)){
+        const attempt=req.get('Idempotency-Key');
+        if(typeof attempt==='string'&&/^[a-zA-Z0-9_-]{8,80}$/.test(attempt))
+          await notify(req.user.id,'card_request_unconfirmed',attempt,{},attempt);
+      }
       if(status===409)throw new ApiError(409,'Card issuance conflict at '+stage+'.',null,'card_conflict_'+stage);
       throw error;
     }
