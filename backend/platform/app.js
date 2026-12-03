@@ -354,7 +354,7 @@ function createApp({
       configured: db.configured,
       payments: [
         { id: "cash_on_delivery", enabled: true },
-        { id: "airtel_money", enabled: false },
+        { id: "airtel_money", enabled: sandboxPaymentsEnabled, sandbox: true },
         { id: "moov_money", enabled: sandboxPaymentsEnabled, sandbox: true },
       ],
       paymentQuotesEnabled,
