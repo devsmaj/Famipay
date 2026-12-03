@@ -734,7 +734,7 @@
         const renderEntry = () => {
             root.append(banner());
             const entry = element('section', null, 'fp-transfer-entry');
-            entry.append(shell(isBank ? 'Enter recipient’s account number' : 'Enter recipient’s account number'));
+            entry.append(shell(state.bank === 'FAMIPAY' ? 'Recipient Account' : 'Enter recipient’s account number'));
             const account = document.createElement('input');
             account.type = 'tel'; account.inputMode = 'numeric'; account.autocomplete = 'off';
             account.placeholder = translateText('000 000 0000');
@@ -747,6 +747,15 @@
             });
             const inputWrap = element('div', null, 'fp-transfer-input-wrap');
             inputWrap.append(account); entry.append(inputWrap);
+            const resultBox=element('div'); resultBox.setAttribute('aria-live','polite'); resultBox.style.cssText='position:relative;width:100%;margin:0;padding:0';entry.append(resultBox);
+            if(state.bank==='FAMIPAY'){
+                inputWrap.style.cssText='position:relative';
+                account.style.paddingInlineEnd='44px';
+                const clearInput=makeButton('×','',()=>{account.value='';account.dispatchEvent(new Event('input'));account.focus();});
+                clearInput.setAttribute('aria-label',translateText('Clear'));
+                clearInput.style.cssText='position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);border:0;background:#e3e5e5;color:#888;border-radius:50%;width:24px;height:24px;min-height:0;padding:0;font-size:18px;line-height:24px';
+                clearInput.hidden=!account.value;account.addEventListener('input',()=>{clearInput.hidden=!account.value;});inputWrap.append(clearInput);
+            }
             const bankButton = makeButton(state.bank || (isBank ? 'Select recipient bank' : 'FAMIPAY'), 'fp-transfer-provider', () => {
                 const choices = ['FAMIPAY', 'UBA', 'Ecobank', 'Airtel Money', 'MTN Mobile Money'];
                 const sheet = openBottomSheet('Select recipient bank', []);
@@ -762,9 +771,11 @@
             });
             bankButton.prepend(providerMark(state.bank));
             bankButton.append(svgIcon('chevron-down'));
+            if(state.bank==='FAMIPAY'&&!isBank){
+                bankButton.replaceChildren(svgIcon('chevron-down'));bankButton.setAttribute('aria-label',translateText('Select recipient bank'));bankButton.title=translateText('Select recipient bank');bankButton.style.cssText='display:inline-flex;width:auto;min-height:28px;padding:4px;border:0;background:transparent;color:#00865f;align-self:flex-end;margin-top:4px';
+            }
             entry.append(bankButton);
             root.append(entry);
-            const resultBox=element('div'); entry.append(resultBox);
             let request=0;
             const avatar = data => {
                 const mark=element('span',data.account_holder_name.trim().split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase());
@@ -790,14 +801,16 @@
             };
             const lookup=async()=>{
                 const token=++request, number=state.account;state.recipient='';resultBox.replaceChildren();
-                if(state.bank!=='FAMIPAY'||!/^\d{8}$/.test(number))return;
+                if(state.bank!=='FAMIPAY'||!number)return;
+                const showError=message=>{const error=element('p',translateText(message));error.style.cssText='color:#df2857;font-size:14px;margin:12px 0 0;padding:0;text-align:start';resultBox.replaceChildren(error);};
+                if(!/^\d{8}$/.test(number)){showError('Invalid phone or account number');return;}
                 resultBox.append(element('p',translateText('Checking recipient…')));
                 try{await window.Famina.ready;const data=await window.Famina.api('/receiving/lookup?account_number='+encodeURIComponent(number),{method:'GET',background:true});
                     if(token!==request||!resultBox.isConnected||state.account!==number||state.step!==0)return;
                     if(data.account_number!==number||!String(data.account_holder_name||'').trim())throw Error('Recipient unavailable');
-                    const row=makeButton('','',()=>popup(data));row.style.cssText='width:100%;display:flex;align-items:center;gap:12px;text-align:start;background:white;border:0;padding:14px 0;color:#18342f';
-                    const info=element('div');info.append(element('strong',data.account_holder_name),element('div',data.account_number+' · FAMIPAY'));row.append(avatar(data),info);resultBox.replaceChildren(row);
-                }catch(_){if(token!==request||!resultBox.isConnected)return;resultBox.replaceChildren(element('p',translateText('Recipient unavailable')),makeButton('Retry','fp-transfer-secondary',lookup));}
+                    const row=makeButton('','',()=>popup(data));row.style.cssText='width:100%;display:flex;align-items:center;gap:14px;text-align:start;background:white;border:0;border-radius:0 0 14px 14px;padding:16px 12px;color:#242424;box-shadow:0 5px 12px #0000000b;margin:0';
+                    const info=element('div');const accountText=element('div',data.account_number.replace(/(\d{4})(\d{4})/,'$1 $2'));accountText.style.cssText='color:#888;margin-top:6px';info.append(element('strong',data.account_holder_name),accountText);row.append(avatar(data),info);resultBox.replaceChildren(row);
+                }catch(error){if(token!==request||!resultBox.isConnected||state.account!==number||state.step!==0)return;if(error.status===404)showError('Account not found');else if(error.status===400)showError('Invalid phone or account number');else showError('Recipient unavailable');}
             };
             if(state.bank==='FAMIPAY'&&state.account.length===8)queueMicrotask(lookup);
 
