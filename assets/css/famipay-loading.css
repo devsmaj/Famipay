@@ -5,43 +5,52 @@
     display: grid;
     place-items: center;
     pointer-events: none;
-    background: transparent;
+    background: rgba(255,255,255,.32);
 }
-
-.fp-global-loader[hidden] {
-    display: none !important;
-}
-
+.fp-global-loader[hidden] { display: none !important; }
 .fp-global-loader-ring {
     grid-area: 1 / 1;
     width: 48px;
-    aspect-ratio: 1;
-    border: 3px solid rgb(8 112 82 / 18%);
-    border-top-color: #087052;
+    height: 48px;
     border-radius: 50%;
-    animation: fp-loader-rotate .9s linear infinite;
+    background: conic-gradient(from 0deg,#00a477 0deg,#00a477 220deg,#22b99a 285deg,#e4f7f2 360deg);
+    mask: radial-gradient(farthest-side,transparent calc(100% - 5.5px),#000 calc(100% - 5px));
+    -webkit-mask: radial-gradient(farthest-side,transparent calc(100% - 5.5px),#000 calc(100% - 5px));
+    animation: fp-loader-rotate .85s linear infinite;
+    z-index: 1;
 }
-
+.fp-global-loader::before {
+    content: "";
+    grid-area: 1 / 1;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: radial-gradient(circle,#fff 65%,#f1faf6 100%);
+}
 .fp-global-loader-logo-window {
     grid-area: 1 / 1;
     position: relative;
-    width: 26px;
-    height: 26px;
+    width: 33px;
+    height: 35px;
+    display: grid;
+    place-items: center;
+    z-index: 2;
+    animation: fp-loader-pulse .85s ease-in-out infinite;
 }
-
 .fp-global-loader-logo-window img {
     display: block;
-    width: 26px;
+    width: 33px;
+    height: 35px;
     max-width: none;
-    height: auto;
-    height: 26px;
+    object-fit: contain;
+    clip-path: circle(46.6667% at 50% 50%);
+    border-radius: 50%;
 }
-
-@keyframes fp-loader-rotate {
-    to { transform: rotate(360deg); }
-}
-
+@keyframes fp-loader-rotate { to { transform: rotate(360deg); } }
 @keyframes fp-loader-pulse {
-    0%, 100% { opacity: .55; transform: translateY(-50%) scale(.94); }
-    50% { opacity: 1; transform: translateY(-50%) scale(1.04); }
+    0%,100% { transform: scale(.88); }
+    50% { transform: scale(1.06); }
+}
+@media(prefers-reduced-motion:reduce) {
+    .fp-global-loader-logo-window { animation: none; }
 }
