@@ -226,7 +226,24 @@
     }
     let avatarUrl = safePhoto(window.Famina?.user?.user_metadata?.avatar_url || window.Famina?.user?.user_metadata?.picture || '');
     try { if (!avatarUrl && avatarCacheKey !== 'famipay-avatar:unknown') avatarUrl = safePhoto(localStorage.getItem(avatarCacheKey) || ''); } catch (_) {}
-    let balanceHidden = true;
+    const balancePreferences = new Map();
+    function balancePreferenceKey(scope) {
+        const id = window.Famina?.user?.id || window.Famina?.user?.user_id;
+        return id ? 'famipay-balance-hidden:' + id + ':' + scope : null;
+    }
+    function isBalanceHidden(scope = 'wallet') {
+        const key = balancePreferenceKey(scope);
+        if (!key) return true;
+        if (balancePreferences.has(key)) return balancePreferences.get(key);
+        try { return localStorage.getItem(key) === 'true'; } catch (_) { return false; }
+    }
+    function toggleBalancePreference(scope = 'wallet') {
+        const key = balancePreferenceKey(scope);
+        if (!key) return;
+        const hidden = !isBalanceHidden(scope);
+        balancePreferences.set(key, hidden);
+        try { localStorage.setItem(key, String(hidden)); } catch (_) {}
+    }
     let activeIdentityCleanup = null;
 
     function element(tag, text, className) {
@@ -1796,7 +1813,7 @@
         createCard.type='button'; createCard.onclick=()=>showDetail('apply');
         const help=element('button',null,'fp-card-help');help.type='button';help.setAttribute('aria-label','Card help');help.append(svgIcon('help'));help.onclick=()=>showDetail('help');header.append(help);
         createCard.textContent=translateText('New card');
-        let balanceHidden=false,promoTimer;
+        let promoTimer;
         const theme=element('style',`
           .fp-cards-redesign .fp-card-tabs{display:flex!important;width:auto!important;gap:6px!important;margin:0!important}
           .fp-cards-redesign .fp-card-tabs .fp-card-tab{width:68px!important;min-width:0!important;height:36px!important;min-height:0!important;padding:5px 10px!important;border-radius:20px!important}
@@ -2188,7 +2205,7 @@
             }
             createCard.hidden=false;
             const status=element('div',null,'fp-card-status');
-            const current=selectedCard();const balanceBox=element('div');const label=element('div');label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;color:#64756e';const eye=element('button',null,'fp-balance-eye');eye.type='button';eye.setAttribute('aria-label','Toggle card balance');const amount=element('strong');const paintBalance=()=>{amount.textContent=current?(balanceHidden?'••••':current.balance_minor==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100)):'—';eye.replaceChildren(svgIcon(balanceHidden?'eye-off':'eye'));};eye.onclick=()=>{balanceHidden=!balanceHidden;paintBalance();};label.append(element('small',translateText('Available card balance')));const amountLine=element('div',null,'fp-card-amount-line');amountLine.append(amount,eye);balanceBox.append(label,amountLine);paintBalance();if(cardLoadState==='loading'){const loader=element('span',null,'fp-card-loading');loader.setAttribute('role','status');loader.setAttribute('aria-label',translateText('Loading'));const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='';loader.append(logo);amount.replaceChildren(loader);eye.disabled=true;status.append(balanceBox);}else{status.append(balanceBox);if(current||cardLoadState==='ready'){const state=element('span',translateText(current?current.status:'Not issued'));state.style.cssText='background:#e3f5ed;color:#17654d;border-radius:20px;padding:7px 12px;font-size:12px;text-transform:capitalize';status.append(state);}}createCard.disabled=cardLoadState!=='ready'||issuedCards.some(c=>['active','pending','frozen'].includes(c.status));if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
+            const current=selectedCard();const balanceBox=element('div');const label=element('div');label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;color:#64756e';const eye=element('button',null,'fp-balance-eye');eye.type='button';eye.setAttribute('aria-label','Toggle card balance');const amount=element('strong');const paintBalance=()=>{const balanceHidden=isBalanceHidden('cards');amount.textContent=current?(balanceHidden?'••••':current.balance_minor==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100)):'—';eye.replaceChildren(svgIcon(balanceHidden?'eye-off':'eye'));};eye.onclick=()=>{toggleBalancePreference('cards');paintBalance();};label.append(element('small',translateText('Available card balance')));const amountLine=element('div',null,'fp-card-amount-line');amountLine.append(amount,eye);balanceBox.append(label,amountLine);paintBalance();if(cardLoadState==='loading'){const loader=element('span',null,'fp-card-loading');loader.setAttribute('role','status');loader.setAttribute('aria-label',translateText('Loading'));const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='';loader.append(logo);amount.replaceChildren(loader);eye.disabled=true;status.append(balanceBox);}else{status.append(balanceBox);if(current||cardLoadState==='ready'){const state=element('span',translateText(current?current.status:'Not issued'));state.style.cssText='background:#e3f5ed;color:#17654d;border-radius:20px;padding:7px 12px;font-size:12px;text-transform:capitalize';status.append(state);}}createCard.disabled=cardLoadState!=='ready'||issuedCards.some(c=>['active','pending','frozen'].includes(c.status));if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
             content.append(status);
 
             const grid=element('div',null,'fp-card-services');
@@ -2283,10 +2300,10 @@
         const hidden = element('strong','****');
         const eye = element('button',null,'fp-me-eye'); eye.type='button';
         eye.append(svgIcon('eye-off')); eye.setAttribute('aria-label','Show wallet status');
-        let masked=true;
+        
         let availableBalance=null;
-        const paintBalance=()=>{hidden.textContent=masked?'****':availableBalance===null?'—':(window.i18n?.formatCurrency(availableBalance,'XAF')||`${availableBalance.toLocaleString()} FCFA`);eye.replaceChildren(svgIcon(masked?'eye-off':'eye'));};
-        eye.onclick=()=>{masked=!masked;paintBalance();};
+        const paintBalance=()=>{const masked=isBalanceHidden();hidden.textContent=masked?'****':availableBalance===null?'—':(window.i18n?.formatCurrency(availableBalance,'XAF')||`${availableBalance.toLocaleString()} FCFA`);eye.replaceChildren(svgIcon(masked?'eye-off':'eye'));};
+        eye.onclick=()=>{toggleBalancePreference();paintBalance();};paintBalance();
         window.Famina?.api?.('/wallet',{method:'GET',background:true}).then(wallet=>{if(wallet?.sandbox===true&&Number.isSafeInteger(Number(wallet.available))){availableBalance=Number(wallet.available);paintBalance();}}).catch(()=>{});
         balanceLine.append(eye,hidden);
         balance.append(balanceLine);
@@ -3291,11 +3308,12 @@
             const toggle = element('button', null, 'fp-premium-visibility');
             toggle.type = 'button';
             const update = () => {
+                const balanceHidden=isBalanceHidden();
                 amount.textContent = balanceHidden ? '******' : translateText('Wallet not connected');
                 toggle.replaceChildren(svgIcon(balanceHidden ? 'eye-off' : 'eye'));
                 toggle.setAttribute('aria-label', translateText(balanceHidden ? 'Show balance' : 'Hide balance'));
             };
-            toggle.onclick = () => { balanceHidden = !balanceHidden; update(); };
+            toggle.onclick = () => { toggleBalancePreference(); update(); };
             update();
             const balanceRow = element('div', null, 'fp-premium-balance-row');
             balanceRow.append(amount, toggle);
@@ -4847,6 +4865,7 @@
             visibility.type = 'button';
             let availableBalance = null;
             const updateBalance = () => {
+                const balanceHidden=isBalanceHidden();
                 balanceValue.textContent = balanceHidden ? '******' :
                     availableBalance === null ? '—' :
                     (window.i18n?.formatCurrency(availableBalance, 'XAF') || `${availableBalance.toLocaleString()} FCFA`);
@@ -4854,7 +4873,7 @@
                 visibility.setAttribute('aria-pressed', String(!balanceHidden));
                 visibility.replaceChildren(svgIcon(balanceHidden ? 'eye-off' : 'eye'));
             };
-            visibility.onclick = () => { balanceHidden = !balanceHidden; updateBalance(); };
+            visibility.onclick = () => { toggleBalancePreference(); updateBalance(); };
             updateBalance();
             balanceTop.firstChild.append(visibility);
             balanceBottom.append(balanceValue);
