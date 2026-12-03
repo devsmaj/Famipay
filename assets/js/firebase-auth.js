@@ -175,6 +175,13 @@
     if (isNativeAuth) nativeAuth.getCurrentUser().then(result => {
       if (result?.user && !isRegistration) session(result.user).catch(() => {});
     }).catch(() => {});
-    else if (auth?.currentUser && !isRegistration) session(auth.currentUser).catch(() => {});
+    else if (!isRegistration && !new URLSearchParams(location.search).has('recovery')) {
+      ensureAuth().then(() => {
+        const unsubscribe = auth.onAuthStateChanged(user => {
+          queueMicrotask(() => unsubscribe());
+          if (user && (user.emailVerified || user.phoneNumber)) session(user).catch(() => {});
+        });
+      }).catch(() => {});
+    }
   });
 })();
