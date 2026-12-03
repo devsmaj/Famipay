@@ -2434,7 +2434,7 @@
         [['About','settings-about','help']]
     ];
     const settingsSections = {
-        'Payment Settings':[['Payment PIN','Change Payment PIN','Forgot Payment PIN'],['Biometrics','Pay with Fingerprint'],['Card Payment','Manage Virtual Card PIN']],
+        'Payment Settings':[['Payment PIN','Change Payment PIN','Forgot Payment PIN'],['Biometrics','Pay with Fingerprint'],['Card Payment','Manage Virtual Card PIN'],['App Security','Auto-logout Setting']],
         'Login Settings':[['Password','Change Password','Forgot Password','Auto-logout Setting'],['Pattern','Set Up Pattern'],['Biometrics','Log in with Fingerprint']],
         'Savings Settings':[['Savings','Savings Preferences','Savings History']],
         'Homepage Settings':[['Homepage','Home Shortcuts','Dashboard Layout']],
@@ -2540,6 +2540,32 @@
         const status=element('p','','fp-language-status');status.setAttribute('role','status');page.append(status);
         update();
     }
+    // Browser privacy lock: server verifies the existing PIN; never store the PIN locally.
+    const webLockKey=()=>{const u=window.Famina?.user;return u?.id?'famipay-web-lock:'+u.id:null;};
+    const webLockRead=()=>{try{return JSON.parse(localStorage.getItem(webLockKey())||'null')||{minutes:5};}catch{return {minutes:5};}};
+    const webLockWrite=v=>localStorage.setItem(webLockKey(),JSON.stringify(v));
+    let webLockDialog=null,webLockTimer=null;
+    function checkWebLock(){
+        if(window.Capacitor?.isNativePlatform?.()||!webLockKey()||!window.Famina?.user?.onboarding_complete)return;
+        const state=webLockRead();
+        if(document.hidden){if(!state.away){state.away=Date.now();webLockWrite(state);}return;}
+        if(!state.locked&&state.away&&Date.now()-state.away<state.minutes*60000){state.away=0;webLockWrite(state);return;}
+        if(!state.locked&&!state.away)return;
+        state.locked=true;webLockWrite(state);
+        if(webLockDialog?.isConnected)return;
+        const d=document.createElement('dialog');webLockDialog=d;d.style.cssText='position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:24px;box-sizing:border-box;background:white;color:#173b30';
+        d.addEventListener('cancel',e=>e.preventDefault());
+        const f=document.createElement('form');f.style.cssText='max-width:360px;margin:20vh auto 0;display:grid;gap:14px;text-align:center';
+        const pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.maxLength=6;pin.pattern='[0-9]{6}';pin.required=true;pin.autocomplete='off';pin.placeholder='••••••';pin.style.cssText='font-size:24px;text-align:center;padding:12px';
+        const status=element('p');status.setAttribute('role','alert');const submit=element('button',translateText('Unlock'),'fp-premium-cta');submit.type='submit';
+        f.append(element('h2',translateText('Unlock FAMIPAY')),element('p',translateText('Enter your six-digit payment PIN')),pin,submit,status);
+        f.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;try{const result=await window.Famina.api('/security/app-unlock',{method:'POST',body:{pin:pin.value}});if(result?.ok!==true)throw Error('Verification failed');webLockWrite({minutes:webLockRead().minutes,away:0,locked:false});d.close();d.remove();}catch(error){status.textContent=translateText('Unable to unlock. Check your PIN or try again later.');}finally{pin.value='';submit.disabled=false;}};
+        d.append(f);document.body.append(d);d.showModal();
+    }
+    function initWebLock(){
+        if(window.Capacitor?.isNativePlatform?.())return;
+        window.Famina.ready.then(()=>{if(!webLockKey())return;const state=webLockRead();if(!state.away&&!state.locked&&!new URLSearchParams(location.search).has('login')){state.locked=true;webLockWrite(state);}checkWebLock();document.addEventListener('visibilitychange',checkWebLock);window.addEventListener('pagehide',()=>{const v=webLockRead();v.away=Date.now();webLockWrite(v);});window.addEventListener('pageshow',checkWebLock);window.addEventListener('storage',e=>{if(e.key===webLockKey())checkWebLock();});});
+    }
     function renderDeviceAppLock(page) {
         page.classList.add('fp-me-details','fp-settings-page','fp-security-flow','fp-app-lock');
         profileBackHeader(page,'App Lock');
@@ -2549,8 +2575,11 @@
         const status=element('p','','fp-security-status');status.setAttribute('role','status');
         const native=window.FaminaDeviceLock;
         if(!native){
-            panel.append(element('p',translateText('App Lock is available in the FAMIPAY Android app. On the website, continue using your account password.')));
-            page.append(panel);return;
+            panel.replaceChildren(element('h2',translateText('App Lock')),element('p',translateText('Require your six-digit payment PIN when returning to FAMIPAY.')));
+            const select=document.createElement('select');select.setAttribute('aria-label',translateText('Lock after leaving the app'));
+            [0,1,5,10,30].forEach(n=>{const o=element('option',translateText(n===0?'Immediately':'After '+n+' minutes'));o.value=String(n);select.append(o);});select.value=String(webLockRead().minutes);
+            select.onchange=()=>{const v=webLockRead();v.minutes=Number(select.value);webLockWrite(v);};
+            panel.append(select);page.append(panel);return;
         }
         const label=element('label',translateText('Lock after leaving the app'),'fp-security-field');
         const select=element('select');select.setAttribute('aria-label','Lock after leaving the app');
@@ -5064,4 +5093,5 @@
     loadProfilePhoto();
     hydrateProfile();
     loadUnreadNotifications();
+    initWebLock();
 })();
