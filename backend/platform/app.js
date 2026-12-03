@@ -77,8 +77,12 @@ function createApp({
     if (typeof raw !== "string" || !/^\d+$/.test(raw) || !Number.isSafeInteger(amount) || amount <= 0) return null;
     const basisPoints = Number(raw);
     if (!Number.isSafeInteger(basisPoints) || basisPoints < 0 || basisPoints > 10000) return null;
-    const fee = Math.floor((amount * basisPoints + 9999) / 10000);
-    return Number.isSafeInteger(fee) ? fee : null;
+    if (direction === "deposit") return 0;
+    const min = Number(env.FAMIPAY_OUTBOUND_MIN_FEE_XAF ?? "50");
+    const max = Number(env.FAMIPAY_OUTBOUND_MAX_FEE_XAF ?? "1000");
+    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min) return null;
+    const fee = Number((BigInt(amount) * BigInt(basisPoints) + 9999n) / 10000n);
+    return Math.min(max, Math.max(min, fee));
   };
   const sandboxPaymentsEnabled = env.FAMIPAY_SANDBOX_PAYMENTS === "true" &&
     monerails.enabled &&
