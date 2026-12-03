@@ -6,6 +6,7 @@ const { ApiError } = require('./supabase');
 const API_BASE = 'https://api.monerails.com/v1';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REF_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}$/;
+const OPERATORS = new Set(['MOOV','AIRTEL']);
 const PHONE_RE = /^235\d{8}$/;
 const COLLECTION_STATUSES = new Set(['pending', 'requires_otp', 'processing', 'succeeded', 'failed', 'expired']);
 const PAYOUT_STATUSES = new Set(['pending', 'processing', 'succeeded', 'failed']);
@@ -84,14 +85,14 @@ function verifyMonerailsWebhook({ rawBody, signatureHeader, eventIdHeader, secre
 function normalizeCollection(data, expected = {}) {
   if (!data || data.object !== 'collection' || !UUID_RE.test(data.id || '') ||
       data.livemode !== false || !COLLECTION_STATUSES.has(data.status) ||
-      !validAmount(data.amount) || data.currency !== 'XAF' || data.operator !== 'MOOV' ||
+      !validAmount(data.amount) || data.currency !== 'XAF' || !OPERATORS.has(data.operator) ||
       !data.customer || data.customer.country !== 'TD' ||
       !normalizePhone(data.customer.phone) ||
       (data.fee !== undefined && data.fee !== null && (!Number.isSafeInteger(data.fee) || data.fee < 0)) ||
       !REF_RE.test(data.client_reference || '')) {
     throw new ApiError(502, 'Monerails returned an invalid Moov collection.');
   }
-  if ((expected.amount !== undefined && data.amount !== expected.amount) ||
+  if ((expected.operator !== undefined && data.operator !== expected.operator) || (expected.amount !== undefined && data.amount !== expected.amount) ||
       (expected.clientReference !== undefined && data.client_reference !== expected.clientReference) ||
       (expected.phone !== undefined && normalizePhone(data.customer.phone) !== expected.phone)) {
     throw new ApiError(502, 'Monerails collection did not match the FAMIPAY order.');
@@ -112,12 +113,12 @@ function normalizePayout(data, expected = {}) {
       !validAmount(data.amount) || data.currency !== 'XAF' ||
       !Number.isSafeInteger(data.fee) || data.fee < 0 ||
       !data.recipient || data.recipient.type !== 'mobile_money' ||
-      data.recipient.operator !== 'MOOV' || data.recipient.country !== 'TD' ||
+      !OPERATORS.has(data.recipient.operator) || data.recipient.country !== 'TD' ||
       !normalizePhone(data.recipient.phone) ||
       !REF_RE.test(data.client_reference || '')) {
     throw new ApiError(502, 'Monerails returned an invalid Moov payout.');
   }
-  if ((expected.amount !== undefined && data.amount !== expected.amount) ||
+  if ((expected.operator !== undefined && data.recipient.operator !== expected.operator) || (expected.amount !== undefined && data.amount !== expected.amount) ||
       (expected.clientReference !== undefined && data.client_reference !== expected.clientReference) ||
       (expected.phone !== undefined && normalizePhone(data.recipient.phone) !== expected.phone)) {
     throw new ApiError(502, 'Monerails payout did not match the FAMIPAY withdrawal.');
@@ -183,32 +184,27 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
       const payload = await call('/operators?currency=XAF&country=TD');
       const operators = Array.isArray(payload) ? payload : payload?.data;
       if (!Array.isArray(operators)) throw new ApiError(502, 'Monerails returned an invalid operator list.');
-      return operators.filter((item) => item && item.code === 'MOOV');
+      return operators.filter((item) => item && OPERATORS.has(item.code));
     },
-    async createCollection({ amount, phone, customerName, clientReference, idempotencyKey, description = 'FAMIPAY wallet deposit', metadata = {} }) {
+    async createCollection({ operator = 'MOOV', amount, phone, customerName, clientReference, idempotencyKey, description = 'FAMIPAY wallet deposit', metadata = {} }) {
       assertEnabled();
       const normalizedPhone = normalizePhone(phone);
-      if (!validAmount(amount) || !normalizedPhone ||
+      if (!OPERATORS.has(operator) || !validAmount(amount) || !normalizedPhone ||
           typeof customerName !== 'string' || customerName.trim().length < 2 || customerName.trim().length > 80 ||
           !REF_RE.test(clientReference || '') || !validateIdempotencyKey(idempotencyKey) ||
           typeof description !== 'string' || description.length > 500 ||
           !metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
         throw new ApiError(400, 'Invalid Moov Money collection details.');
       }
-      const available = await call('/operators?currency=XAF&country=TD');
-      const operators = Array.isArray(available) ? available : available?.data;
-      if (!Array.isArray(operators)) throw new ApiError(502, 'Invalid operator availability response.');
-      const moov = operators.find(item => item && item.country === 'TD' && item.currency === 'XAF' && item.code === 'MOOV');
-      if (!moov) throw new ApiError(400, 'Moov Money is unavailable in this provider environment.', null, 'operator_unsupported');
       const data = await call('/collections', {
         method: 'POST', idempotencyKey,
         body: {
-          amount, currency: 'XAF', phone: normalizedPhone, operator: 'MOOV',
+          amount, currency: 'XAF', phone: normalizedPhone, operator,
           customer: { name: customerName.trim(), country: 'TD' },
           description, client_reference: clientReference, metadata: normalizeMetadata(metadata),
         },
       });
-      return normalizeCollection(data, { amount, phone: normalizedPhone, clientReference });
+      return normalizeCollection(data, { amount, phone: normalizedPhone, clientReference, operator });
     },
     async findCollection({ clientReference, amount, phone }) {
       assertEnabled();
@@ -225,10 +221,10 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
       if (!UUID_RE.test(id || '')) throw new ApiError(400, 'Invalid collection identifier.');
       return normalizeCollection(await call(`/collections/${id}`));
     },
-    async createPayout({ amount, phone, recipientName, clientReference, idempotencyKey, description = 'FAMIPAY wallet withdrawal', metadata = {} }) {
+    async createPayout({ operator = 'MOOV', amount, phone, recipientName, clientReference, idempotencyKey, description = 'FAMIPAY wallet withdrawal', metadata = {} }) {
       assertEnabled();
       const normalizedPhone = normalizePhone(phone);
-      if (!validAmount(amount) || !normalizedPhone ||
+      if (!OPERATORS.has(operator) || !validAmount(amount) || !normalizedPhone ||
           typeof recipientName !== 'string' || recipientName.trim().length < 2 || recipientName.trim().length > 80 ||
           !REF_RE.test(clientReference || '') || !validateIdempotencyKey(idempotencyKey) ||
           typeof description !== 'string' || description.length > 500 ||
@@ -239,11 +235,11 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
         method: 'POST', idempotencyKey,
         body: {
           amount, currency: 'XAF',
-          recipient: { type: 'mobile_money', name: recipientName.trim(), phone: normalizedPhone, operator: 'MOOV', country: 'TD' },
+          recipient: { type: 'mobile_money', name: recipientName.trim(), phone: normalizedPhone, operator, country: 'TD' },
           description, client_reference: clientReference, metadata: normalizeMetadata(metadata),
         },
       });
-      return normalizePayout(data, { amount, phone: normalizedPhone, clientReference });
+      return normalizePayout(data, { amount, phone: normalizedPhone, clientReference, operator });
     },
     async getPayout(id) {
       assertEnabled();
