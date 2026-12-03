@@ -34,7 +34,7 @@ test('Add Money and Withdraw actions navigate to existing flows without touching
 test('History displays actual authenticated Mobile Money transaction rows only',()=>{
  assert.match(app,/profileBackHeader\(container,'Mobile Money history'\);renderRealTransactions\(container,'mobile_money'\)/);
  assert.match(app,/window\.Famina\.api\('\/transactions',\{method:'GET'\}\)/);
- assert.match(app,/allRows\.filter\(t=>t\.service===serviceFilter\)/);
+ assert.match(app,/(?:all|allRows)\.filter\(t=>t\.service===serviceFilter\)/);
  assert.match(app,/succeeded:'Successful'/);
 });
 test('English, French and Arabic include Mobile Money copy and RTL layout rules',()=>{
