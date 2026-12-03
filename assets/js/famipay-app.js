@@ -2067,6 +2067,27 @@
             }else{
                 content.append(window.FamipayCard.render({appearance:null,holder:holder(),type}));
             }
+            // A confirmed empty network is an application opportunity, not a balance.
+            const existingCard=selectedCard();
+            const issuanceBlocked=issuedCards.some(c=>['active','pending','frozen'].includes(c.status));
+            createCard.disabled=cardLoadState!=='ready'||issuanceBlocked;
+            if(type==='virtual'&&cardLoadState==='ready'&&!existingCard){
+                const brand=network==='visa'?'Visa':'Mastercard';
+                createCard.hidden=true;
+                const offer=element('section',null,'fp-card-empty-offer');
+                offer.style.cssText='background:#f1f8f4;border-radius:12px;padding:14px;display:grid;gap:12px;margin:8px 0';
+                const line=element('div');line.style.cssText='display:flex;align-items:center;gap:12px';
+                const mark=element('span',null,'fp-card-service-icon');mark.append(svgIcon('credit-card'));mark.style.cssText='flex:none;display:grid;place-items:center;border-radius:50%;width:44px;height:44px;background:#dcefe5;color:#00865f';
+                const copy=element('div');copy.style.cssText='min-width:0;flex:1';
+                copy.append(element('strong',translateText('Get your '+brand)),element('p',translateText('Shop online and pay globally.')));
+                copy.lastChild.style.cssText='font-size:12px;color:#64756e;margin:4px 0 0';
+                line.append(mark,copy);
+                const apply=element('button',translateText('Create '+brand),'fp-card-submit');apply.type='button';apply.style.cssText='width:100%;min-height:44px;border-radius:10px;background:#00865f;color:white;border:0;font-weight:600';apply.disabled=issuanceBlocked;apply.onclick=()=>showDetail('apply');
+                offer.append(line,apply);
+                if(issuanceBlocked){const hint=element('small',translateText('You already have a card. Additional card issuance is currently unavailable.'));hint.style.color='#64756e';offer.append(hint);}
+                content.append(offer,promo());return;
+            }
+            createCard.hidden=false;
             const status=element('div',null,'fp-card-status');
             const current=selectedCard();const balanceBox=element('div');const label=element('div');label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;color:#64756e';const eye=element('button',null,'fp-balance-eye');eye.type='button';eye.setAttribute('aria-label','Toggle card balance');const amount=element('strong');const paintBalance=()=>{amount.textContent=current?(balanceHidden?'••••':current.balance_minor==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100)):'—';eye.replaceChildren(svgIcon(balanceHidden?'eye-off':'eye'));};eye.onclick=()=>{balanceHidden=!balanceHidden;paintBalance();};label.append(element('small',translateText('Available card balance')),eye);balanceBox.append(label,amount);paintBalance();if(cardLoadState==='loading'){const loader=element('span',null,'fp-card-loading');loader.setAttribute('role','status');loader.setAttribute('aria-label',translateText('Loading'));const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='';loader.append(logo);amount.replaceChildren(loader);eye.disabled=true;status.append(balanceBox);}else{status.append(balanceBox);if(current||cardLoadState==='ready'){const state=element('span',translateText(current?current.status:'Not issued'));state.style.cssText='background:#e3f5ed;color:#17654d;border-radius:20px;padding:7px 12px;font-size:12px;text-transform:capitalize';status.append(state);}}createCard.disabled=cardLoadState!=='ready'||issuedCards.some(c=>['active','pending','frozen'].includes(c.status));if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
             content.append(status);
@@ -2074,7 +2095,7 @@
             const grid=element('div',null,'fp-card-services');
             services.filter(([, ,id])=>type==='virtual'||!['fund','withdraw','freeze'].includes(id)).forEach(([label,icon,id])=>{
                 const item=element('button',null,'fp-card-service');
-                item.type='button';item.disabled=cardLoadState!=='ready';
+                item.type='button';item.disabled=cardLoadState!=='ready'||!selectedCard();
                 const badge=element('span',null,'fp-card-service-icon');
                 const paths={
                     'plus':'<path d="M12 5v14M5 12h14"/>',
