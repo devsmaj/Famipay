@@ -1736,6 +1736,28 @@
           .fp-cards-redesign .fp-promo-dots button:after{content:'';width:7px;height:7px;border-radius:50%;background:#b6d9ca}
           .fp-cards-redesign .fp-promo-dots button[aria-current=true]:after{background:#00865f}
         `);page.append(theme);
+        const compact=element('style',`
+          .fp-cards-redesign:has(.fp-card-toolbar){padding-top:4px!important}
+          .fp-cards-redesign .fp-card-header{margin-top:0!important;padding-top:0!important;padding-bottom:4px!important;min-height:40px!important}
+          .fp-cards-redesign .fp-card-heading h1{margin:0!important;font-size:26px!important;line-height:1.2!important}
+          .fp-cards-redesign .fp-card-body:has(.fp-card-toolbar){gap:10px!important}
+          .fp-cards-redesign .fp-card-body>.fp-card-status,.fp-cards-redesign .fp-card-body>.fp-card-services{box-sizing:border-box!important;width:100vw!important;max-width:100vw!important;position:relative!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;margin:8px 0!important;border-radius:0!important;border-left:0!important;border-right:0!important}
+          .fp-cards-redesign .fp-card-body>.fp-card-services{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-flow:row!important;gap:14px 4px!important;padding:14px 4px!important}
+          .fp-cards-redesign .fp-card-services>.fp-card-service{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;width:100%!important;max-width:none!important;min-width:0!important;min-height:72px!important;padding:4px 2px!important;gap:6px!important}
+          .fp-cards-redesign .fp-card-service>span:last-child{white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;text-align:center!important;font-size:12px!important}
+          .fp-cards-redesign .fp-card-service>.fp-card-service-icon{display:grid!important;place-items:center!important;background:#e3f5ed!important;color:#00865f!important;border-radius:50%!important;width:44px!important;height:44px!important}
+          .fp-cards-redesign .fp-card-status{min-height:76px!important;padding:10px 16px!important}
+          .fp-cards-redesign .fp-card-loading{position:relative;display:grid;place-items:center;width:36px;height:36px}
+          .fp-cards-redesign .fp-card-loading:before{content:'';position:absolute;inset:0;border:3px solid #dceee5;border-top-color:#00865f;border-radius:50%;animation:fpCardLoading .8s linear infinite}
+          .fp-cards-redesign .fp-card-loading img{width:22px;height:22px}
+          @keyframes fpCardLoading{to{transform:rotate(360deg)}}
+          @media(prefers-reduced-motion:reduce){.fp-cards-redesign .fp-card-loading:before{animation:none}}
+          .fp-cards-redesign .fp-promo{margin:8px 0!important;border-radius:10px!important}
+          .fp-cards-redesign .fp-promo-slide{height:88px!important;min-height:0!important;display:block!important}
+          .fp-cards-redesign .fp-promo-slide a{display:block;width:100%;height:100%}
+          .fp-cards-redesign .fp-promo-photo{display:block;width:100%!important;height:100%!important;object-fit:cover!important}
+          .fp-cards-redesign .fp-promo-dots{padding:0!important}
+        `);page.append(compact);
         function promo(){
           const wrap=element('section',null,'fp-promo');wrap.setAttribute('aria-label','FAMIPAY promotions');
           const slides=[
@@ -1743,7 +1765,7 @@
             ['Your card. Your world.','Discover a smarter way to pay online.','Place de la Nation - N\'djamena.jpg','Rossignol Georges','4.0','Place de la Nation, Chad']
           ];
           const panel=element('div',null,'fp-promo-slide'),dots=element('div',null,'fp-promo-dots');let index=0,x=0;
-          const paint=()=>{const [title,desc,file,author,license,alt]=slides[index];const copy=element('div',null,'fp-promo-copy');copy.append(element('strong',translateText(title)),element('p',translateText(desc)));const credit=element('a',author+' · CC '+(index?'BY-SA':'BY')+' '+license);credit.href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file.replace(/ /g,'_'));credit.target='_blank';credit.rel='noopener noreferrer';credit.style.cssText='font-size:9px;color:#315c4e';copy.append(credit);const photo=document.createElement('img');photo.className='fp-promo-photo';photo.alt=alt;photo.referrerPolicy='no-referrer';photo.src='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file.replace(/ /g,'_'))+'?width=500';panel.replaceChildren(copy,photo);Array.from(dots.children).forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));};
+          const paint=()=>{const [, ,file,author,license,alt]=slides[index];const link=element('a');link.href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file.replace(/ /g,'_'));link.target='_blank';link.rel='noopener noreferrer';link.title=alt+' · '+author+' · CC '+(index?'BY-SA':'BY')+' '+license;link.setAttribute('aria-label',link.title);const photo=document.createElement('img');photo.className='fp-promo-photo';photo.alt=alt;photo.referrerPolicy='no-referrer';photo.src='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file.replace(/ /g,'_'))+'?width=500';link.append(photo);panel.replaceChildren(link);Array.from(dots.children).forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));};
           const move=n=>{index=(n+slides.length)%slides.length;paint();};
           slides.forEach((_,i)=>{const b=element('button');b.type='button';b.setAttribute('aria-label','Promotion '+(i+1));b.onclick=()=>move(i);dots.append(b);});
           wrap.addEventListener('touchstart',e=>{x=e.changedTouches[0].clientX;},{passive:true});wrap.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-x;if(Math.abs(dx)>35)move(index+(dx<0?1:-1));},{passive:true});
@@ -2046,13 +2068,13 @@
                 content.append(window.FamipayCard.render({appearance:null,holder:holder(),type}));
             }
             const status=element('div',null,'fp-card-status');
-            const current=selectedCard();const balanceBox=element('div');const label=element('div');label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;color:#64756e';const eye=element('button',null,'fp-balance-eye');eye.type='button';eye.setAttribute('aria-label','Toggle card balance');const amount=element('strong');const paintBalance=()=>{amount.textContent=current?(balanceHidden?'••••':current.balance_minor==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100)):translateText(cardLoadState==='loading'?'Loading cards…':cardLoadState==='error'?'Card status unavailable':'No active '+type+' card');eye.replaceChildren(svgIcon(balanceHidden?'eye-off':'eye'));};eye.onclick=()=>{balanceHidden=!balanceHidden;paintBalance();};label.append(element('small',translateText('Available card balance')),eye);balanceBox.append(label,amount);paintBalance();const state=element('span',translateText(current?current.status:cardLoadState==='ready'?'Not issued':'Unconfirmed'));state.style.cssText='background:#e3f5ed;color:#17654d;border-radius:20px;padding:7px 12px;font-size:12px;text-transform:capitalize';status.append(balanceBox,state);createCard.disabled=cardLoadState!=='ready'||issuedCards.some(c=>['active','pending','frozen'].includes(c.status));if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
+            const current=selectedCard();const balanceBox=element('div');const label=element('div');label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;color:#64756e';const eye=element('button',null,'fp-balance-eye');eye.type='button';eye.setAttribute('aria-label','Toggle card balance');const amount=element('strong');const paintBalance=()=>{amount.textContent=current?(balanceHidden?'••••':current.balance_minor==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100)):'—';eye.replaceChildren(svgIcon(balanceHidden?'eye-off':'eye'));};eye.onclick=()=>{balanceHidden=!balanceHidden;paintBalance();};label.append(element('small',translateText('Available card balance')),eye);balanceBox.append(label,amount);paintBalance();if(cardLoadState==='loading'){const loader=element('span',null,'fp-card-loading');loader.setAttribute('role','status');loader.setAttribute('aria-label',translateText('Loading'));const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='';loader.append(logo);amount.replaceChildren(loader);eye.disabled=true;status.append(balanceBox);}else{status.append(balanceBox);if(current||cardLoadState==='ready'){const state=element('span',translateText(current?current.status:'Not issued'));state.style.cssText='background:#e3f5ed;color:#17654d;border-radius:20px;padding:7px 12px;font-size:12px;text-transform:capitalize';status.append(state);}}createCard.disabled=cardLoadState!=='ready'||issuedCards.some(c=>['active','pending','frozen'].includes(c.status));if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
             content.append(status);
 
             const grid=element('div',null,'fp-card-services');
             services.filter(([, ,id])=>type==='virtual'||!['fund','withdraw','freeze'].includes(id)).forEach(([label,icon,id])=>{
                 const item=element('button',null,'fp-card-service');
-                item.type='button';
+                item.type='button';item.disabled=cardLoadState!=='ready';
                 const badge=element('span',null,'fp-card-service-icon');
                 const paths={
                     'plus':'<path d="M12 5v14M5 12h14"/>',
