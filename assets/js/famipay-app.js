@@ -1451,6 +1451,18 @@
                   card_funding_success:['Your virtual card funding succeeded.','Votre carte virtuelle a été rechargée.','تم شحن بطاقتك الافتراضية بنجاح.'],
                   card_withdrawal_success:['Your virtual card withdrawal succeeded.','Le retrait de votre carte virtuelle a réussi.','تم السحب من بطاقتك الافتراضية بنجاح.']
                 };
+                Object.assign(cardMessages,{
+                  mobile_money_pending:['Your mobile money payment is pending.','Votre paiement mobile est en attente.','دفعتك عبر الهاتف قيد الانتظار.'],
+                  mobile_money_processing:['Your mobile money payment is processing.','Votre paiement mobile est en cours.','تتم معالجة دفعتك.'],
+                  mobile_money_requires_otp:['Your payment requires confirmation.','Votre paiement nécessite une confirmation.','تتطلب دفعتك التأكيد.'],
+                  mobile_money_succeeded:['Your mobile money payment succeeded.','Votre paiement mobile a réussi.','تم الدفع بنجاح.'],
+                  mobile_money_failed:['Your mobile money payment failed.','Votre paiement mobile a échoué.','فشلت دفعتك.'],
+                  mobile_money_expired:['Your mobile money payment expired.','Votre paiement mobile a expiré.','انتهت صلاحية دفعتك.'],
+                  mobile_money_cancelled:['Your mobile money payment was cancelled.','Votre paiement mobile a été annulé.','تم إلغاء دفعتك.'],
+                  mobile_money_rejected:['Your mobile money payment was rejected.','Votre paiement mobile a été rejeté.','تم رفض دفعتك.'],
+                  mobile_money_reconciliation_required:['Your payment is awaiting provider verification. Do not retry yet.','Votre paiement attend la vérification du prestataire. Ne réessayez pas encore.','دفعتك بانتظار التحقق من المزود. لا تعد المحاولة الآن.'],
+                  card_request_unconfirmed:['Your card request could not be confirmed. Check your cards before retrying.','Votre demande de carte reste non confirmée. Vérifiez vos cartes avant de réessayer.','لم يتم تأكيد طلب البطاقة. تحقق من بطاقاتك قبل إعادة المحاولة.']
+                });cardMessages.mobile_money_successful=cardMessages.mobile_money_succeeded;
                 const messages=cardMessages[item.event_type],lang=(document.documentElement.lang||'en').split('-')[0];
                 const fallback=messages?messages[lang==='fr'?1:lang==='ar'?2:0]:null;
                 const title=element('strong',fallback||window.i18n?.t(item.translation_key||'',item.message||translateText('Notification'))||translateText(item.message||'Notification'),'fp-notif-card-title');title.style.fontSize='14px';
