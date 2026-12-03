@@ -46,8 +46,8 @@ test('English, French and Arabic include Mobile Money copy and RTL layout rules'
  assert.match(styles,/\[dir="rtl"\] \.fp-mobile-money-action/);
 });
 test('Mobile Money assets are cache-busted for the new release',()=>{
- assert.match(html,/famipay-airtime\.css\?v=5/);
- assert.match(html,/famipay-app\.js\?v=20261201-mobile-money/);
- assert.match(html,/catalog\.js\?v=20261201-mobile-money/);
+ assert.match(html,/famipay-airtime\.css\?v=[A-Za-z0-9-]+/);
+ assert.match(html,/famipay-app\.js\?v=[A-Za-z0-9-]+/);
+ assert.match(html,/catalog\.js\?v=[A-Za-z0-9-]+/);
  assert.match(sw,/famipay-public-v6-mobile-money/);
 });

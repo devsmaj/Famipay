@@ -15,4 +15,5 @@
     <string name="qr_not_found">No QR code was found in that image.</string>
     <string name="qr_image_failed">The selected image could not be scanned.</string>
     <string name="qr_image_open_failed">The selected image could not be opened.</string>
+    <string name="fp_notification_body">You have a new notification. Open FAMIPAY to view it securely.</string>
 </resources>

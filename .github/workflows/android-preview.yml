@@ -3,12 +3,6 @@ name: FAMIPAY Android APK
 on:
   push:
     branches: [main]
-    paths:
-      - mobile/**
-      - assets/**
-      - components/**
-      - '*.html'
-      - .github/workflows/android-preview.yml
   workflow_dispatch:
 
 permissions:
@@ -24,7 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
-      FAMIPAY_MOBILE_PUSH_ENABLED: 'false'
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -68,6 +61,7 @@ jobs:
       - name: Browser-check the bundled role dashboards and authentication pages
         run: |
           npm ci --prefix backend
+          node --test backend/firebase-auth.test.js backend/firebase-auth-observer.test.js backend/platform/android-push.test.js backend/platform/notifications.test.js
           backend/node_modules/.bin/playwright install --with-deps chromium
           BROWSER_CHANNEL=chromium npm run test:browser --prefix mobile
           BROWSER_CHANNEL=chromium node mobile/tests/premium-browser.cjs
@@ -88,11 +82,17 @@ jobs:
           echo "FAMIPAY_PREVIEW_KEYSTORE=$RUNNER_TEMP/preview-signing.keystore" >> "$GITHUB_ENV"
       - name: Download the original FAMIPAY-preview-apk archive
         run: |
-          gh run download 46068187252 \
-            --repo "$GITHUB_REPOSITORY" \
-            --name FAMIPAY-preview-apk \
-            --dir "$RUNNER_TEMP/original-famipay"
-          cp "$RUNNER_TEMP/original-famipay/FAMIPAY-preview.apk" "$RUNNER_TEMP/FAMIPAY-preview.apk"
+          mkdir -p "$RUNNER_TEMP/original-famipay" "$RUNNER_TEMP/previous-famipay"
+          if gh release download famipay-preview --repo "$GITHUB_REPOSITORY" \
+            --pattern FAMIPAY-original-preview.apk --dir "$RUNNER_TEMP/original-famipay"; then
+            cp "$RUNNER_TEMP/original-famipay/FAMIPAY-original-preview.apk" "$RUNNER_TEMP/FAMIPAY-preview.apk"
+          else
+            gh run download 46068187252 --repo "$GITHUB_REPOSITORY" \
+              --name FAMIPAY-preview-apk --dir "$RUNNER_TEMP/original-famipay"
+            cp "$RUNNER_TEMP/original-famipay/FAMIPAY-preview.apk" "$RUNNER_TEMP/FAMIPAY-preview.apk"
+          fi
+          gh release download famipay-preview --repo "$GITHUB_REPOSITORY" \
+            --pattern FAMIPAY.apk --dir "$RUNNER_TEMP/previous-famipay"
       - name: Build and verify the original Android application
         working-directory: mobile/android
         run: |
@@ -104,6 +104,8 @@ jobs:
           OLD_CERT=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/FAMIPAY-preview.apk" | awk -F': ' '/certificate SHA-256 digest/ {print $2}')
           NEW_CERT=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs ../dist/FAMIPAY.apk | awk -F': ' '/certificate SHA-256 digest/ {print $2}')
           test -n "$OLD_CERT" && test "$OLD_CERT" = "$NEW_CERT"
+          PREVIOUS_CERT=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/previous-famipay/FAMIPAY.apk" | awk -F': ' '/certificate SHA-256 digest/ {print $2}')
+          test "$PREVIOUS_CERT" = "$NEW_CERT"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$RUNNER_TEMP/FAMIPAY-preview.apk" > ../dist/original-apk-info.txt
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging ../dist/FAMIPAY.apk > ../dist/apk-info.txt
           grep -q "name='com.famipay.app.preview'" ../dist/original-apk-info.txt
@@ -111,6 +113,8 @@ jobs:
           OLD_CODE=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" ../dist/original-apk-info.txt | head -n 1)
           NEW_CODE=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" ../dist/apk-info.txt | head -n 1)
           test "$NEW_CODE" -gt "$OLD_CODE"
+          PREVIOUS_CODE=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$RUNNER_TEMP/previous-famipay/FAMIPAY.apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n 1)
+          test "$NEW_CODE" -gt "$PREVIOUS_CODE"
           python3 ../scripts/check-apk-icons.py "$RUNNER_TEMP/FAMIPAY-preview.apk" ../dist/FAMIPAY.apk > ../dist/original-icon-verification.txt
           cd ../dist && sha256sum FAMIPAY.apk > SHA256SUMS.txt
       - name: Enable emulator hardware acceleration when available
@@ -133,6 +137,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
             adb install "$RUNNER_TEMP/FAMIPAY-preview.apk"
+            adb install -r "$RUNNER_TEMP/previous-famipay/FAMIPAY.apk"
             adb install -r mobile/dist/FAMIPAY.apk
             adb shell pm path com.famipay.app.preview
             adb shell dumpsys package com.famipay.app.preview | grep -q "versionCode=${ANDROID_VERSION_CODE}"
@@ -168,6 +173,10 @@ jobs:
             --notes-file "$RUNNER_TEMP/android-notes.md" --prerelease
           gh release upload famipay-preview --repo "$GITHUB_REPOSITORY" \
             mobile/dist/FAMIPAY.apk mobile/dist/SHA256SUMS.txt mobile/dist/apk-info.txt --clobber
+          # Keep the original identity baseline beyond Actions artifact retention.
+          cp "$RUNNER_TEMP/FAMIPAY-preview.apk" "$RUNNER_TEMP/FAMIPAY-original-preview.apk"
+          gh release upload famipay-preview --repo "$GITHUB_REPOSITORY" \
+            "$RUNNER_TEMP/FAMIPAY-original-preview.apk" --clobber
           echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/famipay-preview/FAMIPAY.apk" >> "$GITHUB_STEP_SUMMARY"
       - name: Remove superseded debug ZIPs after successful Android update
         run: |

@@ -10,4 +10,5 @@
     <string name="qr_not_found">لم يتم العثور على رمز QR في هذه الصورة.</string>
     <string name="qr_image_failed">تعذرت قراءة الصورة المحددة.</string>
     <string name="qr_image_open_failed">تعذر فتح الصورة المحددة.</string>
+    <string name="fp_notification_body">???? ????? ????. ???? FAMIPAY ??????? ???? ?????.</string>
 </resources>

@@ -19,6 +19,13 @@ public class AppLockSurfaceTest {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 assertTrue((activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
+                activity.deviceLock.enableDefault();
+                assertEquals(5, activity.deviceLock.status().getInteger("minutes").intValue());
+                assertEquals(View.INVISIBLE, activity.getBridge().getWebView().getVisibility());
+                activity.deviceLock.pinFallbackReady();
+                assertEquals(View.VISIBLE, activity.getBridge().getWebView().getVisibility());
+                activity.deviceLock.pause();
+                assertEquals(View.INVISIBLE, activity.getBridge().getWebView().getVisibility());
                 activity.deviceLock.setLanguage("fr-TD");
                 assertEquals("Déverrouiller FAMIPAY", activity.deviceLock.text(com.famipay.app.R.string.fp_lock_title));
                 activity.deviceLock.setLanguage("ar-TD");

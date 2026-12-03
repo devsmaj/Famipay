@@ -6,6 +6,20 @@ const lang = () => (document.documentElement.lang || 'en').slice(0,2);
 const tr = (en,fr,ar) => ({fr,ar}[lang()] || en);
 const msg = (en,fr,ar,state='pending') => {status.removeAttribute('data-i18n');status.textContent=tr(en,fr,ar);status.dataset.state=state;};
 let auth, busy=false, checking=false, finished=false, until=0, timer;
+const nativeAuth = window.Capacitor?.isNativePlatform?.() ? window.FaminaNativeFirebaseAuth : null;
+function nativeUser(user) {
+ if(!user)return null;
+ return {...user,
+  async reload(){
+   await nativeAuth.reload();
+   const latest=(await nativeAuth.getCurrentUser()).user;
+   auth.currentUser=nativeUser(latest);
+   this.emailVerified=Boolean(latest?.emailVerified);
+  },
+  async getIdToken(forceRefresh){return (await nativeAuth.getIdToken({forceRefresh:Boolean(forceRefresh)})).token;},
+  async sendEmailVerification(){await nativeAuth.sendEmailVerification({});}
+ };
+}
 const pending='famina-pending-email-verification';
 const confirmationText=(key,fallback)=>window.i18n?.t?.('auth.'+key,fallback)||fallback;
 const url=new URL('verify-email.html',location.href).href;
@@ -72,9 +86,13 @@ resend.addEventListener('click',()=>run(async()=>{
  check.textContent=tr("I've Verified My Email","J’ai vérifié mon e-mail","لقد تحققت من بريدي الإلكتروني");
  try{ $('verification-destination').textContent=sessionStorage.getItem(pending)||'';}catch(_){}
  await run(async()=>{
- if(!firebase.apps.length)firebase.initializeApp(window.FAMINA_FIREBASE_CONFIG);
- auth=firebase.auth();
- await new Promise((resolve,reject)=>{const off=auth.onAuthStateChanged(()=>{off();resolve();},reject);});
+ if(nativeAuth){
+  auth={currentUser:nativeUser((await nativeAuth.getCurrentUser()).user),applyActionCode:code=>nativeAuth.applyActionCode({oobCode:code})};
+ }else{
+  if(!firebase.apps.length)firebase.initializeApp(window.FAMINA_FIREBASE_CONFIG);
+  auth=firebase.auth();
+  await new Promise((resolve,reject)=>{const off=auth.onAuthStateChanged(()=>{off();resolve();},reject);});
+ }
  const params=new URLSearchParams(location.search);
  if(['verifyEmail','verifyAndChangeEmail'].includes(params.get('mode'))&&params.get('oobCode')){
  await auth.applyActionCode(params.get('oobCode'));

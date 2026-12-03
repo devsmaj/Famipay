@@ -127,6 +127,8 @@ const server=http.createServer((request,response)=>{
       const nav=document.querySelector('.bottom').getBoundingClientRect();
       const cards=[...document.querySelectorAll('.fp-shortcut-area .fp-premium-service')];
       return {count:cards.length,width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,
+       headerTop:document.querySelector('.fp-classic-masthead').getBoundingClientRect().top,
+       headerBottom:document.querySelector('.fp-classic-masthead').getBoundingClientRect().bottom,
        top:document.querySelector('.fp-classic-dashboard').getBoundingClientRect().top,navBottom:nav.bottom,
        fits:cards.every(card=>{const r=card.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&card.scrollHeight<=card.clientHeight+1;})};
      });
@@ -134,12 +136,12 @@ const server=http.createServer((request,response)=>{
      // Home is intentionally vertically scrollable; the bottom navigation remains fixed.
      assert(layout.width<=size.width,JSON.stringify({size,layout}));
      assert(layout.height>=size.height,JSON.stringify({size,layout}));
-     assert.equal(layout.top,0);assert.equal(layout.navBottom,size.height);
+     assert.equal(layout.headerTop,0);assert.equal(layout.top,layout.headerBottom);assert.equal(layout.navBottom,size.height);
     }
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.locator('.fp-classic-balance-value').textContent(),'******');
     await page.getByRole('button',{name:'Show balance',exact:true}).click();
-    assert.equal(await page.locator('.fp-classic-balance-value').textContent(),'—');
+    assert.equal((await page.locator('.fp-classic-balance-value').textContent()).replace(/\D/g,''),'12000');
     await page.getByRole('button',{name:'Hide balance',exact:true}).click();
     assert.equal(await page.locator('.fp-classic-balance-value').textContent(),'******');
     // Exercise a real private navigation click, not a manually forced loader.
@@ -158,7 +160,7 @@ const server=http.createServer((request,response)=>{
     await page.evaluate(()=>window.navigationLoaderObserver.disconnect());
     await page.evaluate(()=>{location.hash='home';});
     await page.locator('.fp-classic-dashboard').waitFor();
-    for(const [label,hash] of [['Send','send-money'],['Receive','receive-money'],['Mobile Money','mobile-money'],['Airtime','airtime'],['Pay Bills','pay-bills'],['QR Pay','qr-payment'],['Food Delivery','restaurants'],['Shop','online-shop'],['Agriculture','agriculture']]){
+    for(const [label,hash] of [['Send','send-money'],['Receive','receive-money'],['Mobile Money','mobile-money'],['Airtime','airtime'],['Data','mobile-data'],['Pay Bills','pay-bills'],['QR Pay','qr-payment']]){
      await page.locator('.fp-shortcut-area .fp-premium-service').filter({hasText:label}).click();
      await page.waitForFunction(hash=>location.hash==='#'+hash,hash);
      await page.evaluate(()=>{location.hash='home';});
@@ -170,7 +172,8 @@ const server=http.createServer((request,response)=>{
     await qrImage.waitFor();
     assert.match(await qrImage.getAttribute('src'),/^data:image\/png;base64,/);
     await page.getByRole('button',{name:'Done',exact:true}).click();
-    await page.getByText('Scan a FAMIPAY QR',{exact:true}).click();
+    await page.evaluate(()=>{location.hash='receive-send';});
+    await page.getByRole('button',{name:'Scan QR code',exact:true}).click();
     await page.getByRole('button',{name:'Start camera',exact:true}).click();
     await page.waitForFunction(()=>location.hash==='#receive-send');
     const recipient=page.getByLabel('Recipient account number');

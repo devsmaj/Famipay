@@ -23,7 +23,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  const missing=new Set();
  for(const [role,group] of [['customer',null],['restaurant_owner','Merchant'],['agent','Agent'],['rider','Rider'],['admin','Admin']]){
   await page.goto(origin+'/famipay-app.html?role='+role);await page.locator('#app .app').waitFor();await page.evaluate(()=>i18nReady);
-  const selected=[{id:'home',title:'Home'},...routes.filter(r=>r.group==='Account'||(group?r.group===group:['Money','Payments','FA-MINNA Express','Getting started'].includes(r.group)))];
+  const selected=[{id:'home',title:'Home'},...routes.filter(r=>r.group==='Account'||(group?r.group===group:['Money','Payments','Cards','FA-MINNA Express','Getting started'].includes(r.group))),...(role==='customer'?['receive-account','receive-qr','receive-request','receive-send','receive-scan','receive-history','receive-requests-history'].map(id=>({id,title:id})):[])];
   for(const locale of ['fr-TD','ar-TD','en']){
    await page.evaluate(locale=>i18n.setLanguage(locale),locale);
    for(const route of selected){
@@ -32,8 +32,16 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
      const en=FAMINA_TRANSLATIONS.en,known=new Set([...Object.keys(en.text),...(en.preserved||[])]);
      const visit=o=>Object.values(o||{}).forEach(v=>typeof v==='string'?known.add(v):v&&typeof v==='object'&&visit(v));visit(en);
      const patterns=Object.keys(en.patterns).map(p=>new RegExp('^'+p.split(/\{\d+\}/).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.+')+'$'));
-     const missing=[];const walker=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);
-     while(walker.nextNode()){const n=walker.currentNode,t=n.nodeValue.replace(/\s+/g,' ').trim();if(locale!=='en'||n.parentElement.closest('script,style,textarea,code,[translate="no"],[data-no-translate]')||!/[A-Za-z]{3}/.test(t)||known.has(t)||patterns.some(p=>p.test(t))||/^[\d,.\s]+ FCFA$/.test(t))continue;missing.push(t);}
+     const content=document.querySelector('.fp-receive-root')||document.querySelector('main');
+     const missing=[];const walker=document.createTreeWalker(content,NodeFilter.SHOW_TEXT);
+     while(walker.nextNode()){const n=walker.currentNode,t=n.nodeValue.replace(/\s+/g,' ').trim();if(locale!=='en'||n.parentElement.closest('script,style,textarea,code,[translate="no"],[data-no-translate]')||!/[A-Za-z]{3}/.test(t)||known.has(t)||patterns.some(p=>p.test(t))||/^(?:FCFA\s+[\d,.\s]+|[\d,.\s]+ FCFA)$/.test(t))continue;missing.push(t);}
+     if(locale==='en') content.querySelectorAll('[placeholder],[title],[aria-label],[alt],input[type="submit"],input[type="button"]').forEach(element=>{
+      if(element.closest('[translate="no"],[data-no-translate]'))return;
+      for(const attribute of ['placeholder','title','aria-label','alt',...(element.matches('input[type="submit"],input[type="button"]')?['value']:[])]){
+       const t=(element.getAttribute(attribute)||'').replace(/\s+/g,' ').trim();
+       if(/[A-Za-z]{3}/.test(t)&&!known.has(t)&&!patterns.some(p=>p.test(t))&&!/^https?:|@|example\./.test(t))missing.push(attribute+': '+t);
+      }
+     });
      return {language:document.documentElement.lang,direction:document.documentElement.dir,overflow:document.documentElement.scrollWidth>innerWidth,missing};
     },{locale,title:route.title});
     assert.equal(result.language,locale);assert.equal(result.direction,locale==='ar-TD'?'rtl':'ltr');
@@ -50,6 +58,29 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  for(const file of ['index.html','services.html','about.html','faq.html','contact.html','privacy.html','terms.html','login.html','register.html','verify-email.html','famipay-onboarding.html']){
   await page.goto(origin+'/'+file);await page.evaluate(()=>i18nReady);
   for(const locale of ['fr-TD','ar-TD','en']){assert(await page.evaluate(l=>i18n.setLanguage(l),locale));assert.equal(await page.locator('html').getAttribute('dir'),locale==='ar-TD'?'rtl':'ltr');checks++;}
+  if(['login.html','register.html'].includes(file)){
+   // A language switch must translate labels/placeholders, never typed credentials.
+   await page.locator('#auth-email').fill('member@example.invalid');
+   await page.locator('#auth-password').fill('Home');
+   for(const locale of ['fr-TD','ar-TD','en']){
+    await page.evaluate(l=>i18n.setLanguage(l),locale);
+    assert.equal(await page.locator('#auth-email').inputValue(),'member@example.invalid');
+    assert.equal(await page.locator('#auth-password').inputValue(),'Home');
+    const failures=await page.evaluate(()=>{
+     const failures=[];
+     document.querySelectorAll('main input,main button,main label').forEach(element=>{
+      for(const key of ['placeholder','aria-label','title','text']){
+       const record=i18n.records.get(element)?.[key];
+       if(!record?.source||!/[A-Za-z]{3}/.test(record.source))continue;
+       const expected=i18n.translateText(record.source);
+       const current=key==='text'?element.textContent:element.getAttribute(key);
+       if(current!==expected)failures.push(record.source);
+      }
+     });return failures;
+    });
+    assert.deepEqual(failures,[],file+'/'+locale+' translated form controls');
+   }
+  }
  }
  // Actual settings selection, persistence on reload, and names that match UI labels.
  await page.goto(origin+'/famipay-app.html#settings-language');await page.locator('[data-lang="ar-TD"]').click();

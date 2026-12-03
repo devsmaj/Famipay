@@ -1,17 +1,20 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
+const { createAndroidPush } = require('./android-push');
 
 const CATEGORIES = new Set(['security','account','transaction','support','system']);
 const EVENT = /^[a-z][a-z0-9_]{1,79}$/;
 const SAFE_KEY = /^[a-zA-Z0-9_.-]{1,100}$/;
 
-function createNotificationService(db) {
+function createNotificationService(db, options = {}) {
+  const sendPush = options.sendPush || createAndroidPush(db, options);
   async function create({ customerId, category, eventType, translationKey, params = {}, relatedReference = null, dedupeKey }) {
     if (typeof customerId !== 'string' || !/^[0-9a-f-]{36}$/i.test(customerId)) throw new TypeError('Invalid customer UUID');
     if (!CATEGORIES.has(category) || !EVENT.test(eventType) || !SAFE_KEY.test(translationKey)) throw new TypeError('Invalid notification event');
     if (!params || typeof params !== 'object' || Array.isArray(params)) throw new TypeError('Invalid notification parameters');
     const safeParams = {};
     for (const [key, value] of Object.entries(params).slice(0, 12)) {
+      if (/password|secret|token|pin|credential/i.test(key)) continue;
       if (!SAFE_KEY.test(key) || !['string','number','boolean'].includes(typeof value)) continue;
       if (typeof value === 'string' && value.length > 120) continue;
       if (typeof value === 'number' && !Number.isFinite(value)) continue;
@@ -28,7 +31,13 @@ function createNotificationService(db) {
       },
       extraHeaders: { Prefer: 'resolution=ignore-duplicates,return=representation' },
     });
-    return Array.isArray(rows) ? rows[0] || null : null;
+    const notification = Array.isArray(rows) ? rows[0] || null : null;
+    if (notification) {
+      // Delivery must never roll back an account/payment operation or duplicate a deduped event.
+      try { await sendPush(customerId); }
+      catch { console.warn('FAMIPAY Android notification delivery failed.'); }
+    }
+    return notification;
   }
   return { create };
 }

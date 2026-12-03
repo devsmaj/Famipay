@@ -502,38 +502,46 @@
     if (table !== "notifications") return () => {};
     let active = true;
     let timer = null;
+    let refreshing = false;
     let known = new Set();
+    let initialized = false;
     const userId = F.user.id;
     const refresh = async () => {
-      if (!active || F.user?.id !== userId) return;
+      if (!active || F.user?.id !== userId || refreshing) return;
+      refreshing = true;
       try {
         const rows = await F.api("/notifications", { background: true });
         const current = Array.isArray(rows) ? rows : [];
         for (const row of current) {
           const id = String(row.id || row.created_at || "");
           if (id && !known.has(id)) {
-            if (known.size) callback({ eventType: "INSERT", new: row });
+            if (initialized) callback({ eventType: "INSERT", new: row });
             known.add(id);
           }
         }
         if (known.size > 500) known = new Set([...known].slice(-250));
+        initialized = true;
         status?.("SUBSCRIBED");
       } catch (error) {
         status?.("CHANNEL_ERROR");
         console.warn("Notification refresh failed", error);
       } finally {
+        refreshing = false;
         if (active) timer = setTimeout(refresh, 30000);
       }
     };
+    const pushed = () => { clearTimeout(timer); void refresh(); };
     const stop = () => {
       if (!active) return;
       active = false;
       clearTimeout(timer);
       window.removeEventListener("famina-signed-out", stop);
       window.removeEventListener("pagehide", stop);
+      window.removeEventListener("famina-notifications-updated", pushed);
     };
     window.addEventListener("famina-signed-out", stop, { once: true });
     window.addEventListener("pagehide", stop, { once: true });
+    window.addEventListener("famina-notifications-updated", pushed);
     await refresh();
     return stop;
   };

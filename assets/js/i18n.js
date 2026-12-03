@@ -254,6 +254,7 @@ class I18n {
             document.querySelectorAll('[placeholder],[title],[aria-label],[aria-description],[alt],input[type="button"],input[type="submit"]').forEach(element => {
                 if (element.closest('[data-no-translate],[translate="no"]')) return;
                 for (const attribute of ['placeholder','title','aria-label','aria-description','alt','value']) {
+                    if (attribute === 'value' && !element.matches('input[type="button"],input[type="submit"]')) continue;
                     if (!element.hasAttribute(attribute) || element.hasAttribute(`data-i18n-${attribute}`) || (attribute === 'placeholder' && element.hasAttribute('data-i18n'))) continue;
                     const current = attribute === 'value' ? element.value : element.getAttribute(attribute);
                     if (current) this.localizeValue(element, attribute, current, value => {

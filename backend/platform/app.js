@@ -70,7 +70,7 @@ function createApp({
   fetch: fetchImplementation = globalThis.fetch,
 } = {}) {
   const app = express();
-  const notificationService = createNotificationService(db);
+  const notificationService = createNotificationService(db, { env });
   const monerails = createMonerailsMoovAdapter({ env, request: fetchImplementation });
   const paymentFee = (direction, amount) => {
     const raw = env[direction === "deposit" ? "MONERAILS_DEPOSIT_FEE_BPS" : "MONERAILS_WITHDRAWAL_FEE_BPS"];

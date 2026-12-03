@@ -6,8 +6,8 @@
   const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
   const savedUser = () => window.FaminaSession?.user?.() || window.Famina?.user || null;
   function show() {
-    if (!savedUser()) return;
-    if (overlay) { overlay.hidden = false; document.getElementById('famina-unlock-pin')?.focus(); return; }
+    if (!savedUser()) return false;
+    if (overlay) { overlay.hidden = false; window.i18n?.updatePageTranslations(); if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error)); document.getElementById('famina-unlock-pin')?.focus(); return true; }
     overlay = document.createElement('section');
     overlay.id = 'famina-app-lock';
     overlay.setAttribute('role', 'dialog');
@@ -48,8 +48,10 @@
       } finally { busy=false; button.disabled=false; button.removeAttribute('aria-busy'); button.textContent=originalLabel; }
     });
     card.append(brand,title,hint,input,button,status); overlay.append(card); document.body.append(overlay);
+    window.i18n?.updatePageTranslations();
     if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error));
     input.focus();
+    return true;
   }
   function lockForReturn() {
     if (!savedUser()) return;

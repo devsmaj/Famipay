@@ -54,7 +54,10 @@ final class DeviceLockController {
         message.setGravity(Gravity.CENTER); message.setTextSize(16); message.setPadding(0, 28, 0, 28);
         unlock = new Button(activity);
         unlock.setText(text(R.string.fp_lock_title));
-        unlock.setOnClickListener(view -> authenticate(null, false, 0));
+        unlock.setOnClickListener(view -> {
+            if (biometricAvailable()) authenticate(null, false, 0);
+            else requestPinFallback();
+        });
         cover.addView(brand); cover.addView(message); cover.addView(unlock);
     }
 
@@ -86,12 +89,12 @@ final class DeviceLockController {
         authenticating = false;
         cover.setVisibility(View.VISIBLE);
         cover.bringToFront();
-        activity.getBridge().getWebView().setVisibility(View.VISIBLE);
-        activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        activity.getBridge().getWebView().evaluateJavascript("(function(){var n=0;function show(){if(window.FaminaAppLock&&window.FaminaAppLock.show){window.FaminaAppLock.show();return;}if(++n<80)setTimeout(show,250);}show();})()", null);
+        activity.getBridge().getWebView().setVisibility(View.INVISIBLE);
+        activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        activity.getBridge().getWebView().evaluateJavascript("(function(){var n=0;function show(){if(window.FaminaAppLock&&window.FaminaAppLock.show&&window.FaminaAppLock.show()!==false){return;}if(++n<80)setTimeout(show,250);}show();})()", null);
     }
     void pinFallbackReady() {
-        if (locked) cover.setVisibility(View.GONE);
+        if (locked) hideCover();
     }
     void disableOnSignOut() {
         preferences.edit().putBoolean("enabled", false).commit();
@@ -102,7 +105,7 @@ final class DeviceLockController {
         hideCover();
     }
     void enableDefault() {
-        preferences.edit().putBoolean("enabled", true).putInt("minutes", 0).commit();
+        if (!preferences.contains("enabled")) preferences.edit().putBoolean("enabled", true).putInt("minutes", 0).commit();
         updateWindow();
     }
     void completePinUnlock() {
