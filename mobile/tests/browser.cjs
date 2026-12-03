@@ -115,7 +115,7 @@ const server=http.createServer((request,response)=>{
   }));
 
   for(const role of ['customer','restaurant_owner','seller','rider','admin']){
-   await page.goto(`${origin}/famipay-app.html?role=${role}`);
+   await page.goto(`${origin}/famipay-app.html?role=${role}&login=1`);
    await page.waitForFunction(()=>window.__platformMockLoaded===true,{timeout:10000});
    await page.locator('#app .app').waitFor({state:'attached'});
    assert(await page.locator('#app .app').count(),`missing shared app shell for ${role}`);
@@ -207,7 +207,7 @@ const server=http.createServer((request,response)=>{
    }
    if(role==='customer'){
     await page.evaluate(()=>{location.hash='settings-log-in-with-fingerprint';});
-    await page.getByText('App Lock is available in the FAMIPAY Android app.',{exact:false}).waitFor();
+    await page.getByText('Require your six-digit payment PIN when returning to FAMIPAY.',{exact:false}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Enable app lock',exact:true}).count(),0);
     await page.evaluate(()=>{
      window.deviceLockCalls=[];

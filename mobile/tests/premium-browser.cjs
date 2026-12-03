@@ -48,7 +48,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#art img').evaluate(el=>getComputedStyle(el).animationName),'none');
  await page.clock.runFor(6501);assert.equal(await page.locator('#title').textContent(),titles[1]);
  await page.clock.resume();
- await page.goto(origin+'/famipay-app.html?user=alice#my-cards');await page.locator('.fp-card-preview').waitFor();
+ await page.goto(origin+'/famipay-app.html?user=alice&login=1#my-cards');await page.locator('.fp-card-preview').waitFor();
  assert.equal(await page.locator('.fp-card-number').textContent(),'••••  ••••  ••••  ••••');
  assert.equal(await page.locator('.fp-realistic-holder strong').textContent(),'Amina Hassan');
  assert.equal(await page.locator('.fp-card-tabs').count(),1);
@@ -61,7 +61,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
   const geometry=await page.locator('.fp-card-preview').evaluate(card=>{const b=card.getBoundingClientRect();return{ratio:b.width/b.height,overflow:card.scrollWidth>card.clientWidth+1};});
   assert(geometry.ratio>1.2&&geometry.ratio<2.6,JSON.stringify(geometry));assert.equal(geometry.overflow,false);
  }
- await page.goto(origin+'/famipay-app.html?user=bob#my-cards');await page.locator('.fp-card-preview').waitFor();
+ await page.goto(origin+'/famipay-app.html?user=bob&login=1#my-cards');await page.locator('.fp-card-preview').waitFor();
  assert.equal(await page.locator('.fp-realistic-holder strong').textContent(),'Bob');
  assert.deepEqual(errors,[]);
  console.log('PASS: onboarding four original slides/navigation/6500ms transitions; optimized images; reduced motion; premium card proportions; 18 locale/theme/viewport combinations; live preview, cancel, failed save, confirmed per-user save/reload, account isolation and unchanged issuance restriction. Supabase operations use a contract mock.');
