@@ -474,7 +474,7 @@ function createApp({
       throw new ApiError(503, "Sandbox wallet transfers are not enabled.");
     if (!req.user.onboarding_complete)
       throw new ApiError(403, "Complete account setup before sending money.");
-    const amount = integer(req.body.amount, 1, 100000000);
+    const amount = integer(req.body.amount, 50, Number.MAX_SAFE_INTEGER);
     const recipient = await receivingAccount(req.body.recipient_account_number, req.user.id);
     const wallet = await db.rpc("famipay_sandbox_wallet_balance", {
       p_user: req.user.id,
@@ -499,7 +499,7 @@ function createApp({
       throw new ApiError(503, "Sandbox wallet transfers are not enabled.");
     if (!req.user.onboarding_complete)
       throw new ApiError(403, "Complete account setup before sending money.");
-    const amount = integer(req.body.amount, 1, 100000000);
+    const amount = integer(req.body.amount, 50, Number.MAX_SAFE_INTEGER);
     const recipient = await receivingAccount(req.body.recipient_account_number, req.user.id);
     const idempotencyKey = req.get("Idempotency-Key");
     if (typeof idempotencyKey !== "string" ||
