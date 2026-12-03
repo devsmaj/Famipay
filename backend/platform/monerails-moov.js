@@ -16,6 +16,15 @@ function normalizePhone(phone) {
   return PHONE_RE.test(digits) ? digits : null;
 }
 
+function normalizeMetadata(metadata) {
+  const entries = Object.entries(metadata);
+  if (entries.length > 20 || entries.some(([key, value]) =>
+    !/^[A-Za-z0-9_.-]{1,40}$/.test(key) ||
+    !['string', 'number', 'boolean'].includes(typeof value) ||
+    String(value).length > 500)) throw new ApiError(400, 'Invalid mobile money metadata.');
+  return Object.fromEntries(entries.map(([key, value]) => [key, String(value)]));
+}
+
 function validAmount(amount) {
   return Number.isSafeInteger(amount) && amount > 0;
 }
@@ -154,7 +163,7 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
       const code = typeof payload?.error?.code === 'string' ? payload.error.code : 'provider_error';
       const safeCode = /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(code) ? code : 'provider_error';
       const field = payload?.error?.field || payload?.error?.param;
-      const requestId = response.headers?.get?.('x-request-id');
+      const requestId = response.headers?.get?.('x-request-id') || payload?.error?.request_id || payload?.request_id;
       console.warn('Monerails mobile money rejection', {
         status, method, endpoint: path.split('?')[0].replace(/\/[0-9a-f-]{36}$/i, '/:id'),
         code: safeCode,
@@ -191,7 +200,7 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
         body: {
           amount, currency: 'XAF', phone: normalizedPhone, operator: 'MOOV',
           customer: { name: customerName.trim(), country: 'TD' },
-          description, client_reference: clientReference, metadata,
+          description, client_reference: clientReference, metadata: normalizeMetadata(metadata),
         },
       });
       return normalizeCollection(data, { amount, phone: normalizedPhone, clientReference });
@@ -226,7 +235,7 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
         body: {
           amount, currency: 'XAF',
           recipient: { type: 'mobile_money', name: recipientName.trim(), phone: normalizedPhone, operator: 'MOOV', country: 'TD' },
-          description, client_reference: clientReference, metadata,
+          description, client_reference: clientReference, metadata: normalizeMetadata(metadata),
         },
       });
       return normalizePayout(data, { amount, phone: normalizedPhone, clientReference });
