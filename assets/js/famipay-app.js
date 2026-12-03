@@ -644,6 +644,7 @@
     function transferRecipientForm(screen) {
         const isBank = screen.id === 'bank-transfer';
         const root = element('section', null, 'fp-transfer-page');
+        root.style.cssText='width:100%;max-width:none;min-height:100dvh;background:#fff;box-sizing:border-box;margin:0;padding:0';
         const state = { step: 0, account: '', bank: isBank ? '' : 'FAMIPAY', recipient: '', amount: '', narration: '', recurring: false, previewNotice: false };
         const currency = value => {
             const amount = Number(value || 0);
@@ -719,14 +720,12 @@
             const account = document.createElement('input');
             account.type = 'tel'; account.inputMode = 'numeric'; account.autocomplete = 'off';
             account.placeholder = translateText('000 000 0000');
-            account.maxLength = 24; account.value = state.account;
+            account.maxLength = state.bank === 'FAMIPAY' ? 8 : 24; account.value = state.account;
             account.setAttribute('aria-label', translateText('Recipient account number'));
             account.addEventListener('input', () => {
                 state.account = account.value.replace(/[^\d]/g, '').slice(0, 24);
-                if (state.account.length >= 8) {
-                    state.recipient = '';
-                    go(1);
-                }
+                if (state.bank === 'FAMIPAY') { account.value=state.account.slice(0,8); state.account=account.value; lookup(); }
+                else if (state.account.length >= 8) { state.recipient=''; go(1); }
             });
             const inputWrap = element('div', null, 'fp-transfer-input-wrap');
             inputWrap.append(account); entry.append(inputWrap);
@@ -736,7 +735,7 @@
                 choices.forEach(name => {
                     const option = makeButton(name, 'fp-transfer-provider-option', () => {
                         state.bank = name; sheet.parentElement.remove();
-                        if (state.account.length >= 8) go(1); else render();
+                        if (name === 'FAMIPAY') { state.account=state.account.slice(0,8); render(); } else if (state.account.length >= 8) go(1); else render();
                     });
                     option.prepend(providerMark(name));
                     option.style.gap = '12px';
@@ -747,6 +746,43 @@
             bankButton.append(svgIcon('chevron-down'));
             entry.append(bankButton);
             root.append(entry);
+            const resultBox=element('div'); entry.append(resultBox);
+            let request=0;
+            const avatar = data => {
+                const mark=element('span',data.account_holder_name.trim().split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase());
+                mark.style.cssText='display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#e0f4e9;color:#00865f;font-weight:700;overflow:hidden;flex-shrink:0';
+                const url=safePhoto(data.avatar_url||'');
+                if(url){const img=document.createElement('img');img.src=url;img.alt='';img.referrerPolicy='no-referrer';img.style.cssText='width:100%;height:100%;object-fit:cover';img.onerror=()=>img.remove();mark.append(img);}
+                return mark;
+            };
+            const popup=data=>{
+                const dialog=document.createElement('dialog');
+                dialog.style.cssText='width:calc(100% - 32px);max-width:440px;border:0;border-radius:16px;padding:24px;box-sizing:border-box;background:white;color:#202725;text-align:center';
+                const close=()=>dialog.close();
+                const x=makeButton('×','',close);x.style.cssText='float:right;border:0;background:none;font-size:24px';
+                const title=element('h2',translateText('Transfer to'));const pic=avatar(data);pic.style.margin='20px auto';pic.style.width='64px';pic.style.height='64px';
+                const name=element('h2',data.account_holder_name);
+                const details=element('div');details.style.cssText='background:#f5f6f7;border-radius:14px;padding:18px;margin:20px 0;display:grid;justify-items:center;gap:12px';
+                details.append(element('span',translateText('Recipient Bank')),providerMark('FAMIPAY'),element('strong','FAMIPAY'),element('span',translateText('Account Number')),element('strong',data.account_number));
+                const actions=element('div');actions.style.cssText='display:flex;gap:12px;margin-top:20px';
+                const recheck=makeButton('Recheck','fp-transfer-secondary',close), confirm=makeButton('Confirm','fp-transfer-primary',()=>{if(state.account!==data.account_number)return close();state.recipient=data.account_holder_name;close();go(2);});
+                for(const b of [recheck,confirm])b.style.cssText='flex:1;border-radius:30px;padding:14px 8px';
+                actions.append(recheck,confirm);dialog.append(x,title,pic,name,details,element('p',translateText('Kindly review the details before proceeding. Successful transfers cannot be reversed.')),actions);
+                dialog.addEventListener('close',()=>dialog.remove(),{once:true});root.append(dialog);dialog.showModal();
+            };
+            const lookup=async()=>{
+                const token=++request, number=state.account;state.recipient='';resultBox.replaceChildren();
+                if(state.bank!=='FAMIPAY'||!/^\d{8}$/.test(number))return;
+                resultBox.append(element('p',translateText('Checking recipient…')));
+                try{await window.Famina.ready;const data=await window.Famina.api('/receiving/lookup?account_number='+encodeURIComponent(number),{method:'GET',background:true});
+                    if(token!==request||!resultBox.isConnected||state.account!==number||state.step!==0)return;
+                    if(data.account_number!==number||!String(data.account_holder_name||'').trim())throw Error('Recipient unavailable');
+                    const row=makeButton('','',()=>popup(data));row.style.cssText='width:100%;display:flex;align-items:center;gap:12px;text-align:start;background:white;border:0;padding:14px 0;color:#18342f';
+                    const info=element('div');info.append(element('strong',data.account_holder_name),element('div',data.account_number+' · FAMIPAY'));row.append(avatar(data),info);resultBox.replaceChildren(row);
+                }catch(_){if(token!==request||!resultBox.isConnected)return;resultBox.replaceChildren(element('p',translateText('Recipient unavailable')),makeButton('Retry','fp-transfer-secondary',lookup));}
+            };
+            if(state.bank==='FAMIPAY'&&state.account.length===8)queueMicrotask(lookup);
+
 
             const recipients = element('section', null, 'fp-transfer-recipients');
             const top = element('div', null, 'fp-transfer-recipient-top');
