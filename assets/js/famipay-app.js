@@ -2430,7 +2430,7 @@
         toggle.type='button';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',translateText('Pay with Fingerprint'));toggle.setAttribute('aria-checked','false');toggle.disabled=true;
         toggle.append(element('span',null,'fp-bio-thumb'));
         row.append(element('span',translateText('Pay with Fingerprint')),toggle);container.append(row);
-        const status=element('p',null,'fp-security-status');status.setAttribute('role','alert');status.dataset.kind='error';page.insertBefore(status,page.children[1]||null);
+        const notify=(message,kind)=>window.FaminaNotifications?.show(message,kind);
         const loading=element('p',null,'fp-security-loading');loading.setAttribute('role','status');container.append(loading);
         let enabled=false, supported=false, loaded=false;
         const unsupportedMessage=()=>translateText('Fingerprint payments are unavailable on this device or browser. Use your payment PIN.');
@@ -2442,23 +2442,23 @@
         const userId=window.Famina?.user?.id||window.Famina?.user?.user_id||'unknown';
         const storageKey='famipay-payment-biometric:'+userId;
         const randomBytes=length=>{const bytes=new Uint8Array(length);crypto.getRandomValues(bytes);return bytes;};
-        const fail=e=>{status.dataset.kind='error';status.textContent=translateText('Unable to update fingerprint security: ')+(e?.message||'Device authentication was not completed.');};
+        const fail=e=>notify(translateText('Unable to update fingerprint security. Please try again.'),'error');
         const credentialKey=credential=>{const bytes=new Uint8Array(credential.rawId);let value='';for(const byte of bytes)value+=String.fromCharCode(byte);return btoa(value);};
         const readSaved=()=>{try{return JSON.parse(localStorage.getItem(storageKey)||'null');}catch{return null;}};
         const saveCredential=credential=>localStorage.setItem(storageKey,JSON.stringify({credentialId:credentialKey(credential),createdAt:new Date().toISOString()}));
-        (async()=>{loading.textContent=translateText('Checking device security…');try{supported=await checkSupport();const saved=readSaved();enabled=Boolean(saved?.credentialId);loaded=true;if(!supported&&!enabled){status.dataset.kind='info';status.textContent=unsupportedMessage();}else if(enabled&&!supported){enabled=false;localStorage.removeItem(storageKey);status.dataset.kind='info';status.textContent=unsupportedMessage();}}catch(e){fail(e);}finally{loading.textContent='';paint();}})();
+        (async()=>{loading.textContent=translateText('Checking device security…');try{supported=await checkSupport();const saved=readSaved();enabled=Boolean(saved?.credentialId);loaded=true;if(!supported&&!enabled){notify(unsupportedMessage(),'error');}else if(enabled&&!supported){enabled=false;localStorage.removeItem(storageKey);notify(unsupportedMessage(),'error');}}catch(e){fail(e);}finally{loading.textContent='';paint();}})();
         toggle.onclick=async()=>{
-            toggle.disabled=true;status.textContent='';loading.textContent=translateText('Please wait…');
+            toggle.disabled=true;loading.textContent=translateText('Please wait…');
             try{
                 if(enabled){localStorage.removeItem(storageKey);enabled=false;}
                 else{
-                    if(!await checkSupport()){supported=false;status.dataset.kind='info';status.textContent=unsupportedMessage();return;}
+                    if(!await checkSupport()){supported=false;notify(unsupportedMessage(),'error');return;}
                     const userBytes=new TextEncoder().encode(String(userId));
                     const credential=await navigator.credentials.create({publicKey:{challenge:randomBytes(32),rp:{name:'FAMIPAY',id:location.hostname},user:{id:userBytes,name:String(window.Famina?.user?.email||userId),displayName:String(window.Famina?.user?.name||'FAMIPAY customer')},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},timeout:60000,attestation:'none'}});
                     if(!credential)throw Error('Device authentication cancelled');
                     saveCredential(credential);enabled=true;
                 }
-                paint();status.dataset.kind='success';status.textContent=translateText(enabled?'Device authentication enabled.':'Device authentication disabled.');
+                paint();notify(translateText(enabled?'Device authentication enabled.':'Device authentication disabled.'),'success');
             }catch(e){fail(e);}finally{loading.textContent='';paint();}
         };
     }
