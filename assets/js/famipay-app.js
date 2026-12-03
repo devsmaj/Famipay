@@ -4564,8 +4564,8 @@
                     phoneInput.focus();
                     return;
                 }
-                if (!Number.isSafeInteger(amount) || amount < 100 || amount > 1000000) {
-                    systemPaymentFeedback('Enter an amount between 100 and 1,000,000 FCFA.', 'error');
+                if (!Number.isSafeInteger(amount) || amount < 50) {
+                    systemPaymentFeedback('Minimum deposit is 50 FCFA.', 'error');
                     amountInput.focus();
                     return;
                 }
