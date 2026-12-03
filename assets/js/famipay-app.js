@@ -4267,10 +4267,12 @@
                 updatePin();
             }
         } else if (screenId === 'process-deposit') {
-            const payment = addMoneyFlow.payment;
+            const payment = addMoneyFlow.payment || addMoneyFlow.intent;
+            if (payment?.id) addMoneyFlow.payment = payment;
             if (!payment) {
                 content.append(notice('Payment status is unavailable. Do not start another deposit.', 'error'));
-                content.append(actionButton('Back to home', () => navigate('home')));
+                content.append(actionButton('View transaction history', () => navigate('transaction-history')));
+                content.append(actionButton('Back to home', () => navigate('home'), true));
             } else {
                 const terminal = status => status === 'successful' || ['failed','expired','cancelled'].includes(status);
                 const icon = element('div', null, 'fp-add-money-feature-icon pending');
@@ -4279,14 +4281,15 @@
                 const statusTitle = element('h2', t('Awaiting confirmation'), 'fp-add-money-status-title');
                 content.append(statusTitle);
                 content.append(element('strong', money(payment.amount), 'fp-add-money-review-amount'));
-                content.append(element('p', t('Approve the request on your Moov Money phone. Complete any provider authorization step to continue.'), 'fp-add-money-intro'));
+                content.append(element('p', t('We are checking your sandbox payment with the provider. Do not submit another deposit.'), 'fp-add-money-intro'));
+                content.append(element('p', t('Reference') + ': ' + (payment.client_reference || payment.id), 'fp-add-money-live-status'));
                 const progress = element('section', null, 'fp-add-money-progress');
                 const renderProgress = current => {
                     progress.replaceChildren();
                     const rows = [
                         ['Payment request created', true],
                         ['FAMIPAY authorization', current.status !== 'initiated' && current.status !== 'authorized'],
-                        ['Provider confirmation pending', !terminal(current.status)],
+                        ['Provider confirmation pending', false],
                     ];
                     rows.forEach(([label, complete]) => {
                         const row = element('div', null, 'fp-add-money-progress-row');
@@ -4306,6 +4309,8 @@
                 let pollBusy = false;
                 const poll = async manual => {
                     if (pollBusy || !page.isConnected || terminal(addMoneyFlow.payment?.status)) return;
+                    if (addMoneyFlow.pollTimer) clearTimeout(addMoneyFlow.pollTimer);
+                    if (manual) pollCount = 0;
                     if (!manual && pollCount++ >= 60) {
                         liveStatus.textContent = t('Status checks paused. Check again before retrying; do not submit another deposit.');
                         return;
@@ -4317,6 +4322,7 @@
                         if (!result?.payment || result.sandbox !== true) throw new Error('Invalid payment status');
                         addMoneyFlow.payment = result.payment;
                         renderProgress(result.payment);
+                        statusTitle.textContent = translateText(paymentStatusLabel(result.payment.status));
                         liveStatus.textContent = t('Payment status:') + ' ' + translateText(paymentStatusLabel(result.payment.status));
                         if (terminal(result.payment.status)) {
                             if (result.payment.status === 'successful' || ['failed','expired','cancelled'].includes(result.payment.status)) refreshSettledPaymentData();
