@@ -170,7 +170,7 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
         field: typeof field === 'string' && /^[a-zA-Z_][a-zA-Z0-9_.]{0,63}$/.test(field) ? field : undefined,
         requestId: typeof requestId === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(requestId) ? requestId : undefined,
       });
-      throw new ApiError(status, 'Mobile money provider request failed.');
+      throw new ApiError(status, safeCode === 'operator_unsupported' ? 'Moov Money is not available through the provider in this environment.' : 'Mobile money provider request failed.', null, safeCode);
     }
     return payload;
   }
@@ -195,6 +195,11 @@ function createMonerailsMoovAdapter({ env = process.env, request = fetch, now = 
           !metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
         throw new ApiError(400, 'Invalid Moov Money collection details.');
       }
+      const available = await call('/operators?currency=XAF&country=TD');
+      const operators = Array.isArray(available) ? available : available?.data;
+      if (!Array.isArray(operators)) throw new ApiError(502, 'Invalid operator availability response.');
+      const moov = operators.find(item => item && item.country === 'TD' && item.currency === 'XAF' && item.code === 'MOOV');
+      if (!moov) throw new ApiError(400, 'Moov Money is unavailable in this provider environment.', null, 'operator_unsupported');
       const data = await call('/collections', {
         method: 'POST', idempotencyKey,
         body: {
