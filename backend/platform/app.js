@@ -50,10 +50,10 @@ const displayName = (user) => {
 const paymentView = (payment) => {
   if (!payment || typeof payment !== "object") return payment;
   const { id, direction, service, recipient, amount, fee, currency, status,
-    client_reference, provider_reference, provider_operation_id, created_at,
+    client_reference, provider_reference, provider_operation_id, operator, created_at,
     expires_at, authorization_expires_at, environment } = payment;
   return { id, direction, service, recipient, amount, fee, currency, status,
-    client_reference, provider_reference: provider_reference || provider_operation_id || null, provider_operation_id, created_at,
+    client_reference, operator, provider_reference: provider_reference || provider_operation_id || null, provider_operation_id, created_at,
     updated_at: payment.updated_at || null, balance_before: payment.balance_before ?? null, balance_after: payment.balance_after ?? null,
     expires_at, authorization_expires_at, sandbox: environment === "test" };
 };
@@ -1335,7 +1335,7 @@ function createApp({
     try {
       await notificationService.create({customerId:payment.user_id,category:'transaction',
         eventType:'mobile_money_'+status,translationKey:'notifications.mobile_money.'+status,
-        params:{amount:Number(payment.amount),currency:'XAF',direction:payment.direction,operator:'MOOV'},
+        params:{amount:Number(payment.amount),currency:'XAF',direction:payment.direction,operator:payment.operator},
         relatedReference:payment.id,dedupeKey:'mobile-money:'+payment.id+':'+status});
     } catch(error) { console.warn('Mobile money notification failed',{status:Number(error?.status)||500}); }
   }
@@ -1384,7 +1384,7 @@ function createApp({
     return record.pin_hash;
   }
   app.post("/api/payments/:provider", role("customer"), run(async (req, res) => {
-    if (req.params.provider !== "moov_money")
+    if (!["moov_money","airtel_money"].includes(req.params.provider))
       throw new ApiError(404, "This payment provider is not available.");
     if (!paymentQuotesEnabled && !sandboxPaymentsEnabled)
       throw new ApiError(503, "Moov Money sandbox payments are not configured.");
@@ -1396,7 +1396,8 @@ function createApp({
     if (direction !== "deposit" && !sandboxPaymentsEnabled)
       throw new ApiError(503, "Moov Money sandbox payments are not configured.");
     const amount = integer(req.body.amount, 100, 1000000);
-    const fee = paymentFee(direction, amount);
+    const operator = req.params.provider === "airtel_money" ? "AIRTEL" : "MOOV";
+    const fee = operator === "AIRTEL" && direction === "deposit" ? Math.ceil(amount * 800 / 10000) : paymentFee(direction, amount);
     if (fee === null || (direction === "deposit" && amount <= fee))
       throw new ApiError(400, "The payment amount is not supported.");
     const phone = chadPhone(req.body.phone);
@@ -1418,6 +1419,7 @@ function createApp({
       p_fee: fee,
       p_recipient: phone,
       p_idempotency_key: idempotencyKey,
+      p_operator: operator,
     }, null, true);
     const totalDebit = direction === "withdrawal" ? amount + fee : amount;
     res.status(201).set("Cache-Control", "no-store").json({
@@ -1458,18 +1460,18 @@ function createApp({
       return;
     }
     const payment = claimed.payment;
-    const fee = paymentFee(payment.direction, payment.amount);
+    const fee = payment.fee;
     let stage = "provider_submission";
     try {
       const providerOperation = payment.direction === "deposit"
         ? await monerails.createCollection({
-          amount: payment.amount, phone: payment.recipient, customerName: recipientName,
+          operator: payment.operator, amount: payment.amount, phone: payment.recipient, customerName: recipientName,
           clientReference: payment.client_reference,
           idempotencyKey: payment.idempotency_key,
           metadata: { famipay_payment_id: payment.id, sandbox: true },
         })
         : await monerails.createPayout({
-          amount: payment.amount, phone: payment.recipient,
+          operator: payment.operator, amount: payment.amount, phone: payment.recipient,
           recipientName,
           clientReference: payment.client_reference,
           idempotencyKey: payment.idempotency_key,
