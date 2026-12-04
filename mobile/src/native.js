@@ -93,6 +93,10 @@ async function boot() {
     if (launch?.url) await handleAuthCallback(launch.url);
 
     if (location.pathname.endsWith('/android-welcome.html')) {
+        // A fresh install has no Firebase session to restore. Do not require
+        // a remote SDK or a warm backend merely to display the welcome screen.
+        const nativeSession = await FirebaseAuthentication.getCurrentUser();
+        if (!nativeSession?.user) return;
         const loadScript = src => new Promise((resolve, reject) => {
             const script = document.createElement('script');
             script.src = src;
@@ -142,9 +146,10 @@ async function launchWithLoading() {
     await SplashScreen.hide().catch(()=>{});
     let timeout;
     try {
-        await Promise.race([boot(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Startup timeout')),20000);})]);
+        await Promise.race([boot(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Startup timeout')),65000);})]);
         overlay.remove();
     } catch(error) {
+        console.error('FAMIPAY startup failed:', error?.message || 'Unknown startup error');
         spinner.remove();label.textContent=lang==='fr'?'Chargement impossible':lang==='ar'?'تعذر التحميل':'Unable to load';
         const retry=document.createElement('button');retry.textContent=lang==='fr'?'Réessayer':lang==='ar'?'إعادة المحاولة':'Retry';retry.style.cssText='padding:10px 24px;border:0;border-radius:8px;background:white;color:#055542';retry.onclick=()=>location.reload();loading.append(retry);
     } finally {clearTimeout(timeout);}
