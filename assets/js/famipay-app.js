@@ -2555,11 +2555,16 @@
         if(webLockDialog?.isConnected)return;
         const d=document.createElement('dialog');webLockDialog=d;d.style.cssText='position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:24px;box-sizing:border-box;background:white;color:#173b30';
         d.addEventListener('cancel',e=>e.preventDefault());
-        const f=document.createElement('form');f.style.cssText='max-width:360px;margin:20vh auto 0;display:grid;gap:14px;text-align:center';
-        const pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.maxLength=6;pin.pattern='[0-9]{6}';pin.required=true;pin.autocomplete='off';pin.placeholder='••••••';pin.style.cssText='font-size:24px;text-align:center;padding:12px';
-        const status=element('p');status.setAttribute('role','alert');const submit=element('button',translateText('Unlock'),'fp-premium-cta');submit.type='submit';
-        f.append(element('h2',translateText('Unlock FAMIPAY')),element('p',translateText('Enter your six-digit payment PIN')),pin,submit,status);
-        f.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;try{const result=await window.Famina.api('/security/app-unlock',{method:'POST',body:{pin:pin.value}});if(result?.ok!==true)throw Error('Verification failed');webLockWrite({minutes:webLockRead().minutes,away:0,locked:false});d.close();d.remove();}catch(error){status.textContent=translateText('Unable to unlock. Check your PIN or try again later.');}finally{pin.value='';submit.disabled=false;}};
+        const f=document.createElement('div');f.style.cssText='max-width:340px;margin:8vh auto 0;display:grid;gap:16px;text-align:center';
+        const brand=element('strong','FAMIPAY');brand.style.cssText='font-size:22px;color:#00865f';
+        const dots=element('div');dots.style.cssText='display:flex;justify-content:center;gap:16px;margin:12px 0';
+        const status=element('p');status.setAttribute('role','alert');
+        let value='',busy=false;
+        const paint=()=>{dots.replaceChildren();for(let i=0;i<6;i++){const dot=element('span');dot.style.cssText='width:13px;height:13px;border:1px solid #00865f;border-radius:50%;background:'+(i<value.length?'#00865f':'white');dots.append(dot);}};
+        const keys=element('div');keys.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:10px';
+        const verify=async()=>{busy=true;status.textContent=translateText('Verifying…');try{const result=await window.Famina.api('/security/app-unlock',{method:'POST',body:{pin:value}});if(result?.ok!==true)throw Error('Verification failed');webLockWrite({minutes:webLockRead().minutes,away:0,locked:false});d.close();d.remove();}catch(error){status.textContent=translateText('Unable to unlock. Check your PIN or try again later.');}finally{value='';busy=false;paint();}};
+        [1,2,3,4,5,6,7,8,9,'',0,'⌫'].forEach(n=>{if(n===''){keys.append(element('span'));return;}const key=element('button',String(n));key.type='button';key.style.cssText='height:48px;border:0;border-radius:12px;background:#f3f7f5;color:#173b30;font-size:23px';key.onclick=()=>{if(busy)return;value=n==='⌫'?value.slice(0,-1):(value+String(n)).slice(0,6);paint();if(value.length===6)verify();};keys.append(key);});
+        f.append(brand,element('h2',translateText('Welcome back')),element('p',translateText('Enter your PIN to continue')),dots,status,keys);paint();
         d.append(f);document.body.append(d);d.showModal();
     }
     function initWebLock(){
@@ -2575,11 +2580,11 @@
         const status=element('p','','fp-security-status');status.setAttribute('role','status');
         const native=window.FaminaDeviceLock;
         if(!native){
-            panel.replaceChildren(element('h2',translateText('App Lock')),element('p',translateText('Require your six-digit payment PIN when returning to FAMIPAY.')));
-            const select=document.createElement('select');select.setAttribute('aria-label',translateText('Lock after leaving the app'));
-            [0,1,5,10,30].forEach(n=>{const o=element('option',translateText(n===0?'Immediately':'After '+n+' minutes'));o.value=String(n);select.append(o);});select.value=String(webLockRead().minutes);
-            select.onchange=()=>{const v=webLockRead();v.minutes=Number(select.value);webLockWrite(v);};
-            panel.append(select);page.append(panel);return;
+            panel.replaceChildren(element('h2',translateText('Protect your account')),element('p',translateText('Automatically lock FAMIPAY when you leave the application.')));
+            let selected=webLockRead().minutes;
+            const options=element('div');const draw=()=>{options.replaceChildren();[0,1,5,10,30].forEach(n=>{const row=element('button',translateText(n===0?'Immediately':'After '+n+(n===1?' minute':' minutes')));row.type='button';row.style.cssText='display:flex;justify-content:space-between;width:100%;padding:15px 4px;border:0;border-bottom:1px solid #edf2ef;background:white;color:#173b30';const mark=element('span',selected===n?'●':'○');mark.style.color='#00865f';row.append(mark);row.onclick=()=>{selected=n;draw();};options.append(row);});};draw();
+            const save=element('button',translateText('Save changes'),'fp-settings-primary');save.type='button';save.onclick=async()=>{save.disabled=true;save.textContent=translateText('Saving…');try{const v=webLockRead();v.minutes=selected;webLockWrite(v);status.textContent=translateText('App Lock settings saved successfully');}catch(error){status.textContent=translateText('Unable to save settings');}finally{save.disabled=false;save.textContent=translateText('Save changes');}};
+            panel.append(options,save,status);page.append(panel);return;
         }
         const label=element('label',translateText('Lock after leaving the app'),'fp-security-field');
         const select=element('select');select.setAttribute('aria-label','Lock after leaving the app');
