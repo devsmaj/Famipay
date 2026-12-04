@@ -2,6 +2,7 @@ export async function installPush(window, messaging) {
     let token = null;
     let registeredUser = null;
     let pending = Promise.resolve();
+    let prompted = false;
     const report = () => console.warn('FAMIPAY notification setup could not be completed.');
     const unregister = async () => {
         try {
@@ -22,7 +23,10 @@ export async function installPush(window, messaging) {
     const enable = async (prompt = true) => {
         if (!window.Famina?.user?.id) return null;
         let permission = await messaging.checkPermissions();
-        if (prompt && ['prompt', 'prompt-with-rationale'].includes(permission.receive)) permission = await messaging.requestPermissions();
+        if (prompt && !prompted && ['prompt', 'prompt-with-rationale'].includes(permission.receive)) {
+            prompted = true;
+            permission = await messaging.requestPermissions();
+        }
         if (permission.receive !== 'granted') return null;
         const result = await messaging.getToken();
         await register(result.token);
@@ -67,4 +71,6 @@ export async function installPush(window, messaging) {
         if (window.document.visibilityState === 'visible') sync();
     });
     sync();
+    // Authentication can finish before or after native listeners are installed.
+    Promise.resolve(window.Famina?.ready).then(sync).catch(report);
 }
