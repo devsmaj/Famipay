@@ -30,7 +30,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
     await page.evaluate(async id=>{location.hash=id;await new Promise(r=>setTimeout(r,25));i18n.updatePageTranslations();},route.id);
     const result=await page.evaluate(({locale,title})=>{
      const en=FAMINA_TRANSLATIONS.en,known=new Set([...Object.keys(en.text),...(en.preserved||[])]);
-     const currentRendered=new Set(['Select bank','Clear','All Types ▾','All Status ▾','Analysis','In: FCFA 0 Out: FCFA 0','A verified phone number is not available on your account.','50 - 1,000,000 FCFA','Activities','App Security','Require your six-digit payment PIN when returning to FAMIPAY.','After 1 minutes','After 10 minutes']);
+     const currentRendered=new Set(['Select bank','Clear','All Types ▾','All Status ▾','Analysis','In: FCFA 0 Out: FCFA 0','A verified phone number is not available on your account.','50 - 1,000,000 FCFA','Activities','App Security','Protect your account','Automatically lock FAMIPAY when you leave the application.','After 1 minute','Require your six-digit payment PIN when returning to FAMIPAY.','After 1 minutes','After 10 minutes']);
      const visit=o=>Object.values(o||{}).forEach(v=>typeof v==='string'?known.add(v):v&&typeof v==='object'&&visit(v));visit(en);
      const patterns=Object.keys(en.patterns).map(p=>new RegExp('^'+p.split(/\{\d+\}/).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('.+')+'$'));
      const content=document.querySelector('.fp-receive-root')||document.querySelector('main');

@@ -207,8 +207,9 @@ const server=http.createServer((request,response)=>{
    }
    if(role==='customer'){
     await page.evaluate(()=>{location.hash='settings-log-in-with-fingerprint';});
-    await page.getByText('Require your six-digit payment PIN when returning to FAMIPAY.',{exact:false}).waitFor();
-    assert.equal(await page.getByRole('button',{name:'Enable app lock',exact:true}).count(),0);
+    await page.locator('.fp-app-lock').waitFor();
+    await page.getByText('Automatically lock FAMIPAY when you leave the application.',{exact:false}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Save changes',exact:true}).count(),1);
     await page.evaluate(()=>{
      window.deviceLockCalls=[];
      window.FaminaDeviceLock={status:async()=>({enabled:false,minutes:0,available:true}),configure:async options=>{

@@ -79,7 +79,10 @@ test('Android email confirmation uses the existing FAMIPAY app-link callback',()
  assert(auth.includes('signInWithPhoneNumber'));
  assert(verify.includes('verify-email.html'));
  const native=fs.readFileSync(path.join(out,'native.js'),'utf8');
- assert(native.includes('firebase-auth-compat.js'));
+ assert(native.includes('FaminaNativeFirebaseAuth'));
+ assert(native.includes('exchangeCodeForSession(code)'));
+ assert(native.includes('callback.protocol'));
+ assert(native.includes('famipay:'));
  assert(native.includes('verify-email.html'));
  const navigation=fs.readFileSync(path.join(out,'assets/js/famipay-navigation.js'),'utf8');
  assert(navigation.includes('window.FaminaNativeApp'));
