@@ -21,7 +21,8 @@
 <link rel="stylesheet" href="assets/css/famipay-pages.css?v=2">
 <link rel="stylesheet" href="assets/css/famipay-nasfam-home.css?v=9">
 </head>
-<body class="public-site-page home-page">
+<body class="public-site-page home-page" style="visibility:hidden">
+    <div id="session-restore" role="status" style="visibility:visible;position:fixed;inset:0;z-index:2147483647;background:#055542;color:white;display:grid;place-content:center;text-align:center;gap:16px"><strong style="font-size:28px">FAMIPAY</strong><span id="session-restore-message">Loading…</span><button id="session-restore-retry" hidden type="button" style="padding:10px 24px;border:0;border-radius:8px">Retry</button></div>
     <div id="header"></div>
 
     <main class="reference-home">
@@ -216,7 +217,25 @@
             const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
             const callback = url.searchParams.has('code') || hash.has('access_token') ||
                 hash.has('error_code') || url.searchParams.has('error_code');
-            await window.Famina.ready;
+            const gate = document.getElementById('session-restore');
+            const retry = document.getElementById('session-restore-retry');
+            const message = document.getElementById('session-restore-message');
+            const lang = (document.documentElement.lang || navigator.language || 'en').slice(0,2);
+            const reveal = () => { gate.remove(); document.body.style.visibility = ''; };
+            const failed = () => {
+                message.textContent = lang === 'fr' ? 'Connexion indisponible. Réessayez.' : lang === 'ar' ? 'تعذر الاتصال. حاول مجدداً.' : 'Unable to restore session. Please retry.';
+                retry.textContent = lang === 'fr' ? 'Réessayer' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry';
+                retry.hidden = false;
+            };
+            retry.onclick = () => location.reload();
+            try {
+                if (!window.Famina?.ready) throw new Error('Authentication unavailable');
+                await window.Famina.ready;
+                if (!callback && !window.Famina.user && window.Famina.authState !== 'unauthenticated') {
+                    await window.Famina.retryAuth();
+                    if (!window.Famina.user && window.Famina.authState !== 'unauthenticated') { failed(); return; }
+                }
+            } catch (_) { failed(); return; }
             if (!callback) {
                 // The public entry point must honor an already restored, backend-verified session.
                 // Famina.ready waits for Supabase session restoration and /auth/me verification.
@@ -242,6 +261,7 @@
                     }
                     location.replace(new URL('verify-email.html?verified=1', location.href).href);
                 }
+                reveal();
                 return;
             }
 
