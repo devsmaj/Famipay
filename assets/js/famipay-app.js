@@ -1957,6 +1957,7 @@
             if(clearSensitiveDetails)clearSensitiveDetails();
             clearInterval(promoTimer);header.hidden=true;content.replaceChildren();
             const detail=element('section',null,'fp-card-detail fp-operation-screen');
+            if(id==='fund'||id==='withdraw'){const style=element('style', '.fp-funding-hero{text-align:center;background:#eff8f3;border-radius:16px;padding:20px!important;display:grid;justify-items:center;gap:9px}.fp-funding-hero h2{font-size:28px;color:#075c40}.fp-funding-dots{text-align:center;letter-spacing:12px;color:#008653;font-size:24px;padding:16px 0}.fp-funding-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.fp-funding-keys button{min-height:48px;font-size:22px;background:#f3f7f5;border:0;border-radius:12px}.fp-operation-screen .fp-op-progress small{font-size:10px}');detail.append(style);}
             const t=s=>translateText(s);
             const usdMoney=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(cents)/100);
             const button=(label,fn,secondary=false)=>{const b=element('button',t(label),secondary?'fp-op-secondary':'fp-card-submit');b.type='button';b.onclick=fn;return b;};
@@ -1980,9 +1981,9 @@
             const notice=msg=>element('div',t(msg),'fp-card-notice');
             const unavailable='An issued card and connected card provider are required. No money will be moved.';
             const cardName=network==='visa'?'Visa':'Mastercard';
-            const progress=n=>{const p=element('div',null,'fp-op-progress');['Amount','Review','Authorize'].forEach((label,i)=>{if(i)p.append(element('i'));const step=element('span',null,i<n?'active':'');step.append(element('b',String(i+1)),element('small',t(label)));p.append(step);});return p;};
+            const progress=n=>{const p=element('div',null,'fp-op-progress');['Amount','Conversion','Authorize','Complete'].forEach((label,i)=>{if(i)p.append(element('i'));const step=element('span',null,i<n?'active':'');step.append(element('b',String(i+1)),element('small',t(label)));p.append(step);});return p;};
             if(id==='fund'||id==='withdraw'){
-                const fund=id==='fund';let amount='',quote=null,quoteKey=null,pollTimer=null;
+                const fund=id==='fund';let amount='',quote=null,quoteKey=null,pollTimer=null,operationKey=null;
                 const feedback=element('p',null,'fp-card-feedback');feedback.setAttribute('role','status');
                 const clearPoll=()=>{if(pollTimer)clearTimeout(pollTimer);pollTimer=null;};
                 function entry(){
@@ -1997,7 +1998,7 @@
                     [5000,10000,25000,50000].forEach(value=>chips.append(button(value.toLocaleString()+' FCFA',()=>{input.value=String(value);amount=String(value);},true)));
                     inputPanel.append(chips);
                     feedback.textContent='';
-                    const continueButton=button('Get verified quote',async()=>{
+                    const continueButton=button('Continue to conversion',async()=>{
                         const xaf=Number(input.value);
                         if(!Number.isSafeInteger(xaf)||xaf<100){feedback.textContent=t('Enter at least 100 XAF.');return;}
                         if(!current){feedback.textContent=t('An active issued card is required.');return;}
@@ -2006,7 +2007,7 @@
                             quoteKey=crypto.randomUUID();
                             const result=await window.Famina.api('/cards/quote',{method:'POST',background:true,headers:{'Idempotency-Key':quoteKey},body:{card_id:current.id,direction:fund?'fund':'withdraw',xaf_amount:xaf}});
                             if(result?.sandbox!==true||!result.quote?.id)throw Error('Verified sandbox quote unavailable.');
-                            quote=result.quote;amount=String(xaf);review();
+                            if(!body.isConnected)return;quote=result.quote;operationKey=crypto.randomUUID();amount=String(xaf);review();
                         }catch(error){feedback.textContent=error.message||t('A verified rate and fee schedule are required.');continueButton.disabled=false;}
                     });
                     body.append(source,inputPanel,notice('Card funding and withdrawal use sandbox funds only.'),feedback,continueButton,button('Back to cards',home,true));
@@ -2014,39 +2015,46 @@
                 }
                 function review(){
                     body.replaceChildren(progress(2));
-                    const summary=panel(),usd=Number(quote.usd_cents),fee=Number(quote.famipay_fee_xaf),walletAmount=fund?Number(quote.xaf_amount):Number(quote.wallet_credit_xaf);
-                    summary.append(row('Amount',String(quote.xaf_amount)+' XAF'),row('Direction',fund?'FAMIPAY Wallet → '+cardName:cardName+' → FAMIPAY Wallet'),row('Verified rate',String(quote.exchange_rate_numerator)+' XAF / '+String(quote.exchange_rate_denominator)+' USD'),row('FAMIPAY fee',String(fee)+' XAF'),row('Issuer amount',usdMoney(usd)),row(fund?'Wallet reservation':'Wallet credit',String(walletAmount)+' XAF'),row('Quote expires',new Date(quote.expires_at).toLocaleString()));
+                    const hero=panel();hero.classList.add('fp-funding-hero');
+                    hero.append(element('small',t(fund?'Your card receives':'Card withdrawal')),element('h2',usdMoney(quote.usd_cents)),element('p',cardName+' · USD'));
+                    const summary=panel(),fee=Number(quote.famipay_fee_xaf),walletAmount=fund?Number(quote.xaf_amount):Number(quote.wallet_credit_xaf);
+                    summary.append(row('Amount',String(quote.xaf_amount)+' XAF'),row('Verified rate',String(quote.exchange_rate_numerator)+' XAF / '+String(quote.exchange_rate_denominator)+' USD'),row('FAMIPAY fee',String(fee)+' XAF'),row(fund?'Wallet reservation':'Wallet credit',String(walletAmount)+' XAF'),row('Quote expires',new Date(quote.expires_at).toLocaleString()));
                     feedback.textContent='';
-                    const info=notice('Review the verified quote, then authorize with your payment PIN.');
-                    const pinLabel=element('label',t('Six-digit payment PIN'),'fp-card-field'),pinInput=document.createElement('input');
-                    pinInput.type='password';pinInput.inputMode='numeric';pinInput.autocomplete='off';pinInput.maxLength=6;pinInput.pattern='[0-9]{6}';pinInput.placeholder='••••••';pinInput.setAttribute('aria-label',t('Six-digit payment PIN'));pinLabel.append(pinInput);
+                    body.append(hero,summary,notice('Review the verified quote, then authorize with your payment PIN.'),feedback,button('Confirm and authorize',authorizePage),button('Back to amount',entry,true),button('Back to cards',home,true));
+                }
+                function authorizePage(){
+                    body.replaceChildren(progress(3));feedback.textContent='';
+                    const hero=panel();hero.classList.add('fp-funding-hero');hero.append(icon('shield'),element('h2',t('Enter payment PIN')),element('p',t('Enter your six-digit payment PIN.')),element('strong',String(fund?quote.xaf_amount:quote.wallet_credit_xaf)+' XAF'));
+                    let pin='',busy=false;
+                    const dots=element('div',null,'fp-funding-dots'),keys=element('div',null,'fp-funding-keys');
                     const authorize=button('Authorize sandbox operation',async()=>{
-                        if(!/^\d{6}$/.test(pinInput.value)){feedback.textContent=t('Enter your six-digit payment PIN.');return;}
-                        authorize.disabled=true;pinInput.disabled=true;feedback.textContent=t('Sending request to Monerails sandbox…');
-                        const operationKey=crypto.randomUUID();
+                        if(busy||!/^\d{6}$/.test(pin))return;
+                        if(Date.parse(quote.expires_at)<=Date.now()){pin='';entry();feedback.textContent=t('Quote expired.');return;}
+                        busy=true;const secret=pin;pin='';update();back.disabled=true;feedback.textContent=t('Sending request to Monerails sandbox…');
                         try{
-                            const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(quote.id)+'/authorize',{method:'POST',background:true,headers:{'Idempotency-Key':operationKey},body:{payment_pin:pinInput.value}});
-                            pinInput.value='';
+                            const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(quote.id)+'/authorize',{method:'POST',background:true,headers:{'Idempotency-Key':operationKey},body:{payment_pin:secret}});
                             if(result?.sandbox!==true||!result.operation)throw Error('Provider operation status could not be verified.');
                             await showOperationStatus(result.operation);
-                        }catch(error){pinInput.value='';feedback.textContent=error.message||t('Card operation could not be confirmed.');authorize.disabled=false;pinInput.disabled=false;}
+                        }catch(error){feedback.textContent=error.message||t('Card operation could not be confirmed.');busy=false;back.disabled=false;update();}
                     });
-                    authorize.disabled=true;pinInput.addEventListener('input',()=>{pinInput.value=pinInput.value.replace(/\D/g,'').slice(0,6);authorize.disabled=pinInput.value.length!==6;});
-                    body.append(summary,info,pinLabel,feedback,authorize,button('Back to amount',entry,true));
+                    const update=()=>{dots.textContent='●'.repeat(pin.length)+'○'.repeat(6-pin.length);dots.setAttribute('aria-label',pin.length+' / 6');authorize.disabled=busy||pin.length!==6;Array.from(keys.children).forEach(k=>k.disabled=busy);};
+                    ['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k=>{if(!k){keys.append(element('span'));return;}keys.append(button(k,()=>{if(busy)return;pin=k==='⌫'?pin.slice(0,-1):(pin+k).slice(0,6);update();},true));});
+                    const back=button('Back to conversion',()=>{if(!busy){pin='';review();}},true);
+                    body.append(hero,dots,keys,feedback,authorize,back);update();
                 }
                 async function showOperationStatus(operation,attempt=0){
                     if(!body.isConnected)return;
-                    body.replaceChildren(progress(3));
+                    body.replaceChildren(progress(operation.status==='successful'?4:3));
                     const state=panel();state.append(element('h3',operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('Operation failed'):t('Awaiting provider confirmation')),row('Reference',operation.id),row('Status',t(operation.status||'pending')),row('Environment','SANDBOX'));
                     body.append(state,notice('No wallet or card balance changes are shown as complete until the provider confirms them.'),feedback);
                     if(operation.status==='successful'){
-                        feedback.textContent=t('Provider confirmed this operation.');
+                        const success=panel();success.classList.add('fp-funding-hero');success.append(icon('check'),element('h2',t('Operation confirmed')),element('strong',usdMoney(quote.usd_cents)),element('p',t('Provider confirmed this operation.')));body.insertBefore(success,state);state.append(row('Amount',String(quote.xaf_amount)+' XAF'),row('FAMIPAY fee',String(quote.famipay_fee_xaf)+' XAF'));body.append(button('Back to cards',home),button('View transaction receipt',()=>{state.scrollIntoView({block:'center'});},true));feedback.textContent='';
                         window.dispatchEvent(new Event('famina-wallet-updated'));
                         window.dispatchEvent(new Event('famina-notifications-updated'));
                         await refreshCards();
                         return;
                     }
-                    if(operation.status==='failed'){feedback.textContent=t('The operation failed. Any wallet reservation was released.');return;}
+                    if(operation.status==='failed'){feedback.textContent=t('The operation failed. Any wallet reservation was released.');body.append(button('Back to cards',home,true));return;}
                     if(attempt>=12){feedback.textContent=t('Still waiting for Monerails. Your reserved funds remain protected; check again later.');body.append(button('Check status',async()=>{try{const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(operation.id),{background:true});await showOperationStatus(result.operation);}catch(error){feedback.textContent=error.message||t('Operation status unavailable.');}},true));return;}
                     pollTimer=setTimeout(async()=>{try{const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(operation.id),{background:true});if(result?.operation)await showOperationStatus(result.operation,attempt+1);}catch(error){feedback.textContent=error.message||t('Operation status unavailable.');if(body.isConnected&&attempt<11)pollTimer=setTimeout(()=>showOperationStatus(operation,attempt+1),5000);else if(body.isConnected)body.append(button('Check status',async()=>{try{const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(operation.id),{background:true});await showOperationStatus(result.operation);}catch(retryError){feedback.textContent=retryError.message||t('Operation status unavailable.');}},true));}},5000);
                 }
