@@ -18,7 +18,7 @@ public class AppLockSurfaceTest {
             .putBoolean("enabled",true).putInt("minutes",5).commit();
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
-                assertTrue((activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
+                assertEquals("Screenshots must remain allowed with App Lock enabled", 0, activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
                 activity.deviceLock.enableDefault();
                 assertEquals(5, activity.deviceLock.status().getInteger("minutes").intValue());
                 assertEquals(View.INVISIBLE, activity.getBridge().getWebView().getVisibility());
@@ -34,7 +34,7 @@ public class AppLockSurfaceTest {
                 assertEquals("Unlock FAMIPAY", activity.deviceLock.text(com.famipay.app.R.string.fp_lock_title));
             });
             scenario.recreate();
-            scenario.onActivity(activity -> assertTrue((activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0));
+            scenario.onActivity(activity -> assertEquals("Screenshots must remain allowed with App Lock enabled", 0, activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE));
         } finally {
             context.getSharedPreferences("famipay_device_lock", Context.MODE_PRIVATE).edit().clear().commit();
         }
