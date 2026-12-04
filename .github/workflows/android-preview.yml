@@ -141,6 +141,9 @@ jobs:
             adb install -r mobile/dist/FAMIPAY.apk
             adb shell pm path com.famipay.app.preview
             adb shell dumpsys package com.famipay.app.preview | grep -q "versionCode=${ANDROID_VERSION_CODE}"
+            # First-launch dialogs pause ActivityScenario; grant only this test emulator.
+            adb shell pm grant com.famipay.app.preview android.permission.ACCESS_COARSE_LOCATION
+            adb shell pm grant com.famipay.app.preview android.permission.POST_NOTIFICATIONS
             adb logcat -c
             adb shell am start -W -n com.famipay.app.preview/com.famipay.app.MainActivity
             sleep 15
