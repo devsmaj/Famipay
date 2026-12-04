@@ -130,8 +130,8 @@ final class DeviceLockController {
         if (enabled()) { locked = true; showCover(); }
     }
     private void updateWindow() {
-        if (enabled()) activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        else activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        // Screenshots are permitted independently of the app-lock preference.
+        activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
     private void showCover() {
         cover.setVisibility(View.VISIBLE); cover.bringToFront(); cover.requestFocus();
