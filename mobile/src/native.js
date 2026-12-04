@@ -90,18 +90,17 @@ async function boot() {
             script.onerror = () => reject(new Error('Authentication setup could not be loaded.'));
             document.head.append(script);
         });
-        try {
-            await loadScript('assets/js/firebase-config.js');
-            await loadScript('https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js');
-            await loadScript('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js');
-            await loadScript('assets/js/platform.js');
-            await window.Famina.ready;
-            const user = window.Famina.user;
-            if (user?.email_verified || user?.phone_verified) {
-                location.replace(user.onboarding_complete ? 'famipay-app.html' : 'famipay-onboarding.html');
-            }
-        } catch (error) {
-            console.error('Could not restore the Android welcome session:', error);
+        // Native Firebase persists its session independently of the WebView.
+        // Do not depend on remote browser Firebase scripts to restore it.
+        await loadScript('assets/js/platform.js');
+        await window.Famina.ready;
+        const user = window.Famina.user;
+        if (user?.email_verified || user?.phone_verified) {
+            location.replace(user.onboarding_complete ? 'famipay-app.html' : 'famipay-onboarding.html');
+            return;
+        }
+        if (window.Famina.authState !== 'unauthenticated') {
+            throw new Error('Could not restore your session. Please retry.');
         }
     }
 
