@@ -105,18 +105,38 @@ async function boot() {
         }
     }
 
-    const ready = window.Famina?.ready || Promise.resolve();
-    const splashTimeout = window.setTimeout(() => {
-        SplashScreen.hide().catch(error => console.error('Could not hide the launch screen:', error));
-    }, 8000);
-    ready.finally(() => {
-        window.clearTimeout(splashTimeout);
-        SplashScreen.hide().catch(error => console.error('Could not hide the launch screen:', error));
-    });
+    await window.Famina?.ready;
+
 }
 
+async function launchWithLoading() {
+    if (!Capacitor.isNativePlatform()) return;
+    const overlay = document.createElement('div');
+    overlay.setAttribute('role','status');
+    overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#055542;color:white;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif';
+    const style=document.createElement('style');
+    style.textContent='@keyframes fpLaunchSpin{to{transform:rotate(360deg)}}';
+    const brand=document.createElement('div');brand.style.cssText='position:absolute;top:29%;width:100%;display:flex;flex-direction:column;align-items:center;gap:16px';
+    const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='';logo.style.cssText='width:116px;height:116px;object-fit:contain';
+    const name=document.createElement('strong');name.textContent='FAMIPAY';name.style.cssText='font-size:32px;letter-spacing:1px';
+    brand.append(logo,name);
+    const loading=document.createElement('div');loading.style.cssText='position:absolute;top:67%;display:flex;flex-direction:column;align-items:center;gap:13px;font-size:14px';
+    const spinner=document.createElement('div');spinner.style.cssText='width:27px;height:27px;border:3px solid #ffffff35;border-top-color:white;border-right-color:#a1e9c7;border-radius:50%;animation:fpLaunchSpin .85s linear infinite';
+    const label=document.createElement('span');const lang=(window.i18n?.getCurrentLanguage?.()||localStorage.getItem('language')||navigator.language||'en').slice(0,2);
+    label.textContent=lang==='fr'?'Chargement…':lang==='ar'?'جارٍ التحميل…':'Loading...';
+    loading.append(spinner,label);
+    const waves=document.createElement('div');waves.style.cssText='position:absolute;bottom:-65px;left:-10%;width:125%;height:150px;background:#07834b;border-radius:65% 0 0 0;transform:rotate(-12deg);pointer-events:none';
+    overlay.append(style,brand,loading,waves);document.body.append(overlay);
+    await SplashScreen.hide().catch(()=>{});
+    let timeout;
+    try {
+        await Promise.race([boot(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Startup timeout')),20000);})]);
+        overlay.remove();
+    } catch(error) {
+        spinner.remove();label.textContent=lang==='fr'?'Chargement impossible':lang==='ar'?'تعذر التحميل':'Unable to load';
+        const retry=document.createElement('button');retry.textContent=lang==='fr'?'Réessayer':lang==='ar'?'إعادة المحاولة':'Retry';retry.style.cssText='padding:10px 24px;border:0;border-radius:8px;background:white;color:#055542';retry.onclick=()=>location.reload();loading.append(retry);
+    } finally {clearTimeout(timeout);}
+}
 if (document.readyState === 'loading')
-    document.addEventListener('DOMContentLoaded', () => boot().catch(error =>
-        window.FaminaNotifications?.show(error.message, 'error')));
-else
-    boot().catch(error => window.FaminaNotifications?.show(error.message, 'error'));
+    document.addEventListener('DOMContentLoaded', launchWithLoading, {once:true});
+else launchWithLoading();
