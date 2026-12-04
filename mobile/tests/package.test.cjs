@@ -23,6 +23,8 @@ test('native bundle exposes Firebase Authentication, secure session storage, and
  assert(native.includes("@capacitor-firebase/messaging"));
  assert(native.includes('FaminaNativeFirebaseAuth'));
  assert(native.includes('FaminaNativeMessaging'));
+ assert(native.includes("loadScript('assets/js/config.js')"));
+ assert(native.includes("loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')"));
  const gradle=fs.readFileSync(path.join(root,'android/app/capacitor.build.gradle'),'utf8');
  assert(gradle.includes('capacitor-firebase-authentication'));
  assert(gradle.includes('capacitor-firebase-messaging'));
