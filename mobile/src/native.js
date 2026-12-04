@@ -108,7 +108,7 @@ async function boot() {
         // The shared platform adapter still needs the API base configuration and
         // Supabase client to exchange the native Firebase token for a data token.
         await loadScript('assets/js/config.js');
-        await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+        await loadScript('assets/vendor/supabase.js');
         await loadScript('assets/js/platform.js');
         await window.Famina.ready;
         const user = window.Famina.user;
