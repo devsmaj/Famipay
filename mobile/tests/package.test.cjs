@@ -24,7 +24,10 @@ test('native bundle exposes Firebase Authentication, secure session storage, and
  assert(native.includes('FaminaNativeFirebaseAuth'));
  assert(native.includes('FaminaNativeMessaging'));
  assert(native.includes("loadScript('assets/js/config.js')"));
- assert(native.includes("loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')"));
+ assert(native.includes("loadScript('assets/vendor/supabase.js')"));
+ const sdk=fs.readFileSync(path.resolve(root,'../assets/vendor/supabase.js'));
+ assert(sdk.length>0,'the bundled authentication SDK must not be empty');
+ assert.deepEqual(fs.readFileSync(path.join(out,'assets/vendor/supabase.js')),sdk,'Android must package the exact local SDK used during session restoration');
  const gradle=fs.readFileSync(path.join(root,'android/app/capacitor.build.gradle'),'utf8');
  assert(gradle.includes('capacitor-firebase-authentication'));
  assert(gradle.includes('capacitor-firebase-messaging'));
