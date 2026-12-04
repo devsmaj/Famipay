@@ -22,7 +22,8 @@
 <link rel="stylesheet" href="assets/css/famipay-nasfam-home.css?v=9">
 </head>
 <body class="public-site-page home-page" style="visibility:hidden">
-    <div id="session-restore" role="status" style="visibility:visible;position:fixed;inset:0;z-index:2147483647;background:#055542;color:white;display:grid;place-content:center;text-align:center;gap:16px"><strong style="font-size:28px">FAMIPAY</strong><span id="session-restore-message">Loading…</span><button id="session-restore-retry" hidden type="button" style="padding:10px 24px;border:0;border-radius:8px">Retry</button></div>
+    <style>@keyframes fpRestoreSpin{to{transform:rotate(360deg)}}#session-restore{visibility:visible;position:fixed;inset:0;z-index:2147483647;background:#055542;color:white;overflow:hidden;text-align:center;font-family:Arial,sans-serif}#session-restore .restore-brand{position:absolute;top:29%;width:100%;display:grid;justify-items:center;gap:16px}#session-restore .restore-progress{position:absolute;top:67%;width:100%;display:grid;justify-items:center;gap:13px}#session-restore .restore-spinner{width:28px;height:28px;border:3px solid #ffffff35;border-top-color:white;border-right-color:#a1e9c7;border-radius:50%;animation:fpRestoreSpin .85s linear infinite}#session-restore .restore-wave{position:absolute;bottom:-65px;left:-10%;width:125%;height:150px;background:#07834b;border-radius:65% 0 0 0;transform:rotate(-12deg);pointer-events:none}</style>
+    <div id="session-restore" role="status"><div class="restore-brand"><img src="assets/branding/famipay-mark.svg" alt="" width="116" height="116"><strong style="font-size:32px;color:white">FAMIPAY</strong></div><div class="restore-progress"><span class="restore-spinner" aria-hidden="true"></span><span id="session-restore-message">Loading...</span><button id="session-restore-retry" hidden type="button" style="padding:10px 24px;border:0;border-radius:8px">Retry</button></div><div class="restore-wave"></div></div>
     <div id="header"></div>
 
     <main class="reference-home">
@@ -228,11 +229,15 @@
                 retry.hidden = false;
             };
             retry.onclick = () => location.reload();
+            window.addEventListener('online', () => { if (!retry.hidden) location.reload(); });
             try {
                 if (!window.Famina?.ready) throw new Error('Authentication unavailable');
                 await window.Famina.ready;
                 if (!callback && !window.Famina.user && window.Famina.authState !== 'unauthenticated') {
-                    await window.Famina.retryAuth();
+                    for (let attempt=0; attempt<3 && !window.Famina.user && window.Famina.authState !== 'unauthenticated'; attempt++) {
+                        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt+1)));
+                        await window.Famina.retryAuth();
+                    }
                     if (!window.Famina.user && window.Famina.authState !== 'unauthenticated') { failed(); return; }
                 }
             } catch (_) { failed(); return; }
