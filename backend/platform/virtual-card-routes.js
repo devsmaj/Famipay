@@ -85,7 +85,35 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
       for(const entry of candidates)if(entry.transactions.length===1&&usage.get(entry.transactions[0].id)===1)
         await settleConfirmedOperation(user,entry.operation,card,entry.transactions[0]);
   }
-  function rateConfig(){const numerator=Number(env.FAMIPAY_CARD_RATE_XAF_NUMERATOR),denominator=Number(env.FAMIPAY_CARD_RATE_USD_DENOMINATOR),feeBps=Number(env.FAMIPAY_CARD_FX_FEE_BPS),providerFund=Number(env.FAMIPAY_CARD_PROVIDER_FUND_FEE_CENTS),providerWithdraw=Number(env.FAMIPAY_CARD_PROVIDER_WITHDRAW_FEE_CENTS),verifiedAt=env.FAMIPAY_CARD_RATE_VERIFIED_AT,source=env.FAMIPAY_CARD_RATE_SOURCE;const date=Date.parse(verifiedAt||'');if(!Number.isSafeInteger(numerator)||numerator<=0||!Number.isSafeInteger(denominator)||denominator<=0||!Number.isInteger(feeBps)||feeBps<0||feeBps>10000||!Number.isSafeInteger(providerFund)||providerFund<0||!Number.isSafeInteger(providerWithdraw)||providerWithdraw<0||!source||!Number.isFinite(date)||date>Date.now()||Date.now()-date>15*60*1000)throw new ApiError(503,'A recent verified exchange rate and fee schedule are not configured.');return{numerator,denominator,feeBps,providerFund,providerWithdraw,verifiedAt:new Date(date).toISOString(),source};}
+  let referenceRate=null, referencePending=null;
+  async function refreshReferenceRate(){
+    if(referenceRate && Date.now()-Date.parse(referenceRate.verifiedAt)<10*60*1000)return referenceRate;
+    if(referencePending)return referencePending;
+    referencePending=(async()=>{
+      const url='https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
+      const response=await fetchImpl(url,{signal:AbortSignal.timeout(8000),redirect:'error'});
+      if(!response.ok)throw new Error('Reference rate HTTP failure');
+      const xml=await response.text();
+      const date=xml.match(/time=['"](\d{4}-\d{2}-\d{2})['"]/);
+      const usd=xml.match(/currency=['"]USD['"]\s+rate=['"](\d+(?:\.\d+)?)['"]/);
+      const published=Date.parse(date?.[1]||'');
+      const value=Number(usd?.[1]);
+      if(!Number.isFinite(published)||published>Date.now()||Date.now()-published>5*86400000||!Number.isFinite(value)||value<0.5||value>2)throw new Error('Invalid or stale ECB reference rate');
+      // XAF is pegged at 655.957 per EUR. ECB USD per EUR gives XAF per USD.
+      referenceRate={numerator:655957000,denominator:Math.round(value*1000000),verifiedAt:new Date().toISOString(),source:url+'#'+date[1]};
+      return referenceRate;
+    })().finally(()=>{referencePending=null;});
+    return referencePending;
+  }
+  async function rateConfig(){
+    const integer=name=>{const raw=env[name];return typeof raw==='string'&&/^\d+$/.test(raw.trim())?Number(raw):NaN;};
+    const feeBps=integer('FAMIPAY_CARD_FX_FEE_BPS'),providerFund=integer('FAMIPAY_CARD_PROVIDER_FUND_FEE_CENTS'),providerWithdraw=integer('FAMIPAY_CARD_PROVIDER_WITHDRAW_FEE_CENTS');
+    if(!Number.isSafeInteger(feeBps)||feeBps>10000||!Number.isSafeInteger(providerFund)||!Number.isSafeInteger(providerWithdraw))throw new ApiError(503,'Card fee schedule is not configured.');
+    const numerator=integer('FAMIPAY_CARD_RATE_XAF_NUMERATOR'),denominator=integer('FAMIPAY_CARD_RATE_USD_DENOMINATOR'),source=env.FAMIPAY_CARD_RATE_SOURCE, date=Date.parse(env.FAMIPAY_CARD_RATE_VERIFIED_AT||'');
+    if(Number.isSafeInteger(numerator)&&numerator>0&&Number.isSafeInteger(denominator)&&denominator>0&&source&&Number.isFinite(date)&&date<=Date.now()&&Date.now()-date<=15*60*1000)return{numerator,denominator,source,verifiedAt:new Date(date).toISOString(),feeBps,providerFund,providerWithdraw};
+    try{return{...await refreshReferenceRate(),feeBps,providerFund,providerWithdraw};}
+    catch(e){console.warn('Card reference rate unavailable',{reason:e.name});throw new ApiError(503,'Verified exchange rate is temporarily unavailable.');}
+  }
   async function recoverCards(user,holder){
     if(!holder?.provider_cardholder_id)return [];
     let cards;try{cards=await provider.listCustomerCards(holder.provider_cardholder_id);}catch(e){console.warn('Card recovery failed',{stage:'issuer_list',status:Number(e.status)||500,code:e.code||'unknown'});throw e;}
@@ -207,7 +235,7 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     }
   }));
 
-  router.post('/quote',run(async(req,res)=>{requireEnabled();const config=rateConfig();const status=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);if(status!=='verified')throw new ApiError(403,'Identity verification is required.');const cardId=req.body?.card_id;if(!UUID.test(cardId||''))throw new ApiError(400,'Choose an active card.');const direction=req.body?.direction;if(!['fund','withdraw'].includes(direction))throw new ApiError(400,'Choose card funding or withdrawal.');const xaf=Number(req.body?.xaf_amount);if(!Number.isSafeInteger(xaf)||xaf<100)throw new ApiError(400,'Enter at least 100 XAF.');const card=await ownCard({params:{id:cardId},user:req.user});if(card.status!=='active')throw new ApiError(409,'Card must be active.');const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:direction,p_xaf_amount:xaf,p_rate_numerator:config.numerator,p_rate_denominator:config.denominator,p_fee_bps:config.feeBps,p_provider_fee_usd_cents:direction==='fund'?config.providerFund:config.providerWithdraw,p_rate_source:config.source,p_rate_verified_at:config.verifiedAt,p_idempotency_key:key(req)},null,true);res.set('Cache-Control','no-store').json({quote,sandbox:true});}));
+  router.post('/quote',run(async(req,res)=>{requireEnabled();const config=await rateConfig();const status=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);if(status!=='verified')throw new ApiError(403,'Identity verification is required.');const cardId=req.body?.card_id;if(!UUID.test(cardId||''))throw new ApiError(400,'Choose an active card.');const direction=req.body?.direction;if(!['fund','withdraw'].includes(direction))throw new ApiError(400,'Choose card funding or withdrawal.');const xaf=Number(req.body?.xaf_amount);if(!Number.isSafeInteger(xaf)||xaf<100)throw new ApiError(400,'Enter at least 100 XAF.');const card=await ownCard({params:{id:cardId},user:req.user});if(card.status!=='active')throw new ApiError(409,'Card must be active.');const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:direction,p_xaf_amount:xaf,p_rate_numerator:config.numerator,p_rate_denominator:config.denominator,p_fee_bps:config.feeBps,p_provider_fee_usd_cents:direction==='fund'?config.providerFund:config.providerWithdraw,p_rate_source:config.source,p_rate_verified_at:config.verifiedAt,p_idempotency_key:key(req)},null,true);res.set('Cache-Control','no-store').json({quote,sandbox:true});}));
   router.post('/:id/details',run(async(req,res)=>{
     requireEnabled();
     const card=await ownCard(req);
@@ -312,8 +340,8 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     }
     res.set('Cache-Control','no-store').json({operation,sandbox:true});
   }));
-  router.post('/:id/fund',run(async(req,res)=>{requireEnabled();const card=await ownCard(req);const cents=Number(req.body?.usd_cents);if(!Number.isSafeInteger(cents)||cents<1)throw new ApiError(400,'Enter a positive USD cent amount.');const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:'fund',p_xaf_amount:Number(req.body?.xaf_amount),...rateConfigArgs(rateConfig()),p_idempotency_key:key(req)},null,true);res.status(201).set('Cache-Control','no-store').json({quote,sandbox:true});}));
-  router.post('/:id/withdraw',run(async(req,res)=>{requireEnabled();const card=await ownCard(req);const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:'withdraw',p_xaf_amount:Number(req.body?.xaf_amount),...rateConfigArgs(rateConfig()),p_idempotency_key:key(req)},null,true);res.status(201).set('Cache-Control','no-store').json({quote,sandbox:true});}));
+  router.post('/:id/fund',run(async(req,res)=>{requireEnabled();const card=await ownCard(req);const cents=Number(req.body?.usd_cents);if(!Number.isSafeInteger(cents)||cents<1)throw new ApiError(400,'Enter a positive USD cent amount.');const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:'fund',p_xaf_amount:Number(req.body?.xaf_amount),...rateConfigArgs(await rateConfig()),p_idempotency_key:key(req)},null,true);res.status(201).set('Cache-Control','no-store').json({quote,sandbox:true});}));
+  router.post('/:id/withdraw',run(async(req,res)=>{requireEnabled();const card=await ownCard(req);const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:'withdraw',p_xaf_amount:Number(req.body?.xaf_amount),...rateConfigArgs(await rateConfig(),'withdraw'),p_idempotency_key:key(req)},null,true);res.status(201).set('Cache-Control','no-store').json({quote,sandbox:true});}));
   for(const action of ['freeze','unfreeze'])router.post('/:id/'+action,run(async(req,res)=>{
     requireEnabled();
     const card=await ownCard(req);
@@ -406,5 +434,5 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
 
   const stack=app._router?.stack;if(!Array.isArray(stack))throw new Error('Express router stack unavailable.');const index=stack.findIndex(layer=>!layer.route&&layer.handle?.toString().includes('Endpoint not found.'));if(index<0)throw new Error('Cannot mount card routes before the API not-found handler.');app.use('/api/cards',router);const added=stack.pop();stack.splice(index,0,added);
 }
-function rateConfigArgs(c){return{p_rate_numerator:c.numerator,p_rate_denominator:c.denominator,p_fee_bps:c.feeBps,p_provider_fee_usd_cents:c.providerFund,p_rate_source:c.source,p_rate_verified_at:c.verifiedAt};}
+function rateConfigArgs(c,direction='fund'){return{p_rate_numerator:c.numerator,p_rate_denominator:c.denominator,p_fee_bps:c.feeBps,p_provider_fee_usd_cents:direction==='withdraw'?c.providerWithdraw:c.providerFund,p_rate_source:c.source,p_rate_verified_at:c.verifiedAt};}
 module.exports={mountVirtualCardRoutes};
