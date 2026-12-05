@@ -48,11 +48,11 @@ final class DeviceLockController {
         cover.setBackgroundColor(Color.rgb(245,246,245));
         cover.setClickable(true);
         cover.setFocusableInTouchMode(true);
-        TextView brand = new TextView(activity);
-        brand.setText("F"); brand.setTextSize(34); brand.setTextColor(Color.WHITE);
-        brand.setGravity(Gravity.CENTER); brand.setTypeface(null, android.graphics.Typeface.BOLD);
-        brand.setBackground(round(Color.rgb(0,107,80),18));
-        cover.addView(brand,new LinearLayout.LayoutParams(dp(54),dp(54)));
+        android.widget.ImageView brand = new android.widget.ImageView(activity);
+        brand.setImageResource(activity.getApplicationInfo().icon);
+        brand.setContentDescription("FAMIPAY");
+        brand.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        cover.addView(brand,new LinearLayout.LayoutParams(dp(58),dp(58)));
         View spacer = new View(activity);
         cover.addView(spacer,new LinearLayout.LayoutParams(-1,0,1));
         message = new TextView(activity);
@@ -143,7 +143,9 @@ final class DeviceLockController {
         cover.bringToFront();
         activity.getBridge().getWebView().setVisibility(View.INVISIBLE);
         activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        activity.getBridge().getWebView().evaluateJavascript("(function(){var n=0;function show(){if(window.FaminaAppLock&&window.FaminaAppLock.show&&window.FaminaAppLock.show()!==false){return;}if(++n<80)setTimeout(show,250);}show();})()", null);
+        message.setText(localized("Opening payment PIN…","Ouverture du code PIN…","جارٍ فتح رمز الدفع…"));
+        activity.getBridge().getWebView().evaluateJavascript("(function(){var n=0;function show(){if(window.FaminaAppLock&&window.FaminaAppLock.show&&window.FaminaAppLock.show()!==false)return;if(++n<80)setTimeout(show,250);}if(!window.FaminaAppLock){var s=document.createElement('script');s.src='assets/js/famipay-app-lock.js';document.head.append(s);}show();})()", null);
+        cover.postDelayed(() -> { if (locked && cover.getVisibility()==View.VISIBLE) message.setText(localized("PIN screen unavailable. Tap to retry.","Code PIN indisponible. Réessayez.","رمز الدفع غير متاح. حاول مجدداً.")); },21000);
     }
     void pinFallbackReady() {
         if (locked) hideCover();
