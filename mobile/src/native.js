@@ -145,13 +145,28 @@ async function launchWithLoading() {
     overlay.append(style,brand,loading,waves);document.body.append(overlay);
     await SplashScreen.hide().catch(()=>{});
     let timeout;
+    let retryTimer;
+    const retryKey = 'famipay-native-startup-retries';
     try {
         await Promise.race([boot(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Startup timeout')),65000);})]);
+        sessionStorage.removeItem(retryKey);
         overlay.remove();
     } catch(error) {
         console.error('FAMIPAY startup failed:', error?.message || 'Unknown startup error');
-        spinner.remove();label.textContent=lang==='fr'?'Chargement impossible':lang==='ar'?'تعذر التحميل':'Unable to load';
-        const retry=document.createElement('button');retry.textContent=lang==='fr'?'Réessayer':lang==='ar'?'إعادة المحاولة':'Retry';retry.style.cssText='padding:10px 24px;border:0;border-radius:8px;background:white;color:#055542';retry.onclick=()=>location.reload();loading.append(retry);
+        const attempts = Number(sessionStorage.getItem(retryKey) || '0');
+        const retryNow = () => {
+            clearTimeout(retryTimer);
+            sessionStorage.setItem(retryKey, String(attempts + 1));
+            location.reload();
+        };
+        if (attempts < 2) {
+            label.textContent=lang==='fr'?'Reconnexion sécurisée…':lang==='ar'?'جارٍ إعادة الاتصال الآمن…':'Reconnecting securely…';
+            retryTimer=setTimeout(retryNow, 3000 * (attempts + 1));
+        } else {
+            spinner.remove();
+            label.textContent=lang==='fr'?'Connexion indisponible':lang==='ar'?'الاتصال غير متاح':'Connection unavailable';
+        }
+        const retry=document.createElement('button');retry.textContent=lang==='fr'?'Réessayer':lang==='ar'?'إعادة المحاولة':'Retry';retry.style.cssText='padding:10px 24px;border:0;border-radius:8px;background:white;color:#055542';retry.onclick=()=>{sessionStorage.removeItem(retryKey);clearTimeout(retryTimer);location.reload();};loading.append(retry);
     } finally {clearTimeout(timeout);}
 }
 if (document.readyState === 'loading')
