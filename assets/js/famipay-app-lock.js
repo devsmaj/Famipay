@@ -17,8 +17,8 @@
     const card = document.createElement('form');
     card.style.cssText = 'width:min(100%,390px);box-sizing:border-box;background:#fff;border-radius:24px;padding:30px 24px;box-shadow:0 18px 60px rgba(0,0,0,.12);text-align:center;';
     const brand = document.createElement('div'); brand.textContent='FAMIPAY'; brand.style.cssText='font-size:25px;font-weight:800;letter-spacing:.04em;color:#087c55;';
-    const title = document.createElement('h1'); title.id='famina-lock-title'; title.textContent='Welcome back'; title.style.cssText='font-size:24px;margin:22px 0 8px;';
-    const hint = document.createElement('p'); hint.textContent='Enter your six-digit PIN to unlock your account.'; hint.style.cssText='color:#6b7b75;line-height:1.5;margin:0 0 22px;';
+    const title = document.createElement('h1'); title.id='famina-lock-title'; title.textContent='Welcome Back, '+String(savedUser()?.first_name||savedUser()?.full_name||savedUser()?.user_metadata?.full_name||'').trim().split(/\s+/)[0]; title.style.cssText='font-size:24px;margin:22px 0 8px;';
+    const hint = document.createElement('p'); hint.textContent='Enter your six-digit FAMIPAY payment PIN to unlock your account.'; hint.style.cssText='color:#6b7b75;line-height:1.5;margin:0 0 22px;';
     const input = document.createElement('input'); input.id='famina-unlock-pin'; input.type='password'; input.inputMode='numeric'; input.autocomplete='off'; input.maxLength=6; input.pattern='[0-9]{6}'; input.placeholder='••••••'; input.setAttribute('aria-label','Six-digit FAMIPAY PIN'); input.required=true;
     input.style.cssText='display:block;width:100%;box-sizing:border-box;border:1px solid #cbd9d3;border-radius:13px;padding:17px;font-size:25px;letter-spacing:.55em;text-align:center;margin:0 0 16px;';
     const button = document.createElement('button'); button.type='submit'; button.textContent='Unlock FAMIPAY'; button.style.cssText='width:100%;border:0;border-radius:13px;background:#087c55;color:#fff;padding:16px;font-size:17px;font-weight:700;';
@@ -38,7 +38,8 @@
       button.append(spinner,label);
       status.textContent='Verifying your PIN securely…';
       try {
-        await window.Famina.api('/security/app-unlock',{method:'POST',body:{pin:input.value}});
+        const verified = await window.Famina.api('/security/app-unlock',{method:'POST',body:{pin:input.value}});
+        if (verified?.ok !== true) throw new Error('PIN verification was not confirmed.');
         input.value=''; localStorage.removeItem(LOCK_KEY);
         if (nativeLock?.completePinUnlock) await nativeLock.completePinUnlock();
         overlay.remove(); overlay=null;
