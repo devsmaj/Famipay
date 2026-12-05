@@ -43,42 +43,74 @@ final class DeviceLockController {
         preferences = activity.getSharedPreferences("famipay_device_lock", Context.MODE_PRIVATE);
         cover = new LinearLayout(activity);
         cover.setOrientation(LinearLayout.VERTICAL);
-        cover.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        cover.setPadding(48, 48, 48, 64);
-        cover.setBackgroundColor(Color.rgb(245, 250, 247));
+        cover.setGravity(Gravity.BOTTOM);
+        cover.setPadding(dp(22), dp(30), dp(22), dp(24));
+        cover.setBackgroundColor(Color.rgb(245,246,245));
         cover.setClickable(true);
         cover.setFocusableInTouchMode(true);
         TextView brand = new TextView(activity);
-        brand.setText("FAMIPAY"); brand.setTextSize(30); brand.setTextColor(Color.rgb(0, 90, 70));
-        message = new TextView(activity);
-        message.setText(text(R.string.fp_lock_hint));
-        message.setGravity(Gravity.CENTER); message.setTextSize(16); message.setPadding(0, 28, 0, 28);
-        unlock = new Button(activity);
-        unlock.setText(text(R.string.fp_lock_title));
-        unlock.setOnClickListener(view -> {
-            if (biometricAvailable()) authenticate(null, false, 0);
-            else { authenticating = true; startDeviceCredential(null, false, 0); }
-        });
-        pinUnlock = new Button(activity);
-        pinUnlock.setAllCaps(false);
-        pinUnlock.setText(text(R.string.fp_lock_use_device_pin));
-        pinUnlock.setOnClickListener(view -> {
-            if (authenticating || !locked) return;
-            authenticating = true;
-            startDeviceCredential(null, false, 0);
-        });
-        unlock.setAllCaps(false);
-        unlock.setTextColor(Color.WHITE);
-        unlock.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0,132,85)));
-        brand.setGravity(Gravity.START);
-        brand.setTypeface(null, android.graphics.Typeface.BOLD);
-        cover.addView(brand, new LinearLayout.LayoutParams(-1,-2));
+        brand.setText("F"); brand.setTextSize(34); brand.setTextColor(Color.WHITE);
+        brand.setGravity(Gravity.CENTER); brand.setTypeface(null, android.graphics.Typeface.BOLD);
+        brand.setBackground(round(Color.rgb(0,107,80),18));
+        cover.addView(brand,new LinearLayout.LayoutParams(dp(54),dp(54)));
         View spacer = new View(activity);
-        cover.addView(spacer, new LinearLayout.LayoutParams(-1,0,1));
-        cover.addView(message, new LinearLayout.LayoutParams(-1,-2));
-        cover.addView(unlock, new LinearLayout.LayoutParams(-1,-2));
-        cover.addView(pinUnlock, new LinearLayout.LayoutParams(-1,-2));
+        cover.addView(spacer,new LinearLayout.LayoutParams(-1,0,1));
+        message = new TextView(activity);
+        message.setTextSize(28); message.setTextColor(Color.rgb(23,27,25));
+        message.setTypeface(null,android.graphics.Typeface.BOLD);
+        message.setPadding(0,0,0,dp(20));
+        cover.addView(message,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout fingerprintCard = new LinearLayout(activity);
+        fingerprintCard.setOrientation(LinearLayout.VERTICAL);
+        fingerprintCard.setGravity(Gravity.CENTER);
+        fingerprintCard.setPadding(dp(16),dp(22),dp(16),dp(22));
+        fingerprintCard.setBackground(round(Color.WHITE,22));
+        unlock = new Button(activity);
+        unlock.setAllCaps(false); unlock.setTextSize(21);
+        unlock.setTextColor(Color.rgb(23,27,25)); unlock.setBackgroundColor(Color.TRANSPARENT);
+        fingerprintCard.addView(unlock,new LinearLayout.LayoutParams(-1,-2));
+        View fingerprint = new View(activity) {
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                super.onDraw(canvas);
+                canvas.save(); canvas.scale(getWidth()/100f,getHeight()/100f);
+                android.graphics.Paint p = new android.graphics.Paint(3);
+                p.setColor(Color.rgb(0,134,95)); p.setStyle(android.graphics.Paint.Style.STROKE);
+                p.setStrokeWidth(4); p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                for(int n=0;n<4;n++){float d=17+n*8;canvas.drawArc(50-d,50-d,50+d,50+d,155,235,false,p);}
+                canvas.drawArc(42,42,58,75,180,245,false,p);
+                canvas.restore();
+            }
+        };
+        fingerprint.setBackground(round(Color.rgb(227,243,235),18));
+        fingerprintCard.addView(fingerprint,new LinearLayout.LayoutParams(dp(100),dp(100)));
+        View.OnClickListener scan = view -> {
+            if (biometricAvailable()) authenticate(null,false,0);
+            else requestPinFallback();
+        };
+        unlock.setOnClickListener(scan); fingerprint.setOnClickListener(scan); fingerprintCard.setOnClickListener(scan);
+        cover.addView(fingerprintCard,new LinearLayout.LayoutParams(-1,-2));
+        pinUnlock = new Button(activity);
+        pinUnlock.setAllCaps(false); pinUnlock.setTextSize(16);
+        pinUnlock.setTextColor(Color.rgb(0,123,85));
+        pinUnlock.setBackground(round(Color.rgb(224,241,232),12));
+        pinUnlock.setOnClickListener(view -> { if (!authenticating && locked) requestPinFallback(); });
+        LinearLayout.LayoutParams pinParams = new LinearLayout.LayoutParams(-1,dp(56));
+        pinParams.topMargin=dp(18); cover.addView(pinUnlock,pinParams);
+        TextView footer = new TextView(activity);
+        footer.setText("FAMIPAY"); footer.setGravity(Gravity.CENTER); footer.setTextColor(Color.GRAY);
+        footer.setPadding(0,dp(24),0,0); cover.addView(footer,new LinearLayout.LayoutParams(-1,-2));
     }
+    private int dp(int value) { return Math.round(value*activity.getResources().getDisplayMetrics().density); }
+    private android.graphics.drawable.GradientDrawable round(int color,int radius) {
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(color); shape.setCornerRadius(dp(radius)); return shape;
+    }
+    private String localized(String en,String fr,String ar) {
+        String lang=preferences.getString("language",systemLanguage());
+        return lang.startsWith("fr")?fr:lang.startsWith("ar")?ar:en;
+    }
+    private String welcome() { return localized("Welcome Back,","Bon retour,","مرحباً بعودتك،"); }
+    private String paymentPinLabel() { return localized("Use Payment PIN Instead","Utiliser le code PIN de paiement","استخدام رمز PIN للدفع"); }
 
     private boolean enabled() { return preferences.getBoolean("enabled", false); }
     private String systemLanguage() {
@@ -95,9 +127,9 @@ final class DeviceLockController {
     }
     void setLanguage(String language) {
         preferences.edit().putString("language", language).apply();
-        message.setText(text(R.string.fp_lock_hint));
-        unlock.setText(text(R.string.fp_lock_title));
-        pinUnlock.setText(text(R.string.fp_lock_use_device_pin));
+        message.setText(welcome());
+        unlock.setText(localized("Fingerprint Unlock","Déverrouillage par empreinte","فتح ببصمة الإصبع"));
+        pinUnlock.setText(paymentPinLabel());
         cover.setLayoutDirection(TextUtils.getLayoutDirectionFromLocale(Locale.forLanguageTag(language)));
     }
     private int minutes() { return preferences.getInt("minutes", 0); }
@@ -156,6 +188,8 @@ final class DeviceLockController {
     }
     private void showCover() {
         cover.setVisibility(View.VISIBLE); cover.bringToFront(); cover.requestFocus();
+        message.setText(welcome());
+        activity.getBridge().getWebView().evaluateJavascript("(function(){var u=window.Famina?.user;return String(u?.first_name||u?.full_name||u?.user_metadata?.full_name||\"\").trim().split(/\\\\s+/)[0];})()", value -> { try { Object name=new org.json.JSONTokener(value).nextValue(); if(name instanceof String && !((String)name).isEmpty() && cover.getVisibility()==View.VISIBLE) message.setText(welcome()+\"\\n\"+name); } catch(Exception ignored) {} });
         activity.getBridge().getWebView().setVisibility(View.INVISIBLE);
         activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     }
@@ -187,6 +221,7 @@ final class DeviceLockController {
     }
     private void authenticate(PluginCall call, boolean enable, int delay) {
         if (authenticating) return;
+        if (call == null && !biometricAvailable()) { requestPinFallback(); return; }
         if (!available()) {
             message.setText(text(R.string.fp_lock_setup));
             return;
@@ -203,6 +238,7 @@ final class DeviceLockController {
                 completeAuthentication(call, enable, delay);
             }
             @Override public void onAuthenticationError(int code, CharSequence error) {
+                if (call == null && code == BiometricPrompt.ERROR_NEGATIVE_BUTTON) { requestPinFallback(); return; }
                 if (Build.VERSION.SDK_INT < 30 && code == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
                     startDeviceCredential(call, enable, delay);
                     return;
@@ -218,10 +254,11 @@ final class DeviceLockController {
             BiometricPrompt.PromptInfo.Builder builder = new BiometricPrompt.PromptInfo.Builder()
                 .setTitle(text(call == null ? R.string.fp_lock_title : R.string.fp_lock_confirm))
                 .setSubtitle(text(R.string.fp_lock_subtitle))
-                .setAllowedAuthenticators(Build.VERSION.SDK_INT >= 30
+                .setAllowedAuthenticators(call != null && Build.VERSION.SDK_INT >= 30
                     ? biometric | BiometricManager.Authenticators.DEVICE_CREDENTIAL
                     : biometric);
-            if (Build.VERSION.SDK_INT < 30) builder.setNegativeButtonText(text(R.string.fp_lock_use_device_pin));
+            if (call == null) builder.setNegativeButtonText(paymentPinLabel());
+            else if (Build.VERSION.SDK_INT < 30) builder.setNegativeButtonText(text(R.string.fp_lock_use_device_pin));
             prompt.authenticate(builder.build());
         } catch (RuntimeException error) {
             authenticating = false;
