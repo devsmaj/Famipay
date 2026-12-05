@@ -1359,7 +1359,7 @@ function createApp({
   app.get("/api/transactions", role("customer"), run(async (req, res) => {
     const [rows, transfers] = await Promise.all([
       db.rows("famipay_payment_intents",
-        "select=id,direction,service,recipient,amount,fee,famipay_fee,provider_fee,balance_before,balance_after,currency,status,provider_reference,client_reference,environment,created_at&user_id=eq." +
+        "select=id,direction,service,operator,recipient,amount,fee,famipay_fee,provider_fee,balance_before,balance_after,currency,status,provider_reference,client_reference,environment,created_at&user_id=eq." +
         uuid(req.user.id) + "&direction=in.(deposit,withdrawal)&order=created_at.desc&limit=50", null, true),
       db.rpc("famipay_sandbox_transfer_history", {
         p_user: req.user.id,
