@@ -41,8 +41,21 @@
       ? (await nativeAuth.getIdToken({forceRefresh: true})).token
       : await user.getIdToken(true);
     await F.ready;
-    await F.refreshUser({ access_token: token, user: { id: user.uid, email: user.email, email_verified: user.emailVerified, phone_number: user.phoneNumber } });
-    if (!F.user || F.authState !== 'authenticated' || F.authError) throw Error(t('server', 'Could not verify your account. Please try again.'));
+    const identity = { access_token: token, user: { uid: user.uid, id: user.uid, email: user.email, email_verified: user.emailVerified, phone_number: user.phoneNumber } };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        if (isNativeAuth && !F.client && F.retryAuth) await F.retryAuth();
+        await F.refreshUser(identity);
+        if (F.user && F.authState === 'authenticated' && !F.authError) break;
+        throw F.authError || Object.assign(Error(t('server', 'Could not verify your account. Please try again.')), {code:'profile_not_ready'});
+      } catch (error) {
+        const transient = ['network_error','timeout','profile_not_ready'].includes(error.code) || [502,503,504].includes(error.status);
+        if (!isNativeAuth || !transient || attempt >= 2) throw error;
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+        const current = (await nativeAuth.getCurrentUser())?.user;
+        if (!current || current.uid !== user.uid) throw Error(t('failed', 'Authentication failed. Please try again.'));
+      }
+    }
     if (!F.user.onboarding_complete) return redirect('famipay-onboarding.html');
     redirect('famipay-app.html?login=success');
   };
