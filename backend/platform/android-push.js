@@ -3,6 +3,14 @@ const { initFirebaseAdmin } = require('./firebase-auth');
 const { getMessaging } = require('firebase-admin/messaging');
 
 const EVENT_COPY = {
+  payment_pin_changed: ['Payment PIN changed', 'Your FAMIPAY payment PIN was changed successfully. If this was not you, contact support immediately.'],
+  account_setup_completed: ['Welcome to FAMIPAY', 'Your account setup is complete and your payment PIN is ready.'],
+  identity_document_submitted: ['Identity document submitted', 'Your identity document was submitted for verification.'],
+  identity_submitted: ['Identity verification submitted', 'Your identity verification is awaiting review.'],
+  identity_verified: ['Identity verified', 'Your identity verification was approved.'],
+  identity_rejected: ['Identity verification rejected', 'Your identity verification was not approved. Open FAMIPAY to review the result.'],
+  payment_request_created: ['Payment request created', 'Your payment request is ready to share.'],
+  payment_request_cancelled: ['Payment request cancelled', 'Your payment request was cancelled.'],
   successful_login: ['New account login', 'A new login was detected on your account.'],
   successful_logout: ['Signed out', 'Your FAMIPAY session was signed out.'],
   profile_updated: ['Profile updated', 'Your account profile was updated.'],
@@ -60,6 +68,16 @@ function notificationCopy(notification = {}) {
     body = `Your test transfer of ${amount} ${currency}${counterparty ? ` to ${counterparty}` : ''} succeeded.${reference ? ` Reference: ${reference}.` : ''}`;
   } else if (event === 'transfer_received' && amount) {
     body = `You received ${amount} ${currency}${counterparty ? ` from ${counterparty}` : ''}.${reference ? ` Reference: ${reference}.` : ''}`;
+  } else if (event === 'identity_document_submitted') {
+    body = params.document_type === 'td_passport' ? 'Your passport was submitted for identity verification.' : 'Your national identity card was submitted for verification.';
+  } else if (event === 'profile_updated' && safeParam(params.changed_fields)) {
+    const labels = {nickname:'nickname',gender:'gender',date_of_birth:'date of birth',avatar_url:'profile photo',address:'address',address_address:'address',address_area:'area',address_department:'department',address_landmark:'landmark',address_province:'province'};
+    const fields = safeParam(params.changed_fields).split(', ').map(k=>labels[k]).filter(Boolean);
+    body = fields.length ? 'Your '+[...new Set(fields)].join(', ')+' was updated.' : defaultBody;
+  } else if (event.startsWith('mobile_money_') && amount) {
+    const operator = {MOOV:'Moov Money',AIRTEL:'Airtel Money'}[String(params.operator||'').toUpperCase()] || 'mobile money';
+    const direction = params.direction === 'deposit' ? 'Deposit from' : params.direction === 'withdrawal' ? 'Withdrawal to' : 'Payment via';
+    body = direction+' '+operator+': '+amount+' '+currency+'. '+defaultBody;
   } else {
     const detail = amount ? ` Amount: ${amount} ${currency}.` : '';
     body = `${defaultBody}${detail}`;
