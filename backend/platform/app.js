@@ -78,6 +78,12 @@ function createApp({
 } = {}) {
   const app = express();
   const notificationService = createNotificationService(db, { env });
+  const { createAndroidPush } = require("./android-push");
+  const pushCommitted = createAndroidPush(db, { env });
+  async function accountNotice(customerId,eventType,params={},dedupeKey=crypto.randomUUID()){
+    try { await notificationService.create({customerId,category:eventType.includes("pin")?"security":"account",eventType,translationKey:"notifications.account."+eventType,params,dedupeKey}); }
+    catch(error){ console.warn("Account notification failed",{eventType,status:Number(error?.status)||500}); }
+  }
   const monerails = createMonerailsMoovAdapter({ env, request: fetchImplementation });
   const paymentFee = (direction, amount) => {
     const raw = env[direction === "deposit" ? "MONERAILS_DEPOSIT_FEE_BPS" : "MONERAILS_WITHDRAWAL_FEE_BPS"];
@@ -535,6 +541,15 @@ function createApp({
     const receipt = await db.rpc("famipay_sandbox_transfer_receipt", {
       p_user: req.user.id, p_payment_id: result.payment.id,
     }, null, true);
+    // The ledger RPC already inserts both notification rows atomically.
+    // Only the initial execution returns sender_name; replay must not resend.
+    if (result.sender_name && result.payment.client_reference) {
+      try {
+        const ref = result.payment.client_reference;
+        const notices = await db.rows("notifications","select=id,user_id,event_type,params,related_reference&related_reference=eq."+encodeURIComponent(ref)+"&event_type=in.(transfer_sent,transfer_received)",null,true);
+        await Promise.allSettled((notices||[]).filter(n=>[req.user.id,recipient.user_id].includes(n.user_id)).map(n=>pushCommitted(n.user_id,n)));
+      } catch(error){ console.warn("Transfer push delivery failed",{status:Number(error?.status)||500}); }
+    }
     const wallet = await db.rpc("famipay_sandbox_wallet_balance", {
       p_user: req.user.id,
     }, null, true);
@@ -568,7 +583,9 @@ function createApp({
     const request = await db.rpc("famipay_receive_request_create", {
       p_user: req.user.id, p_amount: amount, p_note: note || null,
     }, req.token);
-    res.status(201).set("Cache-Control", "no-store").json(Array.isArray(request) ? request[0] : request);
+    const created=Array.isArray(request)?request[0]:request;
+    if(created?.id) await accountNotice(req.user.id,"payment_request_created",{amount,currency:"XAF"},"receive-request:"+created.id);
+    res.status(201).set("Cache-Control", "no-store").json(created);
   }));
   app.get("/api/receiving/requests", role("customer"), run(async (req, res) => {
     const rows = await db.rows("famipay_receive_requests",
@@ -589,6 +606,7 @@ function createApp({
       method: "PATCH", service: true, body: { status: "cancelled" }, extraHeaders: { Prefer: "return=representation" },
     });
     if (!rows?.length) throw new ApiError(409, "Open payment request not found.");
+    await accountNotice(req.user.id,"payment_request_cancelled",{},"receive-cancel:"+id);
     res.set("Cache-Control", "no-store").json(rows[0]);
   }));
 
@@ -752,7 +770,7 @@ function createApp({
       body: { user_id: req.user.id, profile_metadata: metadata, updated_at: new Date().toISOString() },
       extraHeaders: { Prefer: "resolution=merge-duplicates,return=minimal" },
     });
-    notificationService.create({ customerId: req.user.id, category: "account", eventType: "profile_updated", translationKey: "notifications.profile.updated", dedupeKey: "profile-metadata:" + req.user.id + ":" + crypto.randomUUID() }).catch(() => {});
+    notificationService.create({ customerId: req.user.id, category: "account", eventType: "profile_updated", translationKey: "notifications.profile.updated", params:{changed_fields:Object.keys(patch).filter(k=>patch[k]!==previous?.[k]).join(", ").slice(0,120)}, dedupeKey: "profile-metadata:" + req.user.id + ":" + crypto.randomUUID() }).catch(() => {});
     res.set("Cache-Control", "no-store").json({ user_metadata: metadata });
   }));
   app.get("/api/identity-verifications/config", (req, res) =>
@@ -800,6 +818,7 @@ function createApp({
         p_front_path:prefix+"front.jpg", p_back_path:documentType==="td_national_id"?prefix+"back.jpg":null,
         p_liveness_paths:[prefix+"face.jpg"]
       },req.token);
+      await accountNotice(req.user.id,"identity_document_submitted",{document_type:documentType},"identity-submitted:"+id);
       res.status(202).json(result);
     }),
   );
@@ -930,6 +949,7 @@ function createApp({
         null,
         true,
       );
+      await accountNotice(req.user.id,"account_setup_completed",{},"account-setup:"+req.user.id);
       res.json(result);
     }),
   );
@@ -970,6 +990,7 @@ function createApp({
     const hash = await derive(new_pin, salt);
     const result = await rpc("famipay_pin_replace", { p_user: req.user.id, p_expected_hash: record.pin_hash, p_hash: hash.toString("hex"), p_salt: salt.toString("hex") });
     if (result?.changed !== true) throw new ApiError(409, "PIN changed concurrently. Please retry.");
+    await accountNotice(req.user.id,"payment_pin_changed");
     res.json({ ok: true, changed: true });
   }));
   app.delete(
