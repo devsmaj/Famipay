@@ -25,6 +25,7 @@ const EVENT_COPY = {
   card_transaction_pending: ['Card transaction pending', 'A card transaction is awaiting confirmation.'],
   card_authorization_declined: ['Card payment declined', 'A card payment authorization was declined.'],
   transfer_received: ['Money received', 'You received money in your FAMIPAY wallet.'],
+  transfer_sent: ['Transfer successful', 'Your transfer was successful.'],
   transfer_created: ['Transfer sent', 'Your money transfer was created.'],
   transfer_successful: ['Transfer successful', 'Your money transfer completed successfully.'],
   transfer_failed: ['Transfer failed', 'Your money transfer could not be completed.'],
@@ -52,8 +53,19 @@ function notificationCopy(notification = {}) {
   const params = notification.params && typeof notification.params === 'object' ? notification.params : {};
   const amount = safeParam(params.amount);
   const currency = safeParam(params.currency || 'XAF');
-  const detail = amount ? ` Amount: ${amount} ${currency}.` : '';
-  return { title, body: `${defaultBody}${detail}`, event };
+  const counterparty = safeParam(params.counterparty_name);
+  const reference = safeParam(params.reference || notification.related_reference);
+  let body;
+  if (event === 'transfer_sent' && amount) {
+    body = `Your test transfer of ${amount} ${currency}${counterparty ? ` to ${counterparty}` : ''} succeeded.${reference ? ` Reference: ${reference}.` : ''}`;
+  } else if (event === 'transfer_received' && amount) {
+    body = `You received ${amount} ${currency}${counterparty ? ` from ${counterparty}` : ''}.${reference ? ` Reference: ${reference}.` : ''}`;
+  } else {
+    const detail = amount ? ` Amount: ${amount} ${currency}.` : '';
+    body = `${defaultBody}${detail}`;
+    if (reference) body += ` Reference: ${reference}.`;
+  }
+  return { title, body, event };
 }
 
 // Push payloads contain only sanitized event details. Sensitive card/PIN/identity data stays behind authentication.
