@@ -738,12 +738,24 @@
             const account = document.createElement('input');
             account.type = 'tel'; account.inputMode = 'numeric'; account.autocomplete = 'off';
             account.placeholder = state.bank === 'FAMIPAY' || /Money$/.test(state.bank) ? '00 00 00 00' : translateText('Account number');
-            account.maxLength = state.bank === 'FAMIPAY' ? 8 : 24; account.value = state.account;
+            account.maxLength = 64; account.value = state.account;
             account.setAttribute('aria-label', translateText('Recipient account number'));
+            const mobile = /^(Moov Money|Airtel Money)$/.test(state.bank);
+            const normalizeExternal = value => {
+                const n = value.trim().replace(/[\s-]/g,'');
+                if (mobile) {
+                    if (/^\d{8}$/.test(n)) return '235'+n;
+                    if (/^\+?235\d{8}$/.test(n)) return n.replace(/^\+/,'');
+                    if (/^00235\d{8}$/.test(n)) return n.slice(2);
+                    return '';
+                }
+                return /^\d{6,34}$/.test(n) ? n : '';
+            };
             account.addEventListener('input', () => {
-                state.account = account.value.replace(/[^\d]/g, '').slice(0, 24);
-                if (state.bank === 'FAMIPAY') { account.value=state.account.slice(0,8); state.account=account.value; lookup(); }
-                else if (state.account.length >= 8) { state.recipient=''; go(1); }
+                state.account = account.value;
+                state.recipient=''; state.recipientProfile=null;
+                if (state.bank === 'FAMIPAY') lookup();
+                else next.disabled = !normalizeExternal(state.account);
             });
             const inputWrap = element('div', null, 'fp-transfer-input-wrap');
             inputWrap.append(account); entry.append(inputWrap);
@@ -770,7 +782,7 @@
                 const body=element('div');body.style.cssText='display:flex;flex:1;min-height:0';
                 const list=element('div');list.style.cssText='flex:1;overflow:auto;min-width:0;padding:0 16px 16px';
                 const index=element('div');index.style.cssText='display:flex;flex-direction:column;justify-content:space-evenly;overflow:auto;width:24px;flex-shrink:0';
-                const select=name=>{state.bank=name;page.close();if(name==='FAMIPAY'){state.account=state.account.slice(0,8);render();}else if(state.account.length>=8)go(1);else render();};
+                const select=name=>{if(state.bank!==name){state.account='';state.recipient='';state.recipientProfile=null;}state.bank=name;page.close();render();};
                 const option=(name,tile=false)=>{const btn=makeButton(name,'fp-transfer-provider-option',()=>select(name));btn.prepend(providerMark(name));btn.style.cssText=tile?'display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:10px 2px;border:0;background:transparent;color:inherit;font-size:12px;white-space:normal;text-align:center;min-width:0':'display:flex;align-items:center;gap:12px;width:100%;min-height:58px;border:0;border-bottom:1px solid #f0f1f1;background:white;color:inherit;text-align:start';return btn;};
                 const draw=()=>{list.replaceChildren();index.replaceChildren();const q=search.value.trim().toLowerCase();if(!q){list.append(element('strong',copy('Popular banks and wallets','Banques et portefeuilles populaires','البنوك والمحافظ الشائعة')));const grid=element('div');grid.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f6f7f7;border-radius:10px;margin:12px 0 18px;padding:8px';choices.slice(0,6).forEach(n=>grid.append(option(n,true)));list.append(grid);}const groups=new Map();choices.filter(n=>n.toLowerCase().includes(q)).sort((a,b)=>a.localeCompare(b)).forEach(n=>{const k=n[0].toUpperCase();if(!groups.has(k))groups.set(k,[]);groups.get(k).push(n);});if(!groups.size)list.append(element('p',copy('No banks found','Aucune banque trouvée','لم يتم العثور على بنوك')));groups.forEach((names,k)=>{const heading=element('div',k);heading.style.cssText='background:#f5f6f6;padding:6px 8px;color:#65736f;font-size:13px';list.append(heading);names.forEach(n=>list.append(option(n)));const jump=makeButton(k,'',()=>heading.scrollIntoView({block:'start'}));jump.style.cssText='border:0;background:white;color:#53645e;font-size:11px;padding:3px 0;min-height:0';index.append(jump);});};
                 search.addEventListener('input',draw);body.append(list,index);frame.append(header,search,body);page.append(frame);page.addEventListener('close',()=>page.remove(),{once:true});document.body.append(page);draw();page.showModal();
@@ -781,6 +793,9 @@
             bankButton.append(bankHint,svgIcon('chevron-down'));
             bankButton.style.cssText='display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 0;border:0;border-top:1px solid #eee;background:transparent;color:#00865f;text-align:start';
             entry.append(bankButton);
+            const next=makeButton('Continue','fp-transfer-primary',()=>{const n=normalizeExternal(account.value);if(!n)return;state.account=n;state.recipient='';go(1);});
+            next.disabled=!normalizeExternal(state.account);
+            if(state.bank!=='FAMIPAY')entry.append(next);
             root.append(entry);
             let request=0;
             const avatar = data => {
