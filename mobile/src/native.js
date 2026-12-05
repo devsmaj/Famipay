@@ -192,50 +192,30 @@ async function boot() {
 
 }
 
-async function launchWithLoading() {
+// Start authentication and routing without a custom full-screen loading overlay.
+async function launchNative() {
     if (!Capacitor.isNativePlatform()) return;
-    const overlay = document.createElement('div');
-    overlay.setAttribute('role','status');
-    overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#055542;color:white;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif';
-    const style=document.createElement('style');
-    style.textContent='@keyframes fpLaunchSpin{to{transform:rotate(360deg)}}';
-    const brand=document.createElement('div');brand.style.cssText='position:absolute;top:29%;width:100%;display:flex;flex-direction:column;align-items:center;gap:16px';
-    const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='';logo.style.cssText='width:116px;height:116px;object-fit:contain';
-    const name=document.createElement('strong');name.textContent='FAMIPAY';name.style.cssText='font-size:32px;letter-spacing:1px';
-    brand.append(logo,name);
-    const loading=document.createElement('div');loading.style.cssText='position:absolute;top:67%;display:flex;flex-direction:column;align-items:center;gap:13px;font-size:14px';
-    const spinner=document.createElement('div');spinner.style.cssText='width:27px;height:27px;border:3px solid #ffffff35;border-top-color:white;border-right-color:#a1e9c7;border-radius:50%;animation:fpLaunchSpin .85s linear infinite';
-    const label=document.createElement('span');const lang=(window.i18n?.getCurrentLanguage?.()||localStorage.getItem('language')||navigator.language||'en').slice(0,2);
-    label.textContent=lang==='fr'?'Chargement…':lang==='ar'?'جارٍ التحميل…':'Loading...';
-    loading.append(spinner,label);
-    const waves=document.createElement('div');waves.style.cssText='position:absolute;bottom:-65px;left:-10%;width:125%;height:150px;background:#07834b;border-radius:65% 0 0 0;transform:rotate(-12deg);pointer-events:none';
-    overlay.append(style,brand,loading,waves);document.body.append(overlay);
     await SplashScreen.hide().catch(()=>{});
-    let timeout;
-    let retryTimer;
     const retryKey = 'famipay-native-startup-retries';
     try {
-        await Promise.race([boot(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Startup timeout')),65000);})]);
+        await boot();
         sessionStorage.removeItem(retryKey);
-        overlay.remove();
     } catch(error) {
         console.error('FAMIPAY startup failed:', error?.message || 'Unknown startup error');
         const attempts = Number(sessionStorage.getItem(retryKey) || '0');
-        const retryNow = () => {
-            clearTimeout(retryTimer);
-            sessionStorage.setItem(retryKey, String(attempts + 1));
-            location.reload();
-        };
         if (attempts < 2) {
-            label.textContent=lang==='fr'?'Reconnexion sécurisée…':lang==='ar'?'جارٍ إعادة الاتصال الآمن…':'Reconnecting securely…';
-            retryTimer=setTimeout(retryNow, 3000 * (attempts + 1));
+            sessionStorage.setItem(retryKey,String(attempts+1));
+            setTimeout(()=>location.reload(),3000*(attempts+1));
         } else {
-            spinner.remove();
-            label.textContent=lang==='fr'?'Connexion indisponible':lang==='ar'?'الاتصال غير متاح':'Connection unavailable';
+            const notice=document.createElement('button');
+            const lang=(window.i18n?.getCurrentLanguage?.()||navigator.language||'en').slice(0,2);
+            notice.textContent=lang==='fr'?'Connexion indisponible — Réessayer':lang==='ar'?'الاتصال غير متاح — إعادة المحاولة':'Connection unavailable — Retry';
+            notice.style.cssText='position:fixed;bottom:24px;left:5%;width:90%;z-index:2147483000;padding:14px;border:0;border-radius:12px;background:#fff;color:#055542;box-shadow:0 2px 12px #0003';
+            notice.onclick=()=>{sessionStorage.removeItem(retryKey);location.reload();};
+            document.body.append(notice);
         }
-        const retry=document.createElement('button');retry.textContent=lang==='fr'?'Réessayer':lang==='ar'?'إعادة المحاولة':'Retry';retry.style.cssText='padding:10px 24px;border:0;border-radius:8px;background:white;color:#055542';retry.onclick=()=>{sessionStorage.removeItem(retryKey);clearTimeout(retryTimer);location.reload();};loading.append(retry);
-    } finally {clearTimeout(timeout);}
+    }
 }
 if (document.readyState === 'loading')
-    document.addEventListener('DOMContentLoaded', launchWithLoading, {once:true});
-else launchWithLoading();
+    document.addEventListener('DOMContentLoaded', launchNative, {once:true});
+else launchNative();
