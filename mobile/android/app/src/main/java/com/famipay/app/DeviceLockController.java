@@ -189,7 +189,18 @@ final class DeviceLockController {
     private void showCover() {
         cover.setVisibility(View.VISIBLE); cover.bringToFront(); cover.requestFocus();
         message.setText(welcome());
-        activity.getBridge().getWebView().evaluateJavascript("(function(){var u=window.Famina?.user;return String(u?.first_name||u?.full_name||u?.user_metadata?.full_name||\"\").trim().split(/\\\\s+/)[0];})()", value -> { try { Object name=new org.json.JSONTokener(value).nextValue(); if(name instanceof String && !((String)name).isEmpty() && cover.getVisibility()==View.VISIBLE) message.setText(welcome()+\"\\n\"+name); } catch(Exception ignored) {} });
+        String nameScript = "(function(){var u=window.Famina?.user;return String(u?.first_name||u?.full_name||u?.user_metadata?.full_name||'').trim().split(/\\s+/)[0];})()";
+        activity.getBridge().getWebView().evaluateJavascript(nameScript, value -> {
+            try {
+                Object name = new org.json.JSONTokener(value).nextValue();
+                if (name instanceof String && !((String) name).isEmpty()
+                        && cover.getVisibility() == View.VISIBLE) {
+                    message.setText(welcome() + "\n" + name);
+                }
+            } catch (Exception ignored) {
+                // The optional greeting must never prevent the lock screen from appearing.
+            }
+        });
         activity.getBridge().getWebView().setVisibility(View.INVISIBLE);
         activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     }
