@@ -15,7 +15,7 @@ const CARD_STATUSES = new Set(['pending','active','frozen','failed','terminated'
 function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalThis.fetch}={}){
   if(!app||!db)throw new TypeError('Express app and database adapter are required.');
   const router=express.Router();
-  const notifications=createNotificationService(db);
+  const notifications=createNotificationService(db,{env});
   async function notify(user,event,reference,params={},dedupe=reference,strict=false){
     try{await notifications.create({customerId:user,category:'transaction',eventType:event,translationKey:'notifications.cards.'+event,params,relatedReference:reference,dedupeKey:'card:'+user+':'+event+':'+dedupe});}
     catch(e){console.warn('Card notification persistence failed',{event,status:Number(e?.status)||500});if(strict)throw e;}
@@ -74,7 +74,12 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
       const status=tx.status==='succeeded'?'successful':'failed';
       const result=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:status,p_provider_operation:tx.id,p_confirmed_balance:current.balance,p_failure_code:status==='failed'?'provider_operation_failed':null},null,true);
       await db.rpc('famipay_card_record_operation',{p_customer:user,p_card:card.id,p_operation:operation.operation,p_idempotency:operation.idempotency_key,p_provider:tx.id,p_status:status,p_amount:Math.abs(tx.amount),p_currency:tx.currency,p_payload:{}},null,true);
-      await persistTransactions(user,card,[tx],transactionEvent(tx));
+      await persistTransactions(user,card,[tx]);
+      const event = (operation.operation==='fund'?'card_funding':'card_withdrawal')+(status==='successful'?'_success':'_failed');
+      // A previous transaction-history read may already have stored this transaction.
+      // Notify from the confirmed settlement, using the same operation dedupe key
+      // as the immediate completion path.
+      await notify(user,event,operation.id,{amount:(Math.abs(tx.amount)/100).toFixed(2),currency:tx.currency},operation.id,true);
       return result?.operation||null;
   }
     async function reconcileCardOperations(user,card,transactions){
