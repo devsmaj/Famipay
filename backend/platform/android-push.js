@@ -2,21 +2,81 @@
 const { initFirebaseAdmin } = require('./firebase-auth');
 const { getMessaging } = require('firebase-admin/messaging');
 
-// Only generic text reaches the lock screen; account details stay behind authentication.
+const EVENT_COPY = {
+  successful_login: ['New account login', 'A new login was detected on your account.'],
+  successful_logout: ['Signed out', 'Your FAMIPAY session was signed out.'],
+  profile_updated: ['Profile updated', 'Your account profile was updated.'],
+  card_issued: ['Virtual card ready', 'Your virtual card is ready to use.'],
+  card_pending: ['Virtual card pending', 'Your virtual card request is still being processed.'],
+  card_failed: ['Virtual card request failed', 'Your virtual card request could not be completed.'],
+  card_terminated: ['Virtual card closed', 'Your virtual card has been closed.'],
+  card_frozen: ['Virtual card frozen', 'Your virtual card has been frozen.'],
+  card_unfrozen: ['Virtual card unfrozen', 'Your virtual card is active again.'],
+  card_freeze_pending: ['Card freeze pending', 'Your card freeze request is awaiting confirmation.'],
+  card_unfreeze_pending: ['Card unfreeze pending', 'Your card unfreeze request is awaiting confirmation.'],
+  card_funding_success: ['Card funded', 'Your virtual card was funded successfully.'],
+  card_funding_failed: ['Card funding failed', 'Your card funding failed and reserved funds were released.'],
+  card_funding_pending: ['Card funding pending', 'Your card funding is awaiting confirmation.'],
+  card_withdrawal_success: ['Card withdrawal complete', 'Your virtual card withdrawal succeeded.'],
+  card_withdrawal_failed: ['Card withdrawal failed', 'Your virtual card withdrawal failed.'],
+  card_withdrawal_pending: ['Card withdrawal pending', 'Your virtual card withdrawal is awaiting confirmation.'],
+  card_transaction: ['Card transaction confirmed', 'A card transaction was confirmed by the issuer.'],
+  card_transaction_failed: ['Card transaction declined', 'A card transaction was declined.'],
+  card_transaction_pending: ['Card transaction pending', 'A card transaction is awaiting confirmation.'],
+  card_authorization_declined: ['Card payment declined', 'A card payment authorization was declined.'],
+  transfer_received: ['Money received', 'You received money in your FAMIPAY wallet.'],
+  transfer_created: ['Transfer sent', 'Your money transfer was created.'],
+  transfer_successful: ['Transfer successful', 'Your money transfer completed successfully.'],
+  transfer_failed: ['Transfer failed', 'Your money transfer could not be completed.'],
+  mobile_money_pending: ['Mobile money pending', 'Your mobile money payment is pending.'],
+  mobile_money_processing: ['Mobile money processing', 'Your mobile money payment is being processed.'],
+  mobile_money_requires_otp: ['Payment confirmation required', 'Your mobile money payment needs confirmation.'],
+  mobile_money_succeeded: ['Mobile money successful', 'Your mobile money payment completed successfully.'],
+  mobile_money_successful: ['Mobile money successful', 'Your mobile money payment completed successfully.'],
+  mobile_money_failed: ['Mobile money failed', 'Your mobile money payment failed.'],
+  mobile_money_expired: ['Mobile money expired', 'Your mobile money payment expired.'],
+  mobile_money_cancelled: ['Mobile money cancelled', 'Your mobile money payment was cancelled.'],
+  mobile_money_rejected: ['Mobile money rejected', 'Your mobile money payment was rejected.'],
+  mobile_money_reconciliation_required: ['Payment under review', 'Your payment is awaiting provider verification. Do not retry it yet.'],
+};
+
+function safeParam(value) {
+  if (typeof value === 'string') return value.replace(/[\r\n]/g, ' ').slice(0, 80);
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+function notificationCopy(notification = {}) {
+  const event = String(notification.event_type || '').slice(0, 80);
+  const [title, defaultBody] = EVENT_COPY[event] || ['FAMIPAY account update', 'Your FAMIPAY account has a new update.'];
+  const params = notification.params && typeof notification.params === 'object' ? notification.params : {};
+  const amount = safeParam(params.amount);
+  const currency = safeParam(params.currency || 'XAF');
+  const detail = amount ? ` Amount: ${amount} ${currency}.` : '';
+  return { title, body: `${defaultBody}${detail}`, event };
+}
+
+// Push payloads contain only sanitized event details. Sensitive card/PIN/identity data stays behind authentication.
 function createAndroidPush(db, { env = process.env, messaging } = {}) {
-  return async customerId => {
+  return async (customerId, notification = {}) => {
     if (!messaging && !initFirebaseAdmin(env)) return;
     const sender = messaging || getMessaging();
     const devices = await db.call(`/rest/v1/notification_devices?customer_id=eq.${customerId}&platform=eq.android&select=fcm_token`, { service: true });
+    const copy = notificationCopy(notification);
     for (let offset = 0; offset < (devices || []).length; offset += 500) {
       const tokens = devices.slice(offset, offset + 500).map(device => device.fcm_token);
+      const data = {
+        screen: 'notifications', event_type: copy.event,
+        notification_id: String(notification.id || ''),
+        related_reference: String(notification.related_reference || ''),
+        title: copy.title, body: copy.body,
+      };
       const result = await sender.sendEachForMulticast({
-        tokens,
-        data: { screen: 'notifications' },
+        tokens, data,
         android: {
           priority: 'high',
           notification: {
-            title: 'FAMIPAY', bodyLocKey: 'fp_notification_body',
+            title: copy.title, body: copy.body,
             icon: 'ic_stat_famipay', color: '#00785C', channelId: 'famipay_updates',
             visibility: 'private', defaultSound: true,
           },
@@ -30,4 +90,4 @@ function createAndroidPush(db, { env = process.env, messaging } = {}) {
     }
   };
 }
-module.exports = { createAndroidPush };
+module.exports = { createAndroidPush, notificationCopy };

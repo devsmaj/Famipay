@@ -1207,7 +1207,8 @@
         load();
     }
 
-    function renderSandboxPayment(container, initial = null) {
+    function renderSandboxPayment(container) {
+        const initial = arguments[1] || null;
         const payoutProvider = initial?.provider === 'airtel_money' ? 'airtel_money' : 'moov_money';
         const payoutLabel = payoutProvider === 'airtel_money' ? 'Airtel Money' : 'Moov Money';
         const direction = 'withdrawal';

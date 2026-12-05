@@ -4,8 +4,9 @@ const assert = require('node:assert/strict');
 const { createNotificationService } = require('./notifications');
 
 test('notification writes use the verified customer UUID and stable deduplication key', async () => {
-  let call;
-  const service = createNotificationService({ call: async (path, options) => { call = { path, options }; return [{ id: 'notification-id' }]; } });
+  let call, pushed;
+  const sendPush = async (customerId, notification) => { pushed = { customerId, notification }; };
+  const service = createNotificationService({ call: async (path, options) => { call = { path, options }; return [{ id: 'notification-id' }]; } }, { sendPush });
   const result = await service.create({
     customerId: '11111111-1111-4111-8111-111111111111',
     category: 'security', eventType: 'successful_login',
@@ -18,6 +19,8 @@ test('notification writes use the verified customer UUID and stable deduplicatio
   assert.equal(call.options.body.dedupe_key, 'firebase-login:uid:auth-time');
   assert.deepEqual(call.options.body.params, { device: 'Android' });
   assert.equal(call.options.service, true);
+  assert.equal(pushed.customerId, '11111111-1111-4111-8111-111111111111');
+  assert.equal(pushed.notification.id, 'notification-id');
 });
 
 test('notification service rejects arbitrary categories and malformed customer ids', async () => {
