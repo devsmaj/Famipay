@@ -30,6 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -97,7 +98,17 @@ jobs:
         working-directory: mobile/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon testDebugUnitTest assembleDebug > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
+              cat "$RUNNER_TEMP/gradle-build.log"
+              break
+            fi
+            cat "$RUNNER_TEMP/gradle-build.log"
+            if [ "$attempt" -eq 3 ] || ! grep -Eq 'Received status code (429|502|503|504)' "$RUNNER_TEMP/gradle-build.log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 20))"
+          done
           mkdir -p ../dist
           cp app/build/outputs/apk/debug/app-debug.apk ../dist/FAMIPAY.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose ../dist/FAMIPAY.apk
