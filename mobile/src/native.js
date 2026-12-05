@@ -58,17 +58,7 @@ async function handleAuthCallback(value) {
 
 async function boot() {
     if (!Capacitor.isNativePlatform()) return;
-    // Ask for coarse location on first launch, independently of registration.
-    // Keep the permission dialog outside the startup timeout and serialize it with push setup.
-    const locationPrompt = async () => {
-        const key = 'famipay-launch-location-requested';
-        if (localStorage.getItem(key)) return;
-        await window.FaminaNativeRuntime.requestLocation();
-        localStorage.setItem(key, '1');
-    };
-    locationPrompt().catch(() => console.warn('FAMIPAY location permission is unavailable.'))
-        .then(() => installPush(window, FirebaseMessaging))
-        .catch(() => console.warn('FAMIPAY notifications are unavailable.'));
+    installPush(window, FirebaseMessaging).catch(() => console.warn('FAMIPAY notifications are unavailable.'));
     const syncLanguage = () => window.FaminaDeviceLock.setLanguage({language: window.i18n?.getCurrentLanguage() || 'en'})
         .catch(error => console.error('Could not update device language:', error));
     document.addEventListener('languagechange', syncLanguage);
