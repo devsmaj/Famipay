@@ -48,6 +48,16 @@ test('foreground notifications display event-specific title and body', async () 
     listeners.notificationReceived({notification:{title:'Money received', body:'You received 5000 XAF.'}});
     assert.deepEqual(shown, [{message:'Money received: You received 5000 XAF.', kind:'info'}]);
 });
+test('foreground notifications prefer exact FCM data when the native notification shell is generic', async () => {
+    const {window, listeners} = await fixture();
+    const shown = [];
+    window.Famina.notify = (message, kind) => shown.push({message, kind});
+    listeners.notificationReceived({
+        notification:{title:'Transaction update',body:'You have a new message.'},
+        data:{title:'Transfer successful',body:'Your test transfer of 1000 XAF to Issa Abdou MAHAMAT succeeded. Reference: fp_aac09a02856c468aab9ee4848e915549.'},
+    });
+    assert.deepEqual(shown, [{message:'Transfer successful: Your test transfer of 1000 XAF to Issa Abdou MAHAMAT succeeded. Reference: fp_aac09a02856c468aab9ee4848e915549.',kind:'info'}]);
+});
 test('signed-out devices do not request notification tokens', async () => {
     const {window, calls} = await fixture();
     window.Famina.user = null;

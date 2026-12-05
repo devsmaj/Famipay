@@ -26,6 +26,13 @@ test('notification copy covers received money and falls back safely', () => {
     assert.match(copy.body, /5000 XAF/);
     assert.equal(notificationCopy({event_type:'unknown_event'}).title, 'FAMIPAY account update');
 });
+test('transfer pushes contain the same actionable amount, counterparty and reference as the transaction message', () => {
+    const sent = notificationCopy({event_type:'transfer_sent', params:{amount:1000,currency:'XAF',counterparty_name:'Issa Abdou MAHAMAT',reference:'fp_aac09a02856c468aab9ee4848e915549'}});
+    assert.equal(sent.title, 'Transfer successful');
+    assert.equal(sent.body, 'Your test transfer of 1000 XAF to Issa Abdou MAHAMAT succeeded. Reference: fp_aac09a02856c468aab9ee4848e915549.');
+    const received = notificationCopy({event_type:'transfer_received', params:{amount:1000,currency:'XAF',counterparty_name:'Awa Saleh',reference:'fp_0123456789abcdef'}});
+    assert.equal(received.body, 'You received 1000 XAF from Awa Saleh. Reference: fp_0123456789abcdef.');
+});
 test('deduplicated notifications do not send twice and provider failures do not break account operations', async () => {
     let row = {id:'notification'}, attempts = 0;
     const service = createNotificationService({call:async()=>row?[row]:[]}, {sendPush:async()=>{attempts++;throw new Error('FCM offline');}});
