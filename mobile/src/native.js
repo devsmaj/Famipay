@@ -122,13 +122,11 @@ async function routeAuthenticatedWelcome({force = false} = {}) {
     if (!location.pathname.endsWith('/android-welcome.html')) return false;
     if (welcomeRouteRun) return welcomeRouteRun;
     welcomeRouteRun = (async () => {
-        if (window.FaminaNativeFirebaseAuth?.getCurrentUser) {
-            const nativeSession = await window.FaminaNativeFirebaseAuth.getCurrentUser();
-            if (!nativeSession?.user) return false;
-        }
+        // Restore through the platform's configured authentication provider, not
+        // a preliminary Firebase-only snapshot which can be empty during startup.
         await loadPlatformScripts();
         await waitForFamina();
-        if (force && !window.Famina.user && window.Famina.retryAuth) {
+        if ((force || window.Famina.authState !== 'unauthenticated') && !window.Famina.user && window.Famina.retryAuth) {
             await withTimeout(
                 window.Famina.retryAuth(),
                 READY_TIMEOUT_MS,
@@ -139,6 +137,9 @@ async function routeAuthenticatedWelcome({force = false} = {}) {
         if (user?.email_verified || user?.phone_verified) {
             location.replace(user.onboarding_complete ? 'famipay-app.html' : 'famipay-onboarding.html');
             return true;
+        }
+        if (window.Famina.authState !== 'unauthenticated') {
+            throw new Error('FAMIPAY could not restore your session. Check your connection and try again.');
         }
         return false;
     })().finally(() => { welcomeRouteRun = null; });
@@ -168,6 +169,12 @@ async function boot() {
         handleAuthCallback(event.url).catch(error =>
             window.FaminaNotifications?.show(error.message, 'error'));
     });
+    window.addEventListener('famipay:native-unlocked', () => {
+        routeAuthenticatedWelcome({force:true}).catch(error => {
+            console.warn('Could not restore session after unlock:', error);
+            if (location.pathname.endsWith('/android-welcome.html')) location.reload();
+        });
+    });
     await App.addListener('appStateChange', ({isActive}) => {
         if (isActive) {
             routeAuthenticatedWelcome({force: true}).catch(error =>
@@ -178,11 +185,7 @@ async function boot() {
     if (launch?.url) await handleAuthCallback(launch.url);
 
     if (location.pathname.endsWith('/android-welcome.html')) {
-        try {
-            await routeAuthenticatedWelcome();
-        } catch (error) {
-            console.error('Could not restore the Android welcome session:', error);
-        }
+        await routeAuthenticatedWelcome({force: true});
     }
 
     await window.Famina?.ready;
