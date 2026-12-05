@@ -2,11 +2,11 @@
   'use strict';
   const LOCK_KEY = 'famina-app-locked';
   let overlay = null, busy = false;
-  const nativeLock = window.FaminaDeviceLock;
+  const nativeLock = new Proxy({}, {get:(_,key)=>window.FaminaDeviceLock?.[key]});
   const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
   const savedUser = () => window.FaminaSession?.user?.() || window.Famina?.user || null;
   function show() {
-    if (!savedUser()) return false;
+    if (!savedUser() || !window.Famina?.api || (isNative && !nativeLock.pinFallbackReady)) return false;
     if (overlay) { overlay.hidden = false; window.i18n?.updatePageTranslations(); if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error)); document.getElementById('famina-unlock-pin')?.focus(); return true; }
     overlay = document.createElement('section');
     overlay.id = 'famina-app-lock';
@@ -16,8 +16,8 @@
     overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#f5faf7;font-family:system-ui,sans-serif;color:#123d32;';
     const card = document.createElement('form');
     card.style.cssText = 'width:min(100%,390px);box-sizing:border-box;background:#fff;border-radius:24px;padding:30px 24px;box-shadow:0 18px 60px rgba(0,0,0,.12);text-align:center;';
-    const brand = document.createElement('div'); brand.textContent='FAMIPAY'; brand.style.cssText='font-size:25px;font-weight:800;letter-spacing:.04em;color:#087c55;';
-    const title = document.createElement('h1'); title.id='famina-lock-title'; title.textContent='Welcome Back, '+String(savedUser()?.first_name||savedUser()?.full_name||savedUser()?.user_metadata?.full_name||'').trim().split(/\s+/)[0]; title.style.cssText='font-size:24px;margin:22px 0 8px;';
+    const brand = document.createElement('div'); const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='FAMIPAY';logo.style.cssText='width:52px;height:52px;vertical-align:middle;margin-right:10px';brand.append(logo,document.createTextNode('FAMIPAY')); brand.style.cssText='font-size:25px;font-weight:800;letter-spacing:.04em;color:#087c55;';
+    const title = document.createElement('h1'); title.id='famina-lock-title'; title.textContent='Enter Payment PIN'; title.style.cssText='font-size:24px;margin:22px 0 8px;';
     const hint = document.createElement('p'); hint.textContent='Enter your six-digit FAMIPAY payment PIN to unlock your account.'; hint.style.cssText='color:#6b7b75;line-height:1.5;margin:0 0 22px;';
     const input = document.createElement('input'); input.id='famina-unlock-pin'; input.type='password'; input.inputMode='numeric'; input.autocomplete='off'; input.maxLength=6; input.pattern='[0-9]{6}'; input.placeholder='••••••'; input.setAttribute('aria-label','Six-digit FAMIPAY PIN'); input.required=true;
     input.style.cssText='display:block;width:100%;box-sizing:border-box;border:1px solid #cbd9d3;border-radius:13px;padding:17px;font-size:25px;letter-spacing:.55em;text-align:center;margin:0 0 16px;';
@@ -46,9 +46,19 @@
       } catch(error) {
         status.textContent=error.status===409?'Set up your secure six-digit PIN first.':(error.message||'Unable to unlock. Try again.');
         input.value=''; input.focus();
-      } finally { busy=false; button.disabled=false; button.removeAttribute('aria-busy'); button.textContent=originalLabel; }
+      } finally { busy=false; button.disabled=input.value.length!==6; button.removeAttribute('aria-busy'); button.textContent=originalLabel; }
     });
-    card.append(brand,title,hint,input,button,status); overlay.append(card); document.body.append(overlay);
+    const keypad=document.createElement('div');
+    keypad.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0';
+    input.readOnly=true;input.inputMode='none';
+    for(const key of ['1','2','3','4','5','6','7','8','9','','0','⌫']){
+      const k=document.createElement('button');k.type='button';k.textContent=key;k.disabled=!key;
+      k.style.cssText='border:1px solid #e4ebe7;border-radius:14px;background:#fff;color:#123d32;font-size:24px;height:54px;font-weight:600';
+      k.onclick=()=>{if(busy)return;input.value=key==='⌫'?input.value.slice(0,-1):(input.value+key).slice(0,6);button.disabled=input.value.length!==6;};
+      keypad.append(k);
+    }
+    button.disabled=true;
+    card.append(brand,title,hint,input,keypad,button,status); overlay.append(card); document.body.append(overlay);
     window.i18n?.updatePageTranslations();
     if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error));
     input.focus();
