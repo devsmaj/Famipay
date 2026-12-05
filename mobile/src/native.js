@@ -19,6 +19,38 @@ if (Capacitor.isNativePlatform()) {
     window.FaminaNativeMessaging = FirebaseMessaging;
 }
 
+const READY_TIMEOUT_MS = 12000;
+const callbackRuns = new Map();
+let welcomeRouteRun = null;
+let platformScripts = null;
+
+function withTimeout(promise, ms, message) {
+    let timer;
+    return Promise.race([
+        Promise.resolve(promise),
+        new Promise((_, reject) => {
+            timer = window.setTimeout(() => reject(new Error(message)), ms);
+        }),
+    ]).finally(() => window.clearTimeout(timer));
+}
+
+async function waitForFamina() {
+    if (!window.Famina?.ready) throw new Error('FAMINA authentication is unavailable. Please try again.');
+    await withTimeout(
+        window.Famina.ready,
+        READY_TIMEOUT_MS,
+        'FAMIPAY could not restore your session. Check your connection and try again.',
+    );
+    if (!window.Famina.client && window.Famina.retryAuth) {
+        await withTimeout(
+            window.Famina.retryAuth(),
+            READY_TIMEOUT_MS,
+            'FAMIPAY could not reconnect securely. Check your connection and try again.',
+        );
+    }
+    if (!window.Famina.client) throw new Error('FAMIPAY authentication is unavailable. Please try again.');
+}
+
 async function handleAuthCallback(value) {
     let callback;
     try {
@@ -32,28 +64,85 @@ async function handleAuthCallback(value) {
         callback.pathname !== '/login'
     ) return false;
 
-    await window.Famina?.ready;
-    if (!window.Famina?.client)
-        throw new Error('FAMIPAY authentication is unavailable. Please try again.');
-    const errorCode = callback.searchParams.get('error_code');
-    const errorDescription = callback.searchParams.get('error_description');
-    if (errorCode || errorDescription) {
-        window.FaminaNotifications?.show(
-            errorDescription || errorCode || 'Email verification could not be completed.',
-            'error',
+    const key = callback.href;
+    if (callbackRuns.has(key)) return callbackRuns.get(key);
+    const run = (async () => {
+        await waitForFamina();
+        const errorCode = callback.searchParams.get('error_code');
+        const errorDescription = callback.searchParams.get('error_description');
+        if (errorCode || errorDescription) {
+            window.FaminaNotifications?.show(
+                errorDescription || errorCode || 'Email verification could not be completed.',
+                'error',
+            );
+            location.replace('verify-email.html');
+            return true;
+        }
+        const code = callback.searchParams.get('code');
+        if (!code) throw new Error('The FAMIPAY confirmation link is incomplete.');
+        const {error} = await withTimeout(
+            window.Famina.client.auth.exchangeCodeForSession(code),
+            READY_TIMEOUT_MS,
+            'FAMIPAY confirmation timed out. Check your connection and try again.',
         );
-        location.replace('verify-email.html');
+        if (error) throw error;
+        await Browser.close().catch(() => {});
+        location.replace(callback.searchParams.get('recovery') === '1'
+            ? 'login.html?recovery=1'
+            : 'verify-email.html');
         return true;
+    })();
+    callbackRuns.set(key, run);
+    try {
+        return await run;
+    } catch (error) {
+        callbackRuns.delete(key);
+        throw error;
     }
-    const code = callback.searchParams.get('code');
-    if (!code) throw new Error('The FAMIPAY confirmation link is incomplete.');
-    const {error} = await window.Famina.client.auth.exchangeCodeForSession(code);
-    if (error) throw error;
-    await Browser.close().catch(() => {});
-    location.replace(callback.searchParams.get('recovery') === '1'
-        ? 'login.html?recovery=1'
-        : 'verify-email.html');
-    return true;
+}
+
+async function loadPlatformScripts() {
+    if (window.Famina?.ready) return;
+    if (platformScripts) return platformScripts;
+    const loadScript = src => new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('Authentication setup could not be loaded.'));
+        document.head.append(script);
+    });
+    platformScripts = loadScript('assets/js/config.js')
+        .then(() => loadScript('assets/vendor/supabase.js'))
+        .then(() => loadScript('assets/js/platform.js'))
+        .catch(error => { platformScripts = null; throw error; });
+    return platformScripts;
+}
+
+async function routeAuthenticatedWelcome({force = false} = {}) {
+    if (!location.pathname.endsWith('/android-welcome.html')) return false;
+    if (welcomeRouteRun) return welcomeRouteRun;
+    welcomeRouteRun = (async () => {
+        if (window.FaminaNativeFirebaseAuth?.getCurrentUser) {
+            const nativeSession = await window.FaminaNativeFirebaseAuth.getCurrentUser();
+            if (!nativeSession?.user) return false;
+        }
+        await loadPlatformScripts();
+        await waitForFamina();
+        if (force && !window.Famina.user && window.Famina.retryAuth) {
+            await withTimeout(
+                window.Famina.retryAuth(),
+                READY_TIMEOUT_MS,
+                'FAMIPAY could not restore your session. Check your connection and try again.',
+            );
+        }
+        const user = window.Famina.user;
+        if (user?.email_verified || user?.phone_verified) {
+            location.replace(user.onboarding_complete ? 'famipay-app.html' : 'famipay-onboarding.html');
+            return true;
+        }
+        return false;
+    })().finally(() => { welcomeRouteRun = null; });
+    return welcomeRouteRun;
 }
 
 async function boot() {
@@ -79,35 +168,20 @@ async function boot() {
         handleAuthCallback(event.url).catch(error =>
             window.FaminaNotifications?.show(error.message, 'error'));
     });
+    await App.addListener('appStateChange', ({isActive}) => {
+        if (isActive) {
+            routeAuthenticatedWelcome({force: true}).catch(error =>
+                console.warn('Could not restore the Android welcome session:', error));
+        }
+    });
     const launch = await App.getLaunchUrl();
     if (launch?.url) await handleAuthCallback(launch.url);
 
     if (location.pathname.endsWith('/android-welcome.html')) {
-        // A fresh install has no Firebase session to restore. Do not require
-        // a remote SDK or a warm backend merely to display the welcome screen.
-        const nativeSession = await FirebaseAuthentication.getCurrentUser();
-        if (!nativeSession?.user) return;
-        const loadScript = src => new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = src;
-            script.onload = resolve;
-            script.onerror = () => reject(new Error('Authentication setup could not be loaded.'));
-            document.head.append(script);
-        });
-        // Native Firebase persists its session independently of the WebView.
-        // The shared platform adapter still needs the API base configuration and
-        // Supabase client to exchange the native Firebase token for a data token.
-        await loadScript('assets/js/config.js');
-        await loadScript('assets/vendor/supabase.js');
-        await loadScript('assets/js/platform.js');
-        await window.Famina.ready;
-        const user = window.Famina.user;
-        if (user?.email_verified || user?.phone_verified) {
-            location.replace(user.onboarding_complete ? 'famipay-app.html' : 'famipay-onboarding.html');
-            return;
-        }
-        if (window.Famina.authState !== 'unauthenticated') {
-            throw new Error('Could not restore your session. Please retry.');
+        try {
+            await routeAuthenticatedWelcome();
+        } catch (error) {
+            console.error('Could not restore the Android welcome session:', error);
         }
     }
 
