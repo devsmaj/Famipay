@@ -11,3 +11,11 @@ Applies to every human and AI agent, all directories and every change.
 7. Any failing required check blocks merge and release. Diagnose logs, fix the root cause, rerun checks. Do not release an APK from a failed or incomplete workflow. Production deployments must use a verified revision.
 8. Report exact commit SHA, CI status, APK artifact and test scope; disclose pending checks, failures and untested device behavior. A successful commit is not a successful build.
 9. Keep changes scoped and reversible. Existing failures are blockers, not permission to delete tests. If enforcement is unavailable, stop before merging application changes and report the missing protection.
+
+## Mandatory backend quality gates
+
+- Run the complete backend test suite on every proposed change, independently of Android checks. All tests must pass before merge or production deployment.
+- Cover wallet ledger integrity, idempotency, concurrent debits, authorization, KYC validation, provider routing, fee calculations, FX freshness and failure recovery.
+- Mock external provider calls in CI; never require live payment credentials or real transactions. Test provider contract changes explicitly.
+- Fix implementation defects or demonstrably obsolete test expectations with documented evidence. Never delete, skip or weaken failing tests to obtain a green build.
+- Report the exact failing tests and verified rerun results. Do not claim success until the required workflow completes successfully.
