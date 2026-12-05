@@ -34,7 +34,7 @@ function createNotificationService(db, options = {}) {
     const notification = Array.isArray(rows) ? rows[0] || null : null;
     if (notification) {
       // Delivery must never roll back an account/payment operation or duplicate a deduped event.
-      try { await sendPush(customerId); }
+      try { await sendPush(customerId, notification); }
       catch { console.warn('FAMIPAY Android notification delivery failed.'); }
     }
     return notification;

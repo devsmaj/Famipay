@@ -958,6 +958,12 @@
             for(const [n,col,row] of [['1',1,1],['2',2,1],['3',3,1],['⌫',4,1],['4',1,2],['5',2,2],['6',3,2],['7',1,3],['8',2,3],['9',3,3],['0',2,4]]){const b=makeButton(n,'',()=>update(n==='⌫'?state.amount.slice(0,-1):state.amount+n));b.style.cssText='grid-column:'+col+(n==='0'?' / 4':'')+';grid-row:'+row+';border:0;background:white;border-radius:6px;font-size:24px;color:#202725;min-height:0;padding:0';keypad.append(b);}const blank=makeButton('–','',()=>{});blank.disabled=true;blank.style.cssText='grid-area:4 / 1;background:white;border:0;border-radius:6px;color:#aaa;min-height:0';keypad.append(blank,confirm);update(state.amount);
         };
         const renderReview = () => {
+            const provider = {'Airtel Money':'airtel_money','Moov Money':'moov_money'}[state.bank];
+            if (provider) {
+                root.replaceChildren();
+                renderSandboxPayment(root, {provider, phone:state.account, name:state.recipient, amount:state.amount});
+                return;
+            }
             const internal=state.bank==='FAMIPAY'; let quote=null;
             const top = element('div', null, 'fp-transfer-review-top');
             top.append(makeButton('Back', 'fp-transfer-back-link', () => go(2)), element('strong', translateText('Confirm payment')), makeButton('Cancel', 'fp-transfer-cancel-link', () => go(0)));
@@ -1202,6 +1208,9 @@
     }
 
     function renderSandboxPayment(container) {
+        const initial = arguments[1] || null;
+        const payoutProvider = initial?.provider === 'airtel_money' ? 'airtel_money' : 'moov_money';
+        const payoutLabel = payoutProvider === 'airtel_money' ? 'Airtel Money' : 'Moov Money';
         const direction = 'withdrawal';
         const root = element('section', null, 'fp-native-card');
         root.style.cssText = 'width:100%;max-width:640px;min-height:calc(100dvh - 100px);border:0;box-shadow:none;background:white;box-sizing:border-box';
@@ -1274,6 +1283,7 @@
             : null;
         const amount = field('Amount (FCFA)', 'number', 'amount', 'numeric');
         amount.style.cssText = 'font-size:32px;font-weight:700;text-align:center;min-height:84px;border-radius:18px;color:#00694c';
+        if (initial) { phone.value = initial.phone || ''; recipientName.value = initial.name || ''; amount.value = String(initial.amount || ''); }
         amount.min = '100';
         amount.step = '100';
         const quickAmounts = element('div', null, 'fp-amount-grid');
@@ -1290,8 +1300,8 @@
             const provider = element('div');
             provider.style.cssText = 'display:flex;align-items:center;gap:12px;background:white;border:1px solid #dce5df;border-radius:12px;padding:10px;margin:0;color:#173b2d';
             const providerText = element('div');
-            providerText.append(element('strong', 'Moov Money'), element('p', 'Chad · FCFA'));
-            const mark=element('span','Moov');mark.style.cssText='background:#1457a4;color:white;border-radius:8px;padding:12px 8px;font-weight:700;font-size:12px';providerText.style.flex='1';providerText.lastChild.style.cssText='margin:3px 0;font-size:12px';const check=element('span','✓');check.style.color='#087d48';provider.append(mark,providerText,check);
+            providerText.append(element('strong', payoutLabel), element('p', 'Chad · FCFA'));
+            const mark=element('span',payoutProvider === 'airtel_money' ? 'Airtel' : 'Moov');mark.style.cssText='background:#1457a4;color:white;border-radius:8px;padding:12px 8px;font-weight:700;font-size:12px';providerText.style.flex='1';providerText.lastChild.style.cssText='margin:3px 0;font-size:12px';const check=element('span','✓');check.style.color='#087d48';provider.append(mark,providerText,check);
             form.prepend(provider);
             phone.style.cssText = 'font-size:18px;min-height:48px;border-radius:12px';
             phone.placeholder = '+235 XX XX XX XX';
@@ -1443,7 +1453,7 @@
             panel.append(element('p', `${translateText('Fee')}: ${money(quote.fee)}`));
             if (direction === 'deposit') panel.append(element('p', `${translateText('Wallet credit')}: ${money(quote.wallet_credit)}`));
             else panel.append(element('p', `${translateText('Total debit')}: ${money(quote.total_debit)}`));
-            panel.append(element('p', translateText('Moov Money Chad · Sandbox')));
+            panel.append(element('p', translateText(payoutLabel + ' Chad · Sandbox')));
             const pin = document.createElement('input');
             pin.type = 'password';
             pin.inputMode = 'numeric';
@@ -1506,10 +1516,10 @@
             };
         };
         let providerEnabled = false;
-        submit.disabled = false;
+        submit.disabled = true;
         window.Famina.api('/config', {method:'GET', background:true}).then(config => {
-            providerEnabled = config?.payments?.some(item => item.id === 'moov_money' && item.enabled && item.sandbox) === true;
-        }).catch(() => { providerEnabled = false; });
+            providerEnabled = config?.payments?.some(item => item.id === payoutProvider && item.enabled && item.sandbox) === true;
+        }).catch(() => { providerEnabled = false; }).finally(() => { submit.disabled = false; });
         const previewWithdrawal = parsedAmount => {
             const panel = element('section', null, 'fp-payment-review fp-native-card');
             panel.append(element('p', translateText('Recipient phone number') + ': ' + phone.value));
@@ -1517,7 +1527,7 @@
             panel.append(element('p', translateText('Withdrawal amount') + ': ' + money(parsedAmount)));
             panel.append(element('p', translateText('Withdrawal fee') + ': ' + translateText('Not available')));
             panel.append(element('p', translateText('Total debit') + ': ' + translateText('Not available')));
-            panel.append(element('p', translateText('Moov Money sandbox is not enabled for this account.')));
+            panel.append(element('p', translateText(payoutLabel + ' sandbox is not enabled for this account.')));
             const back = styleSecondary(element('button', translateText('Back'), 'fp-native-secondary'));
             back.type = 'button'; back.onclick = () => { showForm(); setStatus(''); };
             panel.append(back);
@@ -1542,7 +1552,7 @@
             submissionKey ||= makeKey();
             setStatus('Getting a secure payment quote…');
             try {
-                const result = await window.Famina.api('/payments/moov_money', {
+                const result = await window.Famina.api('/payments/' + payoutProvider, {
                     method: 'POST',
                     headers: {'Idempotency-Key':submissionKey},
                     body: {

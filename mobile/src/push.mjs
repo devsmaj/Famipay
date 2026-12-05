@@ -36,7 +36,11 @@ export async function installPush(window, messaging) {
     await messaging.createChannel({id: 'famipay_updates', name: 'FAMIPAY', importance: 4, visibility: 0, vibration: true}).catch(report);
     await messaging.addListener('tokenReceived', event => register(event?.token).catch(report));
     await messaging.addListener('notificationReceived', event => {
-        if (window.Famina?.user) window.Famina.notify?.(window.i18n?.translateText('You have a new notification.') || 'You have a new notification.', 'info');
+        const payload = event?.notification || event?.data || {};
+        const title = String(payload.title || '').trim();
+        const body = String(payload.body || '').trim();
+        const message = [title, body].filter(Boolean).join(': ') || window.i18n?.translateText('You have a new notification.') || 'You have a new notification.';
+        if (window.Famina?.user) window.Famina.notify?.(message, 'info');
         window.dispatchEvent(new window.CustomEvent('famina-fcm-notification', {detail: event}));
         window.dispatchEvent(new window.Event('famina-notifications-updated'));
     });

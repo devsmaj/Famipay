@@ -41,6 +41,13 @@ test('notification taps cannot open a remote or untrusted destination', async ()
     listeners.notificationActionPerformed({notification:{data:{url:'https://evil.invalid'}}});
     assert.deepEqual(calls.find(call => call[0] === 'navigate'), ['navigate','famipay-app.html#notifications']);
 });
+test('foreground notifications display event-specific title and body', async () => {
+    const {window, listeners} = await fixture();
+    const shown = [];
+    window.Famina.notify = (message, kind) => shown.push({message, kind});
+    listeners.notificationReceived({notification:{title:'Money received', body:'You received 5000 XAF.'}});
+    assert.deepEqual(shown, [{message:'Money received: You received 5000 XAF.', kind:'info'}]);
+});
 test('signed-out devices do not request notification tokens', async () => {
     const {window, calls} = await fixture();
     window.Famina.user = null;
