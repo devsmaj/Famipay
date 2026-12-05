@@ -1,6 +1,7 @@
 package com.famipay.app;
 
 import com.getcapacitor.BridgeActivity;
+import android.content.Intent;
 import android.os.Bundle;
 
 public class MainActivity extends BridgeActivity {
@@ -24,6 +25,11 @@ public class MainActivity extends BridgeActivity {
     @Override public void onResume() {
         super.onResume();
         if (deviceLock != null) deviceLock.resume();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
     }
 
     @Override public void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
