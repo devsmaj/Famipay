@@ -30,6 +30,7 @@ final class DeviceLockController {
     private final LinearLayout cover;
     private final TextView message;
     private final Button unlock;
+    private final Button pinUnlock;
     private boolean locked, authenticating;
     private PluginCall credentialCall;
     private boolean credentialEnable;
@@ -42,8 +43,8 @@ final class DeviceLockController {
         preferences = activity.getSharedPreferences("famipay_device_lock", Context.MODE_PRIVATE);
         cover = new LinearLayout(activity);
         cover.setOrientation(LinearLayout.VERTICAL);
-        cover.setGravity(Gravity.CENTER);
-        cover.setPadding(48, 48, 48, 48);
+        cover.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        cover.setPadding(48, 48, 48, 64);
         cover.setBackgroundColor(Color.rgb(245, 250, 247));
         cover.setClickable(true);
         cover.setFocusableInTouchMode(true);
@@ -56,9 +57,27 @@ final class DeviceLockController {
         unlock.setText(text(R.string.fp_lock_title));
         unlock.setOnClickListener(view -> {
             if (biometricAvailable()) authenticate(null, false, 0);
-            else requestPinFallback();
+            else { authenticating = true; startDeviceCredential(null, false, 0); }
         });
-        cover.addView(brand); cover.addView(message); cover.addView(unlock);
+        pinUnlock = new Button(activity);
+        pinUnlock.setAllCaps(false);
+        pinUnlock.setText(text(R.string.fp_lock_use_device_pin));
+        pinUnlock.setOnClickListener(view -> {
+            if (authenticating || !locked) return;
+            authenticating = true;
+            startDeviceCredential(null, false, 0);
+        });
+        unlock.setAllCaps(false);
+        unlock.setTextColor(Color.WHITE);
+        unlock.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0,132,85)));
+        brand.setGravity(Gravity.START);
+        brand.setTypeface(null, android.graphics.Typeface.BOLD);
+        cover.addView(brand, new LinearLayout.LayoutParams(-1,-2));
+        View spacer = new View(activity);
+        cover.addView(spacer, new LinearLayout.LayoutParams(-1,0,1));
+        cover.addView(message, new LinearLayout.LayoutParams(-1,-2));
+        cover.addView(unlock, new LinearLayout.LayoutParams(-1,-2));
+        cover.addView(pinUnlock, new LinearLayout.LayoutParams(-1,-2));
     }
 
     private boolean enabled() { return preferences.getBoolean("enabled", false); }
@@ -78,6 +97,7 @@ final class DeviceLockController {
         preferences.edit().putString("language", language).apply();
         message.setText(text(R.string.fp_lock_hint));
         unlock.setText(text(R.string.fp_lock_title));
+        pinUnlock.setText(text(R.string.fp_lock_use_device_pin));
         cover.setLayoutDirection(TextUtils.getLayoutDirectionFromLocale(Locale.forLanguageTag(language)));
     }
     private int minutes() { return preferences.getInt("minutes", 0); }
@@ -153,7 +173,7 @@ final class DeviceLockController {
         if (!enabled() || authenticating) return;
         locked = AppLockPolicy.requiresUnlock(locked, backgroundAt, SystemClock.elapsedRealtime(), minutes());
         backgroundAt = -1;
-        if (locked) { showCover(); if (biometricAvailable()) authenticate(null, false, 0); else requestPinFallback(); }
+        if (locked) { showCover(); }
         else hideCover();
     }
     void configure(boolean enable, int delay, PluginCall call) {
