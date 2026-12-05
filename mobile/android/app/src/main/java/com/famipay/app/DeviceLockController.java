@@ -134,6 +134,7 @@ final class DeviceLockController {
         authenticating = false;
         backgroundAt = -1;
         hideCover();
+        notifyUnlocked();
     }
     private boolean available() {
         KeyguardManager manager = (KeyguardManager)activity.getSystemService(Context.KEYGUARD_SERVICE);
@@ -157,6 +158,9 @@ final class DeviceLockController {
         cover.setVisibility(View.VISIBLE); cover.bringToFront(); cover.requestFocus();
         activity.getBridge().getWebView().setVisibility(View.INVISIBLE);
         activity.getBridge().getWebView().setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+    }
+    private void notifyUnlocked() {
+        activity.getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new Event('famipay:native-unlocked'))", null);
     }
     private void hideCover() {
         cover.setVisibility(View.GONE);
@@ -277,5 +281,6 @@ final class DeviceLockController {
         backgroundAt = -1;
         hideCover();
         if (call != null) call.resolve(status());
+        else notifyUnlocked();
     }
 }
