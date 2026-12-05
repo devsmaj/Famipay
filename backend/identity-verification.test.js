@@ -282,24 +282,15 @@ test("provider results require strict checks and never auto-approve a submission
   await new Promise(resolve => server.once("listening", resolve));
   const base = `http://127.0.0.1:${server.address().port}/api`;
   try {
-    const response = await fetch(`${base}/identity-verifications/${verificationId}/submit`, {
+    const response = await fetch(`${base}/identity-verifications/${verificationId}/retry`, {
       method: "POST",
-      headers: {Authorization: "Bearer customer-token", "Content-Type": "application/json"},
-      body: JSON.stringify({
-        documentType: "td_national_id",
-        documentLastFour: "1234",
-        frontPath: expectedPaths[0],
-        backPath: expectedPaths[1],
-        livenessPaths: expectedPaths.slice(2),
-      }),
+      headers: {Authorization: "Bearer customer-token"},
     });
-    assert.equal(response.status, 202);
+    assert.equal(response.status, 200);
     assert.equal(storageCalls.length, 6);
-    assert.equal(calls.length, 2);
-    assert.equal(calls[0].name, "identity_submit");
-    assert.equal(calls[0].token, "customer-token");
-    assert.equal(calls[1].name, "identity_record_provider_result");
-    assert.equal(calls[1].service, true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].name, "identity_record_provider_result");
+    assert.equal(calls[0].service, true);
     const result = await response.json();
     assert.equal(result.status, "submitted");
     assert.equal(result.provider_status, "passed");

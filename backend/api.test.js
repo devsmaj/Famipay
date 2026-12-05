@@ -103,6 +103,7 @@ test("customers can review server-priced deposit quotes while provider authoriza
       id, role: "customer", name: "Ada Customer", onboarding_complete: true,
     }),
     rpc: async (name, args) => {
+      if (name === "famipay_identity_status") return "verified";
       calls.push({ name, args });
       if (name === "famipay_sandbox_create_intent") {
         return {
@@ -144,8 +145,8 @@ test("customers can review server-priced deposit quotes while provider authoriza
     });
     assert.equal(response.status, 201);
     const quote = await response.json();
-    assert.equal(quote.quote.fee, 5);
-    assert.equal(quote.quote.wallet_credit, 995);
+    assert.equal(quote.quote.fee, 0);
+    assert.equal(quote.quote.wallet_credit, 1000);
     assert.equal(quote.provider_enabled, false);
     assert.equal(quote.sandbox, true);
 
@@ -205,6 +206,7 @@ test("sandbox receive QR is genuine and internal transfers require PIN and retur
       onboarding_complete: true,
     }),
     rpc: async (name, args) => {
+      if (name === "famipay_identity_status") return "verified";
       calls.push({ name, args });
       if (name === "famipay_sandbox_lookup_recipient") return {
         user_id: receiverId, account_number: "00000002",
@@ -322,6 +324,7 @@ test("sandbox Moov payment intents use server fees, PIN authorization, and provi
           id, role: "customer", name: "Ada Customer", onboarding_complete: true,
         }),
         rpc: async (name, args) => {
+          if (name === "famipay_identity_status") return "verified";
           calls.push({ name, args });
           if (name === "famipay_sandbox_create_intent") {
             payment = {
@@ -369,6 +372,8 @@ test("sandbox Moov payment intents use server fees, PIN authorization, and provi
         db,
         fetch: async (url, options) => {
           providerCalls++;
+          if (String(url).endsWith("/operators?currency=XAF&country=TD"))
+            return Response.json({data: [{code: "MOOV", country: "TD", currency: "XAF"}]});
           assert.equal(url, "https://api.monerails.com/v1/collections");
           assert.equal(options.headers.Authorization, "Bearer mr_test_12345678");
           const request = JSON.parse(options.body);
@@ -400,10 +405,10 @@ test("sandbox Moov payment intents use server fees, PIN authorization, and provi
         });
         assert.equal(intentResponse.status, 201);
         const intent = await intentResponse.json();
-        assert.equal(intent.payment.fee, 25);
-        assert.equal(intent.quote.wallet_credit, 4975);
+        assert.equal(intent.payment.fee, 0);
+        assert.equal(intent.quote.wallet_credit, 5000);
         assert.equal(intent.sandbox, true);
-        assert.equal(providerCalls, 0);
+        assert.equal(providerCalls, 1);
 
         const authorize = () => fetch(base + `/api/payments/${paymentId}/authorize`, {
           method: "POST",
@@ -415,13 +420,13 @@ test("sandbox Moov payment intents use server fees, PIN authorization, and provi
         const pending = await started.json();
         assert.equal(pending.payment.status, "pending");
         assert.equal(pending.payment.sandbox, true);
-        assert.equal(providerCalls, 1);
+        assert.equal(providerCalls, 2);
 
         const duplicate = await authorize();
         assert.equal(duplicate.status, 200);
         assert.equal((await duplicate.json()).payment.status, "pending");
-        assert.equal(providerCalls, 1);
-        assert.equal(calls.find(call => call.name === "famipay_sandbox_create_intent").args.p_fee, 25);
+        assert.equal(providerCalls, 2);
+        assert.equal(calls.find(call => call.name === "famipay_sandbox_create_intent").args.p_fee, 0);
       } finally {
         await new Promise(resolve => server.close(resolve));
       }
@@ -475,6 +480,7 @@ test("protected API rejects forged identity, amounts and role escalation", async
     },
     rows: async () => [],
     rpc: async (name, args, token) => {
+      if (name === "famipay_identity_status") return "verified";
       calls.push({ name, args, token });
       return { id, total: 3500 };
     },

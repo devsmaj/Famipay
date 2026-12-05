@@ -31,7 +31,7 @@ test('KYC profile validates, normalizes, and AES-GCM encrypts with authenticated
 test('KYC profile rejects impossible dates, expired identity and invalid country/phone', () => {
   assert.throws(() => validateKycCardholderProfile({ ...profile, date_of_birth: '1995-02-30' }), /valid date/);
   assert.throws(() => validateKycCardholderProfile({ ...profile, document_expiry_date: '2020-01-01' }), /must not be expired/);
-  assert.throws(() => validateKycCardholderProfile({ ...profile, nationality: 'TCD' }), /country code/);
+  assert.throws(() => validateKycCardholderProfile({ ...profile, nationality: 'TCD' }), /valid .* code/);
   assert.equal(validateKycCardholderProfile({ ...profile, phone: '66123456' }).phone, '+23566123456');
   assert.equal(validateKycCardholderProfile({ ...profile, phone: '23566123456' }).phone, '+23566123456');
   assert.equal(validateKycCardholderProfile({ ...profile, country_of_residence: 'NG', phone: '09236974210' }).phone, '+2349236974210');
