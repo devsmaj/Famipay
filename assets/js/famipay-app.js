@@ -502,6 +502,9 @@
     }
     function navigateBack() {
         const current=decodeURIComponent(location.hash.slice(1)||'home');
+        if (['process-deposit','deposit-receipt'].includes(current)) {
+            privateRouteStack.length=0; backTarget='home'; location.hash='home'; return;
+        }
         let target;
         while(privateRouteStack.length){const candidate=privateRouteStack.pop();if(candidate!==current&&(candidate==='home'||byId[candidate])){target=candidate;break;}}
         target=target||'home';
@@ -1430,10 +1433,13 @@
                 panel.append(history);
                 window.dispatchEvent(new Event('famipay-wallet-updated'));
             }
+            const done = element('button', translateText('Back to Home'), 'fp-native-primary');
+            done.type='button'; done.onclick=()=>{stopPolling();navigate('home');};
+            panel.append(done);
             showStep(labels[current.status] || 'Payment status unavailable', panel);
         };
         const poll = async () => {
-            if (!payment || !root.isConnected || pollCount++ >= 30) return;
+            if (!payment || !root.isConnected || ['successful','failed','expired','cancelled','reversed'].includes(payment.status) || pollCount++ >= 30) return;
             try {
                 const result = await window.Famina.api(`/payments/${encodeURIComponent(payment.id)}`, {method:'GET', background:true});
                 if (!result?.payment) throw new Error('Invalid payment status');
@@ -1491,6 +1497,7 @@
                 }
                 busy = true;
                 authorize.disabled = true;
+                back.disabled = true;
                 cancel.hidden = true;
                 setStatus('Authorizing payment…');
                 const paymentPin = pin.value;
@@ -1508,8 +1515,21 @@
                         pollTimer = setTimeout(poll, 3000);
                     }
                 } catch (error) {
-                    setStatus(error?.message || 'Payment authorization failed. No success has been confirmed.', 'error');
-                    authorize.disabled = false;
+                    try {
+                        const recovered = await window.Famina.api('/payments/'+encodeURIComponent(quote.id),{method:'GET',background:true});
+                        if (!recovered?.payment) throw Error('Missing payment status');
+                        if (recovered.payment.status === 'initiated') {
+                            setStatus(error?.message || 'Authorization was not completed.', 'error');
+                            authorize.disabled = false; back.disabled = false;
+                        } else {
+                            displayPayment(recovered.payment); setStatus('');
+                            pollCount=0; pollTimer=setTimeout(poll,3000);
+                        }
+                    } catch {
+                        displayPayment({...payment,id:quote.id,status:'reconciliation_required'});
+                        setStatus('Payment status could not be refreshed yet. Do not start another payment.','warning');
+                        pollCount=0; pollTimer=setTimeout(poll,3000);
+                    }
                 } finally {
                     busy = false;
                 }
@@ -2060,7 +2080,7 @@
                             const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(quote.id)+'/authorize',{method:'POST',background:true,headers:{'Idempotency-Key':operationKey},body:{payment_pin:secret}});
                             if(result?.sandbox!==true||!result.operation)throw Error('Provider operation status could not be verified.');
                             await showOperationStatus(result.operation);
-                        }catch(error){feedback.textContent=error.message||t('Card operation could not be confirmed.');busy=false;back.disabled=false;update();}
+                        }catch(error){feedback.textContent=t('Card operation could not be confirmed. Do not start another operation.');body.replaceChildren(feedback,button('View transaction history',()=>navigate('transaction-history'),true));}
                     });
                     const update=()=>{dots.textContent='●'.repeat(pin.length)+'○'.repeat(6-pin.length);dots.setAttribute('aria-label',pin.length+' / 6');authorize.disabled=busy||pin.length!==6;Array.from(keys.children).forEach(k=>k.disabled=busy);};
                     ['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k=>{if(!k){keys.append(element('span'));return;}keys.append(button(k,()=>{if(busy)return;pin=k==='⌫'?pin.slice(0,-1):(pin+k).slice(0,6);update();},true));});
@@ -4794,7 +4814,15 @@
                             navigate('process-deposit');
                         }
                     } catch (error) {
-                        showPinFeedback(error?.message || 'Payment authorization failed. No success has been confirmed.', 'error');
+                        try {
+                            const recovered=await window.Famina.api('/payments/'+encodeURIComponent(addMoneyFlow.intent.id),{method:'GET',background:true});
+                            if(!recovered?.payment) throw Error('Missing payment status');
+                            if(recovered.payment.status==='initiated') showPinFeedback(error?.message||'Authorization was not completed.','error');
+                            else {addMoneyFlow.payment=recovered.payment;navigate('process-deposit');}
+                        } catch {
+                            addMoneyFlow.payment={...addMoneyFlow.intent,status:'reconciliation_required'};
+                            navigate('process-deposit');
+                        }
                     } finally {
                         busy = false;
                         updatePin();
@@ -4839,7 +4867,7 @@
                 rows.forEach(([name,value])=>{const row=element('div',null,'fp-add-money-summary-row');row.append(element('span',t(name)),element('strong',String(value)));details.append(row);});content.append(details);
                 const actions=element('div');Object.assign(actions.style,{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px'});
                 actions.append(actionButton('Report Issue',()=>navigate('help-center'),true),actionButton(final?'Share Receipt':'Check status',async()=>{if(!final)return poll(true);const receipt=['FAMIPAY',...rows.map(([k,v])=>t(k)+': '+v),t('Status')+': '+t(paymentStatusLabel(current.status))].join('\n');if(navigator.share){try{await navigator.share({text:receipt});return;}catch{}}if(await copyText(receipt))systemPaymentFeedback('Receipt copied.','success');else systemPaymentFeedback('Unable to copy the receipt.','error');}));
-                content.append(actions,actionButton('View transaction history',()=>navigate('transaction-history'),true));
+                content.append(actions,actionButton('View transaction history',()=>navigate('transaction-history'),true),actionButton('Back to Home',()=>navigate('home')));
             };
             const poll=async manual=>{
                 if(busy||!page.isConnected||!current?.id||terminal(current.status))return;
