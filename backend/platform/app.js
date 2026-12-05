@@ -1612,7 +1612,11 @@ function createApp({
         p_payment_id: payment.id, p_error_code: "provider_request_failed",
       }, null, true);
       await notifyPayment({...payment,status:"reconciliation_required"});
-      throw new ApiError(503, "The provider outcome is uncertain. This payment is held for reconciliation; do not retry it.");
+      const held = await ownedPayment(req.user.id, payment.id);
+      res.status(202).set("Cache-Control", "no-store").json({
+        payment: paymentView(held), sandbox: true, reconciliation_required: true,
+        message: "The provider outcome is uncertain. This payment is held for reconciliation; do not retry it.",
+      });
     }
   }));
   app.get("/api/payments/:paymentId", role("customer"), run(async (req, res) => {
