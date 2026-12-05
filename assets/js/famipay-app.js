@@ -1197,7 +1197,13 @@
         const small=(label,fn,active=false)=>{const b=element('button',translateText(label));b.type='button';b.style.cssText='border:0;border-radius:8px;background:'+(active?'#def3e8':'#f5f6f7')+';color:'+(active?'#00865f':'#333')+';font:inherit;font-size:12px;padding:5px 8px;min-height:32px;cursor:pointer';b.onclick=fn;return b;};
         const incoming=t=>['received','deposit'].includes(t.direction);
         const successful=t=>['successful','succeeded'].includes(t.status);
-        const kind=t=>t.service==='internal_transfer'?(incoming(t)?'Transfer from':'Transfer to'):t.operator==='AIRTEL'?'Airtel Money':t.operator==='MOOV'?'Moov Money':t.service||t.direction;
+        const kind=t=>{
+            if(t.service==='internal_transfer')return incoming(t)?'Transfer from':'Transfer to';
+            const operator=String(t.operator||'').toUpperCase();
+            const method=operator==='AIRTEL'?'Airtel Money':operator==='MOOV'?'Moov Money':null;
+            if(method||t.service==='mobile_money')return (incoming(t)?'Deposit from':'Withdrawal to')+' '+(method||'Mobile Money');
+            return String(t.service||t.direction||'Transaction').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+        };
         const statusKind=t=>successful(t)?'Successful':['failed','expired','cancelled'].includes(t.status)?'Failed':t.status==='reversed'?'Reversed':['initiated','requires_otp','authorized'].includes(t.status)?'To be paid':'Pending';
         const types=()=>['All Types',...new Set(rows.map(kind))];
         const statuses=['All Status','Successful','Pending','Failed','To be paid','Reversed'];
