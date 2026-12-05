@@ -17,6 +17,31 @@ const PROFILE_FIELDS = Object.freeze([
   'residential_address', 'city', 'region', 'postal_code', 'email', 'phone',
 ]);
 
+function normalizeKycCardholderProfile(input) {
+  const source = input?.profile && typeof input.profile === 'object' ? input.profile : input;
+  if (!source || typeof source !== 'object' || Array.isArray(source))
+    throw new ApiError(400, 'Personal information is required.');
+  return {
+    surname: source.surname,
+    given_names: source.given_names ?? source.given,
+    date_of_birth: source.date_of_birth ?? source.birth,
+    sex: source.sex,
+    nationality: source.nationality,
+    country_of_residence: source.country_of_residence ?? source.residence_country,
+    place_of_birth: source.place_of_birth ?? source.place_birth,
+    document_type: source.document_type,
+    document_number: source.document_number ?? source.number,
+    document_issuing_country: source.document_issuing_country ?? source.issuer_country,
+    document_expiry_date: source.document_expiry_date ?? source.expiry,
+    residential_address: source.residential_address ?? source.address,
+    city: source.city,
+    region: source.region,
+    postal_code: source.postal_code,
+    email: source.email,
+    phone: source.phone,
+  };
+}
+
 function clean(value, field, max, required = true) {
   if (value === undefined || value === null) { if (!required) return ''; throw new ApiError(400, `Invalid ${field}.`, field); }
   if (typeof value !== 'string') throw new ApiError(400, `Invalid ${field}.`, field);
@@ -47,7 +72,7 @@ function validateKycCardholderProfile(input, now = new Date()) {
   out.document_type = clean(input.document_type, 'document_type', 32);
   if (!DOCS.has(out.document_type)) throw new ApiError(400, 'Choose a supported identity document.', 'document_type');
   for (const field of ['nationality', 'country_of_residence', 'document_issuing_country']) {
-    out[field] = clean(input[field], field, 2).toUpperCase();
+    out[field] = clean(input[field], field, 64).toUpperCase();
     if (!ISO_COUNTRY.test(out[field])) throw new ApiError(400, `Enter a valid ${field.replaceAll('_', ' ')} code.`, field);
   }
   out.email = out.email.toLowerCase();
@@ -143,4 +168,4 @@ function mountKycCardholderProfileRoutes(app, { env = process.env, db } = {}) {
   stack.splice(index, 0, layer);
 }
 
-module.exports = { mountKycCardholderProfileRoutes, validateKycCardholderProfile, encryptProfile, decryptProfile, PROFILE_FIELDS };
+module.exports = { mountKycCardholderProfileRoutes, normalizeKycCardholderProfile, validateKycCardholderProfile, encryptProfile, decryptProfile, PROFILE_FIELDS };

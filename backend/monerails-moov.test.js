@@ -69,7 +69,7 @@ test('provider accepts only the documented HTTPS Monerails API base URL', async 
 test('creates a Chad Moov collection with XAF, TD, MOOV and idempotency', async () => {
   const calls = [];
   const client = createMonerailsMoovAdapter({
-    env, request: fakeRequest([{ body: collection() }], calls),
+    env, request: fakeRequest([{ body: { data: [{ code: 'MOOV', country: 'TD', currency: 'XAF' }] } }, { body: collection() }], calls),
   });
   const result = await client.createCollection({
     amount: 5000, phone: '+235 000 000 01', customerName: 'Awa Saleh',
@@ -78,12 +78,12 @@ test('creates a Chad Moov collection with XAF, TD, MOOV and idempotency', async 
   assert.equal(result.status, 'pending');
   assert.equal(result.operator, 'MOOV');
   assert.equal(result.country, 'TD');
-  assert.equal(calls[0].url, 'https://api.monerails.com/v1/collections');
-  assert.equal(calls[0].options.headers.Authorization, 'Bearer ' + env.MONERAILS_API_KEY);
-  assert.equal(calls[0].options.headers['Idempotency-Key'], 'famipay-order-42-collection');
-  assert.deepEqual(JSON.parse(calls[0].options.body), {
+  assert.equal(calls[1].url, 'https://api.monerails.com/v1/collections');
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer ' + env.MONERAILS_API_KEY);
+  assert.equal(calls[1].options.headers['Idempotency-Key'], 'famipay-order-42-collection');
+  assert.deepEqual(JSON.parse(calls[1].options.body), {
     amount: 5000, currency: 'XAF', phone: '23500000001', operator: 'MOOV',
-    customer: { name: 'Awa Saleh', country: 'TD' },
+    country: 'TD', customer: { name: 'Awa Saleh' },
     description: 'FAMIPAY wallet deposit', client_reference: 'order_42', metadata: {},
   });
 });
@@ -113,7 +113,7 @@ test('rejects a collection response with the wrong rail, country, amount or live
 
 test('creates a Moov payout with explicit Chad routing and returns fee-inclusive debit', async () => {
   const calls = [];
-  const client = createMonerailsMoovAdapter({ env, request: fakeRequest([{ body: payout() }], calls) });
+  const client = createMonerailsMoovAdapter({ env, request: fakeRequest([{ body: { data: [{ code: 'MOOV', country: 'TD', currency: 'XAF' }] } }, { body: payout() }], calls) });
   const result = await client.createPayout({
     amount: 15000, phone: '23500000001', recipientName: 'Awa Saleh',
     clientReference: 'withdrawal_42', idempotencyKey: 'famipay-withdrawal-42',
@@ -121,9 +121,9 @@ test('creates a Moov payout with explicit Chad routing and returns fee-inclusive
   assert.equal(result.status, 'pending');
   assert.equal(result.fee, 525);
   assert.equal(result.totalDebit, 15525);
-  assert.equal(calls[0].url, 'https://api.monerails.com/v1/payouts');
-  assert.equal(calls[0].options.headers['Idempotency-Key'], 'famipay-withdrawal-42');
-  assert.deepEqual(JSON.parse(calls[0].options.body).recipient, {
+  assert.equal(calls[1].url, 'https://api.monerails.com/v1/payouts');
+  assert.equal(calls[1].options.headers['Idempotency-Key'], 'famipay-withdrawal-42');
+  assert.deepEqual(JSON.parse(calls[1].options.body).recipient, {
     type: 'mobile_money', name: 'Awa Saleh', phone: '23500000001', operator: 'MOOV', country: 'TD',
   });
 });
