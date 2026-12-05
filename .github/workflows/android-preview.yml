@@ -3,6 +3,8 @@ name: FAMIPAY Android APK
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -172,6 +174,7 @@ jobs:
           path: mobile/dist/FAMIPAY.apk
           retention-days: 30
       - name: Publish the update APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           cat > "$RUNNER_TEMP/android-notes.md" <<'NOTES'
           Updated FAMIPAY Android app using the existing Capacitor project, launcher icon, package identity and preview signing certificate.
@@ -193,6 +196,7 @@ jobs:
             "$RUNNER_TEMP/FAMIPAY-original-preview.apk" --clobber
           echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/famipay-preview/FAMIPAY.apk" >> "$GITHUB_STEP_SUMMARY"
       - name: Remove superseded debug ZIPs after successful Android update
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
             --jq '.artifacts[] | select(.name == "famipay-android-debug") | .id' | \
