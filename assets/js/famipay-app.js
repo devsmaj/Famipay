@@ -1938,9 +1938,9 @@
         const theme=element('style',`
           .fp-cards-redesign .fp-card-header:not([hidden]){display:flex!important;justify-content:flex-end!important;align-items:center!important}
           .fp-cards-redesign .fp-card-body .fp-card-toolbar{justify-content:center!important}
-          .fp-cards-redesign .fp-owned-card-rail{max-width:210px!important;margin-inline:auto!important}
-          .fp-cards-redesign .fp-owned-card-rail>.fp-card-preview.fp-realistic-card{height:263px!important;min-height:263px!important;border-radius:20px!important;padding:18px!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;color:white!important}
-          .fp-cards-redesign .fp-owned-card-rail .fp-card-number{font-size:13px!important;letter-spacing:1px!important;white-space:nowrap!important;margin-top:auto!important;margin-bottom:20px!important}
+          .fp-cards-redesign .fp-owned-card-rail{max-width:340px!important;margin-inline:auto!important}
+          .fp-cards-redesign .fp-owned-card-rail>.fp-card-preview.fp-realistic-card{height:auto!important;min-height:0!important;aspect-ratio:1.66!important;border-radius:19px!important;padding:16px!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;color:white!important}
+          .fp-cards-redesign .fp-owned-card-rail .fp-card-number{font-size:13px!important;letter-spacing:1px!important;white-space:nowrap!important;margin:0!important}
           .fp-cards-redesign .fp-owned-card-rail .fp-realistic-holder strong{font-size:10px!important}
           .fp-cards-redesign .fp-owned-card-rail .fp-card-preview-bottom{gap:5px!important}
           .fp-cards-redesign .fp-card-body>.fp-card-status{justify-content:center!important;text-align:center!important;gap:10px!important;border:0!important}
@@ -2019,6 +2019,7 @@
           .fp-card-recent-row small{display:block;color:#75867e;margin-top:4px}
           .fp-card-recent-row svg{width:24px;height:24px;color:#008563}
           .fp-pin-popup{width:min(310px,90vw);border:0;border-radius:24px;padding:22px;text-align:center;color:#17392e;background:white}.fp-pin-popup::backdrop{background:#102b2370;backdrop-filter:blur(4px)}.fp-pin-popup input{box-sizing:border-box;width:100%;text-align:center;letter-spacing:8px;padding:12px;border:1px solid #d8e5de;border-radius:10px;margin:10px 0}.fp-pin-popup button{width:100%;margin-top:8px}
+          .fp-cards-redesign .fp-owned-card-rail>.fp-card-preview.fp-realistic-card{background:radial-gradient(ellipse at 100% 100%,#c8e7d8 0%,#296e5e 55%,#143d34 100%)!important;gap:5px!important;box-sizing:border-box;overflow:hidden}.fp-landscape-brand{display:flex;align-items:center;gap:6px;font-size:20px;letter-spacing:-.7px}.fp-landscape-brand .fp-card-brand-mark{width:26px!important;height:26px!important;background:transparent!important;padding:0!important;border-radius:0!important;box-shadow:none!important}.fp-landscape-number,.fp-landscape-meta>div{display:flex;flex-direction:column;gap:3px}.fp-landscape-number small,.fp-landscape-meta small{font-size:10px;color:#d8ebe2}.fp-landscape-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fp-landscape-meta strong{font-size:13px}.fp-landscape-number .fp-card-number{font-size:clamp(12px,4vw,18px)!important}.fp-cards-redesign .fp-owned-card-rail>.fp-card-preview.fp-revealed{min-height:240px!important;aspect-ratio:auto!important}
           .fp-secure-card-back{width:100%;min-width:0;display:flex;flex-direction:column;gap:5px;color:white;animation:fpRevealFlip .45s ease-out}.fp-secure-head,.fp-secure-value{display:flex;justify-content:space-between;align-items:center;gap:4px;min-width:0}.fp-secure-field small{font-size:10px;color:#c3d9ce}.fp-secure-value strong{font-size:11px;overflow-wrap:anywhere;min-width:0}.fp-secure-card-back button{flex-shrink:0;border:0;border-radius:6px;background:#ffffff20;color:white;padding:4px;min-width:26px;min-height:26px}.fp-secure-card-back svg{width:16px;height:16px}.fp-secure-count{text-align:center;font-size:10px}.fp-revealed>[hidden]{display:none!important}@keyframes fpRevealFlip{from{transform:rotateY(-90deg)}to{transform:rotateY(0)}}@media(prefers-reduced-motion:reduce){.fp-secure-card-back{animation:none}}
         `);page.append(compact);
         function promo(){
@@ -2357,12 +2358,12 @@
                 for(const card of cards.length?cards:[null]){
                 const preview=element('section',null,'fp-card-preview fp-realistic-card');
                 const top=element('div',null,'fp-card-preview-top');
-                const mark=document.createElement('img');mark.src='assets/branding/famipay-mark.svg';mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';top.append(mark,element('small',translateText('Virtual Card'),'fp-card-type-label'));
+                const mark=document.createElement('img');mark.src='assets/branding/famipay-mark.svg';mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';const brand=element('div',null,'fp-landscape-brand');brand.append(mark,personalValue('strong','famipay.'));top.append(brand,element('small',translateText('Virtual'),'fp-card-type-label'));
                 const chip=element('span',null,'fp-realistic-chip');chip.setAttribute('aria-hidden','true');
                 const number=element('strong',card?.masked_number||'••••  ••••  ••••  ••••','fp-card-number');
                 const bottom=element('div',null,'fp-card-preview-bottom');
                 const name=element('div',null,'fp-realistic-holder');name.append(element('small',translateText('Cardholder')),element('strong',holder()||translateText('Cardholder')));
-                bottom.append(name,networkLogo(network));preview.append(top,number,bottom);rail.append(preview);}
+                const numberField=element('div',null,'fp-landscape-number');numberField.append(element('small',translateText('Card number')),number);const meta=element('div',null,'fp-landscape-meta');for(const [label,value] of [['Expiry date','•• / ••'],['CVV/CVC','•••']]){const field=element('div');field.append(element('small',translateText(label)),element('strong',value));meta.append(field);}bottom.append(name,networkLogo(network));preview.append(top,numberField,meta,bottom);rail.append(preview);}
                 content.append(rail);
                 if(cards.length>1){
                     const dots=element('div',null,'fp-owned-card-dots');
