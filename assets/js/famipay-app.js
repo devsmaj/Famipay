@@ -5040,18 +5040,64 @@
             balanceBottom.append(addMoney);
             balance.append(balanceTop, balanceBottom);
             dashboard.append(balance);
-            const refreshBalance = () => window.Famina?.api?.('/wallet', {method:'GET', background:true}).then(wallet => {
-                if (!balance.isConnected || wallet?.sandbox !== true ||
-                    !Number.isSafeInteger(Number(wallet.available))) return;
-                availableBalance = Number(wallet.available);
-                balanceStatus.textContent = translateText('Sandbox wallet');
-                updateBalance();
-            }).catch(() => {
-                if (balance.isConnected) balanceStatus.textContent = translateText('Sandbox balance is unavailable. Try again.');
-            });
-            refreshDashboardBalance = refreshBalance;
-            refreshBalance();
-            main.append(masthead, dashboard);
+            const refreshBanner = element('section', null, 'fp-dashboard-refresh-error');
+            refreshBanner.setAttribute('role', 'status');
+            refreshBanner.setAttribute('aria-live', 'polite');
+            const refreshMessage = element('span', translateText('Unable to load account data. Please try again.'));
+            const retryRefresh = element('button', translateText('Retry'));
+            retryRefresh.type = 'button';
+            refreshBanner.append(refreshMessage, retryRefresh);
+            const refreshSpinner = element('div', null, 'fp-dashboard-refresh-spinner');
+            refreshSpinner.setAttribute('role', 'status');
+            refreshSpinner.setAttribute('aria-label', translateText('Refreshing account data'));
+            refreshSpinner.append(element('span', null, 'fp-dashboard-refresh-spinner-ring'));
+            const recentHeading = element('div', null, 'fp-shortcut-heading');
+            const recentAll = element('button', translateText('View All'));
+            recentAll.onclick = () => navigate('transaction-history');
+            recentHeading.append(element('span', translateText('Recent transactions')), recentAll);
+            const recentList = element('div', null, 'fp-shortcut-reward');
+            const renderRecentTransactions = rows => {
+                recentList.replaceChildren();
+                if (!rows.length) recentList.append(element('p', translateText('No transactions yet.')));
+                rows.slice(0, 5).forEach(t => {
+                    const row = element('div', null, 'fp-shortcut-heading');
+                    const incoming = ['received', 'deposit'].includes(t.direction);
+                    const label = element('span', String(t.counterparty_name || t.recipient || t.service || ''));
+                    const value = element('strong', (incoming ? '+' : '−') + Number(t.amount).toLocaleString() + ' FCFA');
+                    value.style.color = incoming ? '#008653' : '#18342f';
+                    row.append(label, value);
+                    recentList.append(row);
+                });
+            };
+            let refreshInFlight = null;
+            const refreshDashboardData = ({showSpinner = false} = {}) => {
+                if (refreshInFlight) return refreshInFlight;
+                if (showSpinner) refreshSpinner.classList.add('is-visible');
+                refreshBanner.classList.remove('is-visible');
+                refreshInFlight = Promise.resolve().then(() => Promise.all([
+                    window.Famina.api('/wallet', {method:'GET', background:true}),
+                    window.Famina.api('/transactions', {method:'GET', background:true}),
+                ])).then(([wallet, rows]) => {
+                    if (!balance.isConnected) return;
+                    if (wallet?.sandbox !== true || !Number.isSafeInteger(Number(wallet.available)) || !Array.isArray(rows))
+                        throw new Error('Invalid account data response.');
+                    availableBalance = Number(wallet.available);
+                    balanceStatus.textContent = translateText('Sandbox wallet');
+                    updateBalance();
+                    renderRecentTransactions(rows);
+                }).catch(() => {
+                    if (!balance.isConnected) return;
+                    balanceStatus.textContent = translateText('Sandbox balance is unavailable. Try again.');
+                    refreshBanner.classList.add('is-visible');
+                }).finally(() => {
+                    refreshSpinner.classList.remove('is-visible');
+                    refreshInFlight = null;
+                });
+                return refreshInFlight;
+            };
+            retryRefresh.onclick = () => refreshDashboardData({showSpinner:true});
+            refreshDashboardBalance = () => refreshDashboardData();
+            main.append(refreshSpinner, refreshBanner, masthead, dashboard);
             const available = ["send-money","receive-money","mobile-money","bank-transfer","withdraw","qr-payment","airtime","mobile-data","pay-bills","restaurants","online-shop","agriculture"].filter(id=>byId[id]);
             const labels = {'send-money':'Send','receive-money':'Receive','mobile-data':'Data','qr-payment':'QR Pay','online-shop':'Shop'};
             const defaults = ['send-money','receive-money','mobile-money','airtime','mobile-data','pay-bills','qr-payment'];
@@ -5064,9 +5110,21 @@
             const tile=(grid,id,action,mark)=>{ const btn=element('button',null,'fp-premium-service');btn.type='button';btn.append(dashboardServiceIcon(id),element('span',translateText(labels[id]||byId[id]?.title||'More')));if(mark)btn.append(element('b',mark,'fp-shortcut-mark'));applySolidServiceCard(btn);btn.onclick=action;grid.append(btn); };
             const draw=()=>{area.replaceChildren();const head=element('div',null,'fp-shortcut-heading');const edit=element('button',translateText('Edit'));edit.onclick=manage;head.append(element('span',translateText('Services')),edit);area.append(head);const grid=element('div',null,'fp-premium-service-grid');selected.forEach(id=>tile(grid,id,()=>navigate(id)));tile(grid,'more',()=>navigate('express-home'));area.append(grid);
             const rewards=element('div',null,'fp-shortcut-heading');rewards.append(element('span',translateText('Rewards')));area.append(rewards);const rewardGrid=element('div',null,'fp-shortcut-rewards');['Cashback','Referrals'].forEach(label=>{const box=element('div',null,'fp-shortcut-reward');box.append(element('span',translateText(label)),element('strong','0 FCFA'));applySolidServiceCard(box);rewardGrid.append(box);});area.append(rewardGrid);
-            const recent=element('div',null,'fp-shortcut-heading');const all=element('button',translateText('View All'));all.onclick=()=>navigate('transaction-history');recent.append(element('span',translateText('Recent transactions')),all);area.append(recent);const list=element('div',null,'fp-shortcut-reward');area.append(list);list.append(element('p',translateText('Loading transactions…')));Promise.resolve().then(()=>window.Famina.api('/transactions',{method:'GET'})).then(rows=>{if(!Array.isArray(rows))throw Error();list.replaceChildren();if(!rows.length)list.append(element('p',translateText('No transactions yet.')));rows.slice(0,5).forEach(t=>{const row=element('div',null,'fp-shortcut-heading');const incoming=['received','deposit'].includes(t.direction);const label=element('span',String(t.counterparty_name||t.recipient||t.service||''));const value=element('strong',(incoming?'+':'−')+Number(t.amount).toLocaleString()+' FCFA');value.style.color=incoming?'#008653':'#18342f';row.append(label,value);list.append(row);});}).catch(()=>list.replaceChildren(element('p',translateText('Transactions unavailable'))));};
+            area.append(recentHeading, recentList);};
             function manage(){let draft=[...selected];const paint=()=>{area.replaceChildren();area.append(element('h2',translateText('Manage shortcuts')));const grid=element('div',null,'fp-premium-service-grid');draft.forEach(id=>tile(grid,id,()=>{draft=draft.filter(x=>x!==id);paint();},'−'));area.append(grid,element('p',translateText(draft.length>=7?'Remove some items to add new ones to shortcuts':'Available services')));const other=element('div',null,'fp-premium-service-grid');available.filter(id=>!draft.includes(id)).forEach(id=>tile(other,id,()=>{if(draft.length<7){draft.push(id);paint();}},'+'));area.append(other);const actions=element('div',null,'fp-shortcut-heading');const cancel=element('button',translateText('Cancel'));cancel.onclick=draw;const save=element('button',translateText('Save'));save.onclick=()=>{selected=draft;try{if(key)localStorage.setItem(key,JSON.stringify(selected));}catch{}draw();};actions.append(cancel,save);area.append(actions);};paint();}
             draw();
+            let pullStartY = null;
+            main.addEventListener('touchstart', event => {
+                if (screenId !== 'home' || !window.Capacitor?.isNativePlatform?.() || window.scrollY > 0 || event.touches.length !== 1) return;
+                pullStartY = event.touches[0].clientY;
+            }, {passive:true});
+            main.addEventListener('touchend', event => {
+                if (pullStartY === null || !event.changedTouches.length) return;
+                const distance = event.changedTouches[0].clientY - pullStartY;
+                pullStartY = null;
+                if (distance >= 64 && window.scrollY <= 2) refreshDashboardData({showSpinner:true});
+            }, {passive:true});
+            refreshDashboardData();
         } else if (screenId === 'home') {
             main.append(buildHeader());
             const walletHeader = element('section', null, 'fp-wallet-overview');
