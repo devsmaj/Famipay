@@ -1585,7 +1585,10 @@ function createApp({
         "test_phone_required", "permission_denied", "rate_limited", "balance_insufficient",
         "recipient_invalid", "provider_insufficient_funds", "provider_unavailable", "resource_missing",
       ]);
-      if (error?.submissionNotSent === true || definitiveProviderRejections.has(error?.code)) {
+      // Only a definitive rejection during submission can release the reservation.
+      // Errors during registration or verification may follow an accepted payout.
+      const declined = Number(error?.status) === 402 && error?.code === "provider_declined";
+      if (stage === "provider_submission" && (error?.submissionNotSent === true || declined || definitiveProviderRejections.has(error?.code))) {
         try {
           const rejected = await db.rpc("famipay_sandbox_reject_submission", {
             p_payment_id: payment.id,
