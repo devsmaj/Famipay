@@ -59,7 +59,9 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
   await page.evaluate(l=>i18n.setLanguage(l),locale);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,locale+'/'+width);
   const geometry=await page.locator('.fp-card-preview').evaluate(card=>{const b=card.getBoundingClientRect();return{ratio:b.width/b.height,overflow:card.scrollWidth>card.clientWidth+1};});
-  assert(geometry.ratio>1.2&&geometry.ratio<2.6,JSON.stringify(geometry));assert.equal(geometry.overflow,false);
+  // The Signature card redesign is portrait; retain a broad ratio guard for
+  // both the existing landscape card and the new premium portrait card.
+  assert(geometry.ratio>0.7&&geometry.ratio<2.6,JSON.stringify(geometry));assert.equal(geometry.overflow,false);
  }
  await page.goto(origin+'/famipay-app.html?user=bob&login=1#my-cards');await page.locator('.fp-card-preview').waitFor();
  assert.equal(await page.locator('.fp-realistic-holder strong').textContent(),'Bob');
