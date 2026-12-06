@@ -1922,13 +1922,24 @@
     function renderCardsPage(page) {
         page.classList.add('fp-cards-redesign');
         const header = element('div',null,'fp-card-header');
-        const heading=element('div',null,'fp-card-heading'); heading.append(element('h1',translateText('Cards'))); header.append(heading);
+        
         const createCard = element('button',translateText('Create new card'),'fp-card-create');
         createCard.type='button'; createCard.onclick=()=>showDetail('apply');
-        const help=element('button',null,'fp-card-help');help.type='button';help.setAttribute('aria-label','Card help');help.append(svgIcon('help'));help.onclick=()=>showDetail('help');header.append(help);
+        header.append(createCard);
         createCard.textContent=translateText('New card');
         let promoTimer;
         const theme=element('style',`
+          .fp-cards-redesign .fp-card-header:not([hidden]){display:flex!important;justify-content:flex-end!important;align-items:center!important}
+          .fp-cards-redesign .fp-card-body .fp-card-toolbar{justify-content:center!important}
+          .fp-cards-redesign .fp-owned-card-rail{max-width:210px!important;margin-inline:auto!important}
+          .fp-cards-redesign .fp-owned-card-rail>.fp-card-preview.fp-realistic-card{height:263px!important;min-height:263px!important;border-radius:20px!important;background:radial-gradient(ellipse at 95% 95%,#e5f4e9 0%,#87b7a4 27%,#2b7462 57%,#12382f 100%)!important;padding:18px!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;color:white!important}
+          .fp-cards-redesign .fp-owned-card-rail .fp-card-number{font-size:13px!important;letter-spacing:1px!important;white-space:nowrap!important;margin-top:auto!important;margin-bottom:20px!important}
+          .fp-cards-redesign .fp-owned-card-rail .fp-realistic-holder strong{font-size:10px!important}
+          .fp-cards-redesign .fp-owned-card-rail .fp-card-preview-bottom{gap:5px!important}
+          .fp-cards-redesign .fp-card-body>.fp-card-status{justify-content:center!important;text-align:center!important;gap:10px!important;border:0!important}
+          .fp-cards-redesign .fp-card-status .fp-card-amount-line{justify-content:center!important}
+          .fp-cards-redesign .fp-card-body .fp-card-status strong{font-size:32px!important}
+
           .fp-cards-redesign .fp-card-tabs{display:flex!important;width:auto!important;gap:6px!important;margin:0!important}
           .fp-cards-redesign .fp-card-tabs .fp-card-tab{width:68px!important;min-width:0!important;height:36px!important;min-height:0!important;padding:5px 10px!important;border-radius:20px!important}
           .fp-cards-redesign .fp-card-tab svg,.fp-cards-redesign .fp-card-tab img{max-width:42px!important;max-height:22px!important}
@@ -2290,7 +2301,7 @@
                     choice.type='button';choice.setAttribute('aria-pressed',String(network===value));
                     choice.onclick=()=>{network=value;draw();};choices.append(choice);
                 });
-                const toolbar=element('div',null,'fp-card-toolbar');toolbar.append(choices,createCard);content.append(toolbar);
+                const toolbar=element('div',null,'fp-card-toolbar');toolbar.append(choices);content._networkToolbar=toolbar;
                 const rail=element('div',null,'fp-owned-card-rail');
                 const cards=networkCards(), chosen=selectedCard();
                 for(const card of cards.length?cards:[null]){
@@ -2323,7 +2334,7 @@
                 createCard.hidden=true;
                 const offer=element('div',null,'fp-clean-card-offer');
                 const apply=element('button',translateText('Create '+brand),'fp-card-submit');apply.type='button';apply.disabled=issuanceBlocked;apply.onclick=()=>showDetail('apply');offer.append(apply);
-                content.append(offer,promo());return;
+                createCard.hidden=false;content.append(offer,content._networkToolbar);return;
             }
             createCard.hidden=false;
             const status=element('div',null,'fp-card-status');
@@ -2356,7 +2367,7 @@
                 item.append(badge,element('span',translateText(label)));
                 item.onclick=()=>{showDetail(id);};grid.append(item);
             });
-            content.append(grid,promo());
+            content.append(grid);if(type==='virtual')content.append(content._networkToolbar);
         }
         page.append(header,content);draw();refreshCards();
     }
