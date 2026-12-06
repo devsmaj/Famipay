@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         getBridge().getWebView().setWebChromeClient(new TrustedWebChromeClient(getBridge()));
         deviceLock = new DeviceLockController(this);
         deviceLock.start();
+        applyStatusBarAppearance();
     }
 
     @Override public void onPause() {
@@ -25,6 +26,24 @@ public class MainActivity extends BridgeActivity {
     @Override public void onResume() {
         super.onResume();
         if (deviceLock != null) deviceLock.resume();
+        applyStatusBarAppearance();
+    }
+
+    private void applyStatusBarAppearance() {
+        android.view.Window window = getWindow();
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
+                | android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.setStatusBarColor(android.graphics.Color.rgb(246,246,246));
+        androidx.core.view.WindowInsetsControllerCompat controller =
+                androidx.core.view.WindowCompat.getInsetsController(window, window.getDecorView());
+        controller.show(androidx.core.view.WindowInsetsCompat.Type.statusBars());
+        controller.setAppearanceLightStatusBars(true);
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyStatusBarAppearance();
     }
 
     @Override protected void onNewIntent(Intent intent) {
