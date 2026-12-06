@@ -2345,7 +2345,9 @@
     "· Chad · XAF": "· تشاد · XAF",
     "Transfer sandbox wallet funds to another FAMIPAY customer.": "حوّل أموال المحفظة التجريبية إلى عميل FAMIPAY آخر.",
     "Camera QR scanner": "ماسح رمز الاستجابة السريعة بالكاميرا",
-    "Received payments": "الدفعات المستلمة"
+    "Received payments": "الدفعات المستلمة",
+    "Unable to load account data. Please try again.": "تعذر تحميل بيانات الحساب. يُرجى المحاولة مرة أخرى.",
+    "Refreshing account data": "جارٍ تحديث بيانات الحساب"
   },
   "preserved": [
     "FA-MINNA Express",

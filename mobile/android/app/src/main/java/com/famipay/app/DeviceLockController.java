@@ -48,10 +48,19 @@ final class DeviceLockController {
         cover.setBackgroundColor(Color.rgb(245,246,245));
         cover.setClickable(true);
         cover.setFocusableInTouchMode(true);
-        android.widget.ImageView brand = new android.widget.ImageView(activity);
-        brand.setImageResource(activity.getApplicationInfo().icon);
+        View brand = new View(activity) {
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                super.onDraw(canvas);
+                canvas.save(); canvas.scale(getWidth()/60f,getHeight()/64f);
+                android.graphics.Paint paint = new android.graphics.Paint(3);
+                paint.setShader(new android.graphics.LinearGradient(0,0,60,64,new int[]{0xff26c456,0xff007139,0xff004c36},new float[]{0f,.6f,1f},android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawPath(androidx.core.graphics.PathParser.createPathFromPathData("M10 40C12 26 16 19 28 17L51 13C49 22 46 25 39 26L27 28C18 29 13 33 10 40ZM10 52C11 39 16 31 28 30L45 28C44 35 41 38 35 38H26C18 38 13 43 10 52Z"),paint);
+                paint.setShader(new android.graphics.LinearGradient(0,0,60,64,0xff9bff9d,0xff1acb56,android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawPath(androidx.core.graphics.PathParser.createPathFromPathData("M11 52C14 44 19 40 27 40H35C32 48 27 52 20 52Z"),paint);
+                canvas.restore();
+            }
+        };
         brand.setContentDescription("FAMIPAY");
-        brand.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         cover.addView(brand,new LinearLayout.LayoutParams(dp(58),dp(58)));
         View spacer = new View(activity);
         cover.addView(spacer,new LinearLayout.LayoutParams(-1,0,1));

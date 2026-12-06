@@ -16,7 +16,7 @@
     overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#f5faf7;font-family:system-ui,sans-serif;color:#123d32;';
     const card = document.createElement('form');
     card.style.cssText = 'width:min(100%,390px);box-sizing:border-box;background:#fff;border-radius:24px;padding:30px 24px;box-shadow:0 18px 60px rgba(0,0,0,.12);text-align:center;';
-    const brand = document.createElement('div'); const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='FAMIPAY';logo.style.cssText='width:52px;height:52px;vertical-align:middle;margin-right:10px';brand.append(logo,document.createTextNode('FAMIPAY')); brand.style.cssText='font-size:25px;font-weight:800;letter-spacing:.04em;color:#087c55;';
+    const brand = document.createElement('div'); const logo=document.createElement('img');logo.src=isNative?'data:image/svg+xml,'+encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 60 64\" role=\"img\" aria-labelledby=\"title\"><title id=\"title\">FAMIPAY</title><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#26c456\"/><stop offset=\".6\" stop-color=\"#007139\"/><stop offset=\"1\" stop-color=\"#004c36\"/></linearGradient><linearGradient id=\"leaf\" x2=\"1\" y2=\"1\"><stop stop-color=\"#9bff9d\"/><stop offset=\"1\" stop-color=\"#1acb56\"/></linearGradient></defs><path d=\"M10 40C12 26 16 19 28 17L51 13C49 22 46 25 39 26L27 28C18 29 13 33 10 40ZM10 52C11 39 16 31 28 30L45 28C44 35 41 38 35 38H26C18 38 13 43 10 52Z\" fill=\"url(#g)\"/><path d=\"M11 52C14 44 19 40 27 40H35C32 48 27 52 20 52Z\" fill=\"url(#leaf)\"/></svg>"):'assets/branding/famipay-mark.svg';logo.alt='FAMIPAY';logo.style.cssText='width:52px;height:52px;vertical-align:middle;margin-right:10px';brand.append(logo,document.createTextNode('FAMIPAY')); brand.style.cssText='font-size:25px;font-weight:800;letter-spacing:.04em;color:#087c55;';
     const title = document.createElement('h1'); title.id='famina-lock-title'; title.textContent='Enter Payment PIN'; title.style.cssText='font-size:24px;margin:22px 0 8px;';
     const hint = document.createElement('p'); hint.textContent='Enter your six-digit FAMIPAY payment PIN to unlock your account.'; hint.style.cssText='color:#6b7b75;line-height:1.5;margin:0 0 22px;';
     const input = document.createElement('input'); input.id='famina-unlock-pin'; input.type='password'; input.inputMode='numeric'; input.autocomplete='off'; input.maxLength=6; input.pattern='[0-9]{6}'; input.placeholder='••••••'; input.setAttribute('aria-label','Six-digit FAMIPAY PIN'); input.required=true;
@@ -58,6 +58,18 @@
       keypad.append(k);
     }
     button.disabled=true;
+    if (isNative) {
+      overlay.style.background='#f5f5f5';
+      card.style.boxShadow='none';
+      card.style.background='transparent';
+      card.style.padding='18px 12px';
+      overlay.animate([{transform:'translateX(-100%)'},{transform:'translateX(0)'}],{duration:260,easing:'ease-out'});
+      for (const key of keypad.children) {
+        key.addEventListener('pointerdown',()=>{key.style.background='#dcefe5';key.style.transform='scale(.95)';});
+        const reset=()=>{key.style.background='#fff';key.style.transform='';};
+        key.addEventListener('pointerup',reset);key.addEventListener('pointercancel',reset);key.addEventListener('pointerleave',reset);
+      }
+    }
     card.append(brand,title,hint,input,keypad,button,status); overlay.append(card); document.body.append(overlay);
     window.i18n?.updatePageTranslations();
     if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error));
