@@ -5072,8 +5072,10 @@
             let refreshInFlight = null;
             const refreshDashboardData = ({showSpinner = false} = {}) => {
                 if (refreshInFlight) return refreshInFlight;
-                if (showSpinner) refreshSpinner.classList.add('is-visible');
-                refreshBanner.classList.remove('is-visible');
+                if (showSpinner) {
+                    refreshSpinner.classList.add('is-visible');
+                    refreshBanner.classList.remove('is-visible');
+                }
                 refreshInFlight = Promise.resolve().then(() => Promise.all([
                     window.Famina.api('/wallet', {method:'GET', background:true}),
                     window.Famina.api('/transactions', {method:'GET', background:true}),
@@ -5081,6 +5083,7 @@
                     if (!balance.isConnected) return;
                     if (wallet?.sandbox !== true || !Number.isSafeInteger(Number(wallet.available)) || !Array.isArray(rows))
                         throw new Error('Invalid account data response.');
+                    refreshBanner.classList.remove('is-visible');
                     availableBalance = Number(wallet.available);
                     balanceStatus.textContent = translateText('Sandbox wallet');
                     updateBalance();
