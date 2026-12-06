@@ -9,6 +9,8 @@ import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeWebChromeClient;
 
 final class TrustedWebChromeClient extends BridgeWebChromeClient {
+    private boolean choosingFile;
+    boolean isChoosingFile() { return choosingFile; }
     TrustedWebChromeClient(Bridge bridge) {
         super(bridge);
     }
@@ -46,6 +48,17 @@ final class TrustedWebChromeClient extends BridgeWebChromeClient {
             callback.onReceiveValue(null);
             return true;
         }
-        return super.onShowFileChooser(view, callback, params);
+        choosingFile = true;
+        try {
+            boolean handled = super.onShowFileChooser(view, result -> {
+                choosingFile = false;
+                callback.onReceiveValue(result);
+            }, params);
+            if (!handled) choosingFile = false;
+            return handled;
+        } catch (RuntimeException error) {
+            choosingFile = false;
+            throw error;
+        }
     }
 }
