@@ -528,6 +528,16 @@
     function addBottomNavigation() {
         bottom.setAttribute('aria-label', 'Private application navigation');
         tabRoutes.forEach((id, index) => {
+            if (index === 2 && role === 'customer' && byId['qr-payment']) {
+                const scan = element('a', null, 'fp-tab fp-tab-scan');
+                scan.href = '#qr-payment';
+                scan.setAttribute('aria-label', translateText('Scan'));
+                scan.title = translateText('Scan');
+                const scanIcon = element('span', null, 'fp-tab-icon');
+                scanIcon.append(svgIcon('scan'));
+                scan.append(scanIcon, element('span', 'Scan', 'fp-tab-label'));
+                bottom.append(scan);
+            }
             const link = element('a', null, 'fp-tab');
             link.href = `#${id}`;
             link.dataset.fpTab = String(index);
@@ -5103,11 +5113,11 @@
             main.append(refreshSpinner, refreshBanner, masthead, dashboard);
             const available = ["send-money","receive-money","mobile-money","bank-transfer","withdraw","qr-payment","airtime","mobile-data","pay-bills","restaurants","online-shop","agriculture"].filter(id=>byId[id]);
             const labels = {'send-money':'Send','receive-money':'Receive','mobile-data':'Data','qr-payment':'QR Pay','online-shop':'Shop'};
-            const defaults = ['send-money','receive-money','mobile-money','airtime','mobile-data','pay-bills','qr-payment'];
+            const defaults = ['send-money','receive-money','mobile-money','airtime','mobile-data','pay-bills','online-shop'];
             const account = window.Famina?.user?.id;
             const key = account ? 'famipay-shortcuts:'+account : null;
             let selected = defaults.filter(id=>available.includes(id));
-            try { const saved=key && JSON.parse(localStorage.getItem(key)); if(Array.isArray(saved)) selected=[...new Set(saved)].filter(id=>available.includes(id)).slice(0,7); } catch {}
+            try { const saved=key && JSON.parse(localStorage.getItem(key)); if(Array.isArray(saved)) selected=[...new Set(saved.map(id=>id==='qr-payment'?'online-shop':id))].filter(id=>available.includes(id)).slice(0,7); } catch {}
             const area=element('section',null,'fp-shortcut-area');
             main.append(area);
             const tile=(grid,id,action,mark)=>{ const btn=element('button',null,'fp-premium-service');btn.type='button';btn.append(dashboardServiceIcon(id),element('span',translateText(labels[id]||byId[id]?.title||'More')));if(mark)btn.append(element('b',mark,'fp-shortcut-mark'));applySolidServiceCard(btn);btn.onclick=action;grid.append(btn); };
