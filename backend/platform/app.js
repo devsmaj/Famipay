@@ -1357,14 +1357,29 @@ function createApp({
     });
   }));
   app.get("/api/transactions", role("customer"), run(async (req, res) => {
-    const [rows, transfers] = await Promise.all([
+    let [rows, transfers] = await Promise.all([
       db.rows("famipay_payment_intents",
-        "select=id,direction,service,operator,recipient,amount,fee,famipay_fee,provider_fee,balance_before,balance_after,currency,status,provider_reference,client_reference,environment,created_at&user_id=eq." +
+        "select=id,user_id,direction,service,operator,recipient,amount,fee,famipay_fee,provider_fee,balance_before,balance_after,currency,status,provider_reference,provider_operation_id,client_reference,environment,created_at&user_id=eq." +
         uuid(req.user.id) + "&direction=in.(deposit,withdrawal)&order=created_at.desc&limit=50", null, true),
       db.rpc("famipay_sandbox_transfer_history", {
         p_user: req.user.id,
       }, null, true),
     ]);
+    // Refresh provider-backed pending rows before returning transaction history.
+    // This prevents a completed/declined payout from remaining stale in the UI.
+    rows = await Promise.all(rows.map(async row => {
+      if (!sandboxPaymentsEnabled || !row.provider_operation_id ||
+          !["pending", "processing", "requires_otp", "reconciliation_required"].includes(row.status)) return row;
+      try {
+        return await refreshProviderPayment({ ...row, user_id: req.user.id });
+      } catch (error) {
+        console.warn("Mobile money history status refresh failed", {
+          paymentId: /^[0-9a-f-]{36}$/i.test(row.id || "") ? row.id : undefined,
+          status: Number(error?.status) || 500,
+        });
+        return row;
+      }
+    }));
     const payments = rows.map(row => ({
       ...row,
       fee: row.famipay_fee ?? row.fee,
