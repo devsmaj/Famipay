@@ -6,27 +6,41 @@ import android.os.Bundle;
 
 public class MainActivity extends BridgeActivity {
     DeviceLockController deviceLock;
+    private TrustedWebChromeClient trustedChrome;
+    private boolean pickerPause;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FamipayDeviceLockPlugin.class);
         registerPlugin(FamipayRuntimePlugin.class);
         registerPlugin(FamipayContactsPlugin.class);
         super.onCreate(savedInstanceState);
-        getBridge().getWebView().setWebChromeClient(new TrustedWebChromeClient(getBridge()));
+        trustedChrome = new TrustedWebChromeClient(getBridge());
+        getBridge().getWebView().setWebChromeClient(trustedChrome);
         deviceLock = new DeviceLockController(this);
         deviceLock.start();
         applyStatusBarAppearance();
     }
 
     @Override public void onPause() {
-        if (deviceLock != null) deviceLock.pause();
+        pickerPause = trustedChrome != null && trustedChrome.isChoosingFile();
+        if (deviceLock != null && !pickerPause) deviceLock.pause();
         super.onPause();
     }
 
     @Override public void onResume() {
         super.onResume();
-        if (deviceLock != null) deviceLock.resume();
+        android.app.KeyguardManager keyguard = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (deviceLock != null) {
+            if (pickerPause && keyguard != null && keyguard.isDeviceLocked()) deviceLock.pause();
+            deviceLock.resume();
+        }
+        pickerPause = false;
         applyStatusBarAppearance();
+    }
+
+    @Override public void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (deviceLock != null && (trustedChrome == null || !trustedChrome.isChoosingFile())) deviceLock.pause();
     }
 
     private void applyStatusBarAppearance() {
