@@ -2358,7 +2358,7 @@
                 for(const card of cards.length?cards:[null]){
                 const preview=element('section',null,'fp-card-preview fp-realistic-card');
                 const top=element('div',null,'fp-card-preview-top');
-                const mark=document.createElement('img');mark.src='assets/branding/famipay-mark.svg';mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';const brand=element('div',null,'fp-landscape-brand');brand.append(mark,element('strong','famipay.'));top.append(brand,element('small',translateText('Virtual'),'fp-card-type-label'));
+                const mark=document.createElement('img');mark.src='assets/branding/famipay-mark.svg';mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';const brand=element('div',null,'fp-landscape-brand');brand.append(mark,personalValue('strong','famipay.'));top.append(brand,element('small',translateText('Virtual'),'fp-card-type-label'));
                 const chip=element('span',null,'fp-realistic-chip');chip.setAttribute('aria-hidden','true');
                 const number=element('strong',card?.masked_number||'••••  ••••  ••••  ••••','fp-card-number');
                 const bottom=element('div',null,'fp-card-preview-bottom');
