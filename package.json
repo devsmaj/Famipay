@@ -8,6 +8,7 @@
     "build:locales": "node scripts/build-locales.cjs",
     "build:vendor": "node scripts/build-vendor.cjs",
     "test:navigation": "node scripts/navigation-smoke.cjs",
-    "test:stability": "node scripts/stability-smoke.cjs"
+    "test:stability": "node scripts/stability-smoke.cjs",
+    "dev:web": "node scripts/dev-web.cjs"
   }
 }

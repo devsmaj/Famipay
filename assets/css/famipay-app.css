@@ -2774,7 +2774,7 @@ body.fp-app .app:has(.fp-all-services) :is(.bottom-nav,.bottomnav,.nav-bottom,.f
 .fp-cards-redesign .fp-card-header{padding:20px 18px 12px}
 .fp-cards-redesign .fp-card-header h1{font-size:25px;letter-spacing:-.7px}
 .fp-cards-redesign .fp-card-body{max-width:520px;margin-inline:auto;padding:0 16px}
-.fp-cards-redesign .fp-card-body>section:not(.fp-card-detail):not(.fp-card-preview){background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px),radial-gradient(ellipse at 90% 5%,#306e59,transparent 65%),linear-gradient(125deg,#101713,#071d15)!important;background-size:29px 29px,29px 29px,100% 100%,100% 100%!important;aspect-ratio:1.65;box-sizing:border-box;border:1px solid #395a49;box-shadow:0 15px 24px #143a2422!important;border-radius:22px!important}
+.fp-cards-redesign .fp-card-body>section:not(.fp-card-detail):not(.fp-card-preview):not(.fp-card-recent){background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px),radial-gradient(ellipse at 90% 5%,#306e59,transparent 65%),linear-gradient(125deg,#101713,#071d15)!important;background-size:29px 29px,29px 29px,100% 100%,100% 100%!important;aspect-ratio:1.65;box-sizing:border-box;border:1px solid #395a49;box-shadow:0 15px 24px #143a2422!important;border-radius:22px!important}
 .fp-cards-redesign .fp-card-tabs{border-radius:14px;background:#e5ece7;margin-bottom:12px}
 .fp-cards-redesign .fp-card-tab{padding:10px 4px;font-size:13px}
 .fp-cards-redesign .fp-card-request,.fp-cards-redesign .fp-card-submit{background:#087d48;border-radius:13px;padding:13px;font-size:14px}
