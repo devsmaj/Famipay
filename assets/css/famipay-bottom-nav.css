@@ -156,6 +156,20 @@ body.fp-app .app .bottom .fp-tab-scan .fp-tab-label {
         transform: translateY(-5px) scale(1.09);
         box-shadow: 0 0 0 7px #00a87919, 0 12px 24px #00865f50;
     }
+    body.fp-app .app .bottom:has(.fp-tab-scan) .fp-tab:not(.fp-tab-scan):hover {
+        background: #e4f4eb !important;
+        color: #008363 !important;
+    }
+}
+body.fp-app .app .bottom:has(.fp-tab-scan) .fp-tab:not(.fp-tab-scan) {
+    background: transparent !important;
+    color: #637789 !important;
+    font-weight: 400 !important;
+    transition: background .2s, color .2s;
+}
+body.fp-app .app .bottom:has(.fp-tab-scan) .fp-tab:not(.fp-tab-scan):active {
+    background: #e4f4eb !important;
+    color: #008363 !important;
 }
 body.fp-app .app .bottom .fp-tab-scan:focus-visible .fp-tab-icon {
     outline: 3px solid #007454;
@@ -166,8 +180,18 @@ body.fp-app .app .bottom .fp-tab-scan:active .fp-tab-icon {
     transform: scale(.88);
     box-shadow: 0 0 0 9px #00a87926;
 }
+body.fp-app .app .bottom .fp-tab-scan.fp-scan-pulse .fp-tab-icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid #00a879;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: fpScanRipple .4s ease-out forwards;
+}
+@keyframes fpScanRipple { to { transform: scale(1.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
     body.fp-app .app .bottom .fp-tab-scan .fp-tab-icon { transition: none; }
     body.fp-app .app .bottom .fp-tab-scan:is(:hover, :active, :focus-visible) .fp-tab-icon { transform: none; }
-}
+    body.fp-app .app .bottom .fp-tab-scan.fp-scan-pulse .fp-tab-icon::after { animation: none; display: none; }
 }
