@@ -65,6 +65,50 @@
             }
             const adminRequested = new URLSearchParams(location.search).get('role') === 'admin';
             const customerViewRole = role => role === 'admin' ? 'customer' : mapRole(role);
+            const nativeFirebase = window.Capacitor?.isNativePlatform?.() && window.FaminaNativeFirebaseAuth;
+            let nativeRecoveryStarted = false;
+            function startNativeRecovery() {
+                if (nativeRecoveryStarted) return;
+                nativeRecoveryStarted = true;
+                if (title) title.textContent = 'Restoring your account securely';
+                if (message) message.textContent = 'FAMIPAY will reopen your account after your session is verified.';
+                if (spinner) spinner.hidden = false;
+                if (retry) { retry.hidden = true; retry.onclick = null; }
+                app.setAttribute('aria-busy', 'true');
+                let active = true, recovering = false, timer = null;
+                const stop = () => {
+                    active = false;
+                    if (timer) clearTimeout(timer);
+                    window.removeEventListener('online', wake);
+                    window.removeEventListener('famina-auth-updated', wake);
+                };
+                const renderVerifiedUser = async () => {
+                    const user = window.Famina.user;
+                    if (!user) return false;
+                    stop();
+                    if (!user.onboarding_complete) { setRedirect('famipay-onboarding.html'); return true; }
+                    try { await renderApp(customerViewRole(user.role)); finish(); app.removeAttribute('aria-busy'); }
+                    catch (error) { showError(error?.message || 'Unable to open your account. Please try again.'); }
+                    return true;
+                };
+                const redirectSignedOut = () => {
+                    if (window.Famina.authState !== 'unauthenticated') return false;
+                    stop(); setRedirect('login.html'); return true;
+                };
+                const attempt = async () => {
+                    if (!active || recovering) return;
+                    if (await renderVerifiedUser() || redirectSignedOut()) return;
+                    recovering = true;
+                    try { await window.Famina.retryAuth?.(); } catch (_) {}
+                    recovering = false;
+                    if (!active || await renderVerifiedUser() || redirectSignedOut()) return;
+                    timer = setTimeout(() => attempt().catch(error => { stop(); showError(error?.message || 'Unable to restore your account.'); }), 12000);
+                };
+                function wake() { if (timer) { clearTimeout(timer); timer = null; } attempt().catch(error => { stop(); showError(error?.message || 'Unable to restore your account.'); }); }
+                window.addEventListener('online', wake);
+                window.addEventListener('famina-auth-updated', wake);
+                attempt().catch(error => { stop(); showError(error?.message || 'Unable to restore your account.'); });
+            }
             if (adminRequested) {
                 try {
                     await Promise.race([window.Famina.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Account verification timed out.')), 20000))]);
@@ -85,8 +129,25 @@
             }
             const cachedUser = window.FaminaSession?.user?.() || null;
             if (cachedUser) {
-                window.Famina.user = cachedUser; window.Famina.authState = 'restoring';
-                try { await renderApp(customerViewRole(cachedUser.role)); finish(); app.removeAttribute('aria-busy'); }
+                if (nativeFirebase) {
+                    try {
+                        await window.Famina.nativeIdentityReady;
+                        if (window.Famina.user?.id !== cachedUser.id) {
+                            await Promise.race([window.Famina.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Account verification timed out. Check your connection and try again.')), 15000))]);
+                            if (window.Famina.authError || window.Famina.authState === 'error') { startNativeRecovery(); return; }
+                            if (!window.Famina.user) return setRedirect('login.html');
+                            if (!window.Famina.user.onboarding_complete) return setRedirect('famipay-onboarding.html');
+                        }
+                    } catch (error) {
+                        if (nativeFirebase && window.Famina.authState !== 'unauthenticated') startNativeRecovery();
+                        else showError(error?.message || 'Unable to verify your session. Please try again.');
+                        return;
+                    }
+                } else {
+                    window.Famina.user = cachedUser; window.Famina.authState = 'restoring';
+                }
+                const renderUser = nativeFirebase ? window.Famina.user : cachedUser;
+                try { await renderApp(customerViewRole(renderUser?.role || cachedUser.role)); finish(); app.removeAttribute('aria-busy'); }
                 catch (error) { showError(error?.message || 'Unable to open your account. Please try again.'); return; }
                 window.Famina.ready.then(async () => { if (!window.Famina.user) return setRedirect('login.html'); if (!window.Famina.user.onboarding_complete) return setRedirect('famipay-onboarding.html'); await renderApp(customerViewRole(window.Famina.user.role)); }).catch(() => {});
                 return;

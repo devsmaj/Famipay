@@ -1,6 +1,6 @@
 (function () {
   if (window.Famina?.ready) return;
-  const F = (window.Famina = { client: null, user: null, config: null, authState: "checking", firebaseUid: null, firebase: false });
+  const F = (window.Famina = { client: null, user: null, config: null, authState: "checking", firebaseUid: null, firebase: false, nativeIdentityReady: Promise.resolve("not-native") });
   F.escape = (value) =>
     String(value ?? "").replace(
       /[&<>"']/g,
@@ -70,6 +70,53 @@
       finished();
     }
   }
+  const firebaseAuth = () => F.firebase && F.client?.auth;
+  const confirmedFirebaseInvalidity = error => [
+    "auth/invalid-user-token", "auth/user-disabled", "auth/user-not-found",
+    "auth/invalid-refresh-token", "auth/user-token-expired", "auth/id-token-revoked",
+  ].includes(error?.code);
+  async function firebaseIdentityStatus(expectedUid) {
+    if (!expectedUid) return "unknown";
+    try {
+      const nativeAuth = window.FaminaNativeFirebaseAuth;
+      let currentUid;
+      if (nativeAuth && window.Capacitor?.isNativePlatform?.())
+        currentUid = (await nativeAuth.getCurrentUser())?.user?.uid || "";
+      else currentUid = firebaseAuth()?.currentUser?.uid || "";
+      return currentUid === expectedUid ? "same" : "different";
+    } catch (_) {
+      return "unavailable";
+    }
+  }
+  async function invalidateFirebaseSession(expectedUid) {
+    if (expectedUid) {
+      const status = await firebaseIdentityStatus(expectedUid);
+      if (status !== "same") {
+        if (status === "different" && F.firebaseUid === expectedUid) await F.refreshUser(null);
+        return false;
+      }
+    }
+    try { await firebaseAuth()?.signOut?.(); } catch (_) { /* Local cache is still cleared below. */ }
+    await F.refreshUser(null);
+    return true;
+  }
+  async function freshFirebaseSession(expectedUid) {
+    const auth = firebaseAuth();
+    if (!auth?.refreshIdToken) return null;
+    if (expectedUid) {
+      const status = await firebaseIdentityStatus(expectedUid);
+      if (status !== "same") return {identityChanged:status === "different",identityUnavailable:status === "unavailable"};
+    }
+    const refreshed = await auth.refreshIdToken();
+    if (!refreshed) return null;
+    if (expectedUid) {
+      if (refreshed.user?.uid && refreshed.user.uid !== expectedUid) return {...refreshed,identityChanged:true};
+      if (!refreshed.user?.uid) return {...refreshed,identityUnavailable:true};
+      const status = await firebaseIdentityStatus(expectedUid);
+      if (status !== "same") return {...refreshed,identityChanged:status === "different",identityUnavailable:status === "unavailable"};
+    }
+    return refreshed;
+  }
   const apiRequest = async (path, options = {}, foreground = true) => {
     if (
       (options.method || "GET") === "GET" &&
@@ -79,13 +126,21 @@
     }
     await F.ready;
     if (!F.user) { const error = F.authError || F.setupError || new Error("Please sign in again."); error.status ||= 401; throw error; }
-    const session = F.client
-      ? (await sessionWithTimeout()).data.session
-      : null;
+    const session = F.client ? (await sessionWithTimeout()).data.session : null;
     if (!session) {
+      if (F.user && window.FaminaNativeFirebaseAuth && window.Capacitor?.isNativePlatform?.()) {
+        try {
+          const current = await window.FaminaNativeFirebaseAuth.getCurrentUser();
+          if (current?.user) throw Object.assign(new Error("Your session is reconnecting. Please try again shortly."), {code:"auth_session_unavailable"});
+        } catch (error) {
+          if (error.code === "auth_session_unavailable") throw error;
+          throw Object.assign(new Error("Your session is reconnecting. Please try again shortly."), {code:"auth_session_unavailable", cause:error});
+        }
+      }
       await F.refreshUser(null);
       const error = new Error("Please sign in again."); error.status = 401; throw error;
     }
+    const requestUid = session.user?.uid || F.firebaseUid;
     try {
       return await request(
         path,
@@ -100,7 +155,36 @@
         foreground,
       );
     } catch (error) {
-      if (error.status === 401 && F.user && verifiedToken === session?.access_token) {
+      if (error.status === 401 && F.user && F.firebase) {
+        if (requestUid && F.firebaseUid && requestUid !== F.firebaseUid) throw error;
+        let refreshed;
+        try {
+          refreshed = await freshFirebaseSession(requestUid);
+        } catch (refreshError) {
+          if (confirmedFirebaseInvalidity(refreshError)) await invalidateFirebaseSession(requestUid);
+          throw refreshError;
+        }
+        if (refreshed?.identityChanged) {
+          if (requestUid && F.firebaseUid === requestUid) await F.refreshUser(null);
+          throw error;
+        }
+        if (refreshed?.identityUnavailable)
+          throw Object.assign(new Error("Your session is reconnecting. Please try again shortly."), {code:"auth_session_unavailable"});
+        if (!refreshed?.access_token) {
+          await invalidateFirebaseSession(requestUid);
+          throw error;
+        }
+        try {
+          return await request(path, {
+            ...options,
+            body: options.body === undefined ? undefined : JSON.stringify(options.body),
+          }, refreshed.access_token, foreground);
+        } catch (retryError) {
+          if (retryError.status === 401) await invalidateFirebaseSession(requestUid);
+          throw retryError;
+        }
+      }
+      if (error.status === 401 && F.user && verifiedToken === session?.access_token && !F.firebase) {
         rejectedToken = session.access_token;
         await F.refreshUser(null);
       }
@@ -146,7 +230,7 @@
     window.updateAuthStatus?.();
     window.dispatchEvent(new Event("famina-auth-updated"));
   };
-  F.refreshUser = (session, { force = true } = {}) => {
+  F.refreshUser = (session, { force = true, tokenRefreshed = false } = {}) => {
     if (!session) {
       identityRevision++;
       verifiedToken = null;
@@ -173,11 +257,31 @@
     const revision = ++identityRevision;
     const operation = (async () => {
       try {
+        if (F.firebase && sessionUserId) {
+          const before = await firebaseIdentityStatus(sessionUserId);
+          if (revision !== identityRevision) return;
+          if (before === "different") {
+            if (F.firebaseUid === sessionUserId) await F.refreshUser(null);
+            return;
+          }
+          if (before === "unavailable")
+            throw Object.assign(new Error("Your session is reconnecting. Please try again shortly."), {code:"auth_session_unavailable"});
+        }
         const data = await request("/auth/me", {}, token);
         if (revision !== identityRevision) return;
+        if (F.firebase && sessionUserId) {
+          const after = await firebaseIdentityStatus(sessionUserId);
+          if (revision !== identityRevision) return;
+          if (after === "different") {
+            if (F.firebaseUid === sessionUserId) await F.refreshUser(null);
+            return;
+          }
+          if (after === "unavailable")
+            throw Object.assign(new Error("Your session is reconnecting. Please try again shortly."), {code:"auth_session_unavailable"});
+        }
         if (!data.user?.id) throw Error("Service unavailable. Please try again.");
         const previous = F.user;
-        window.FaminaSession.save(token, data.user, window.firebase ? "firebase" : "supabase");
+        window.FaminaSession.save(token, data.user, F.firebase ? "firebase" : "supabase", F.firebase ? sessionUserId : null);
         F.user = data.user;
         F.authState = "authenticated";
         F.authError = null;
@@ -187,9 +291,47 @@
         if (JSON.stringify(previous) !== JSON.stringify(data.user)) emitAuth();
       } catch (error) {
         if (revision !== identityRevision) return;
-        if ([401,403].includes(error.status)) {
+        if (error.status === 401 && F.firebase && !tokenRefreshed) {
+          let refreshed;
+          try {
+            refreshed = await freshFirebaseSession(sessionUserId);
+          } catch (refreshError) {
+            if (confirmedFirebaseInvalidity(refreshError)) {
+              await invalidateFirebaseSession(sessionUserId);
+            } else {
+              F.authError = refreshError;
+              F.authState = F.user ? "authenticated" : "error";
+              emitAuth();
+              throw refreshError;
+            }
+          }
+          if (refreshed?.identityChanged) {
+            if (F.firebaseUid === sessionUserId) await F.refreshUser(null);
+            return;
+          }
+          if (refreshed?.identityUnavailable) {
+            const reconnecting = Object.assign(new Error("Your session is reconnecting. Please try again shortly."), {code:"auth_session_unavailable"});
+            F.authError = reconnecting;
+            F.authState = F.user ? "authenticated" : "error";
+            emitAuth();
+            throw reconnecting;
+          }
+          if (refreshed?.access_token && refreshed.access_token !== token)
+            return F.refreshUser({user:refreshed.user || session.user,access_token:refreshed.access_token}, {force:true,tokenRefreshed:true});
+          await invalidateFirebaseSession(sessionUserId);
+          throw error;
+        }
+        if (error.status === 401 && F.firebase && tokenRefreshed) {
+          await invalidateFirebaseSession(sessionUserId);
+          throw error;
+        }
+        if (error.status === 401 && !F.firebase) {
           rejectedToken = token;
           await F.refreshUser(null);
+        } else if (error.status === 403 && F.firebase) {
+          F.authError = error;
+          F.authState = F.user ? "authenticated" : "error";
+          emitAuth();
         } else {
           F.authError = error;
           F.authState = F.user ? "authenticated" : "error";
@@ -223,6 +365,13 @@
     return restoring;
   }
   let booting = null, queuedAuth = false, queuedForce = false, observedToken;
+  function firebaseTokenUid(token) {
+    try {
+      const payload = token.split(".")[1];
+      if (!payload || typeof atob !== "function") return null;
+      return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))).sub || null;
+    } catch (_) { return null; }
+  }
   function nativeFirebaseClient(config, nativeAuth) {
     let currentNativeUser = null;
     const nativeUser = async () => {
@@ -232,6 +381,16 @@
     const nativeToken = async (forceRefresh = false) => {
       const result = await nativeAuth.getIdToken({forceRefresh});
       return result?.token || null;
+    };
+    const nativeSession = async (forceRefresh = false) => {
+      const user = await nativeUser();
+      if (!user) return null;
+      const token = await nativeToken(forceRefresh);
+      const current = await nativeUser();
+      const tokenUid = firebaseTokenUid(token);
+      if (!current || current.uid !== user.uid || (tokenUid && tokenUid !== user.uid))
+        throw Object.assign(new Error("Firebase account changed while restoring the session."), {code:"auth_session_changed"});
+      return {user:customerUser(user),access_token:token};
     };
     let dataToken = null, dataTokenUntil = 0;
     const customerUser = user => user ? {
@@ -260,21 +419,42 @@
     const authCompat = {
       get currentUser() { return currentNativeUser; },
       getUser: async () => ({data: {user: customerUser(await nativeUser())}, error: null}),
-      getSession: async () => {
-        const user = await nativeUser();
-        return {data: {session: user ? {user: customerUser(user), access_token: await nativeToken()} : null}, error: null};
-      },
+      getSession: async () => ({data:{session:await nativeSession()},error:null}),
+      refreshIdToken: async () => nativeSession(true),
       onAuthStateChange: callback => {
         let active = true;
         const emit = async event => {
           if (!active) return;
           const user = event?.user || null;
           currentNativeUser = user;
-          const token = user ? await nativeToken() : null;
-          callback(user ? "SIGNED_IN" : "SIGNED_OUT", user ? {
-            user: customerUser(user),
-            access_token: token,
-          } : null);
+          if (!user) {
+            try {
+              const current = await nativeUser();
+              if (current) {
+                if (F.firebaseUid && current.uid !== F.firebaseUid) await F.refreshUser(null);
+                return;
+              }
+            } catch (_) { return; }
+            if (active) callback("SIGNED_OUT", null);
+            return;
+          }
+            try {
+              const token = await nativeToken();
+              const current = await nativeUser();
+              const tokenUid = firebaseTokenUid(token);
+              if (!active) return;
+              if (!current) {
+                if (F.firebaseUid) await F.refreshUser(null);
+                return;
+              }
+              if (current.uid !== user.uid || (tokenUid && tokenUid !== user.uid)) {
+                if (F.firebaseUid && current.uid !== F.firebaseUid) await F.refreshUser(null);
+                return;
+              }
+              callback("SIGNED_IN", {user: customerUser(current), access_token: token});
+          } catch (error) {
+            console.warn("FAMIPAY could not obtain the refreshed native Firebase token; retaining the saved session.", error);
+          }
         };
         const listeners = [
           nativeAuth.addListener("authStateChange", emit),
@@ -309,12 +489,45 @@
       },
     });
   }
+  async function restoreNativeCachedProfile() {
+    const nativeAuth = window.FaminaNativeFirebaseAuth;
+    const cached = window.FaminaSession?.user?.();
+    if (!nativeAuth?.getCurrentUser || !cached || !cached.id ||
+        window.FaminaSession?.provider?.() !== "firebase") return "no-cache";
+    let timer;
+    try {
+      const result = await Promise.race([
+        nativeAuth.getCurrentUser(),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(Error("Native identity lookup timed out.")), 4000); }),
+      ]);
+      const current = result?.user;
+      if (!current) return "signed-out";
+      const savedUid = cached.firebase_uid || cached.firebaseUid;
+      const verified = cached.email_verified || cached.phone_verified || current.isEmailVerified || current.emailVerified || current.phoneNumber;
+      if (savedUid && savedUid === current.uid && verified) {
+        // Display/navigation cache only. F.api still requires the live Firebase SDK token.
+        F.user = cached;
+        F.firebaseUid = current.uid;
+        return "matched";
+      }
+      return "different-user";
+    } catch (error) {
+      console.warn("FAMIPAY could not validate the cached native profile yet:", error?.message || error);
+      return "unavailable";
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   function initialize() {
     if (booting) return booting;
     booting = (async () => {
       initializing = true;
       try {
         if (!F.client) {
+          if (window.FaminaNativeFirebaseAuth && window.Capacitor?.isNativePlatform?.()) {
+            F.nativeIdentityReady = restoreNativeCachedProfile();
+            await F.nativeIdentityReady;
+          }
           F.config = await request("/config");
           if (window.FaminaNativeFirebaseAuth && window.Capacitor?.isNativePlatform?.()) {
             if (!window.supabase?.createClient || !F.config.configured) throw Error("Authentication setup is incomplete.");
@@ -367,6 +580,15 @@
               get currentUser() { return auth.currentUser; },
               getUser: async () => ({ data: { user: customerUser() }, error: null }),
               getSession: async () => ({ data: { session: auth.currentUser ? { user: customerUser(), access_token: await auth.currentUser.getIdToken() } : null }, error: null }),
+              refreshIdToken: async () => {
+                const user = auth.currentUser;
+                if (!user) return null;
+                const access_token = await user.getIdToken(true);
+                const tokenUid = firebaseTokenUid(access_token);
+                if (auth.currentUser?.uid !== user.uid || (tokenUid && tokenUid !== user.uid))
+                  return {user:{uid:auth.currentUser?.uid || null},access_token,identityChanged:true};
+                return {user: {uid:user.uid}, access_token};
+              },
               onAuthStateChange: callback => {
                 const observer = window.FaminaFirebaseAuthObserver;
                 if (observer?.subscribe) return observer.subscribe(auth, callback);
@@ -490,7 +712,7 @@
   }
   F.retryAuth = () => F.client ? restoreSession({force:true}) : initialize();
   window.addEventListener("online", () => {
-    if (F.authState === "error") return F.retryAuth();
+    if (F.authState !== "unauthenticated" && (F.authError || !F.client)) F.retryAuth();
   });
   F.ready = initialize();
   F.ready.then(() => window.FaminaLoading?.ready?.());

@@ -117,3 +117,127 @@ test('public catalog does not wait for a stalled authentication SDK',async()=>{
   const deadline=[...a.timers].find(([,t])=>t.ms===15000);assert(deadline);a.timers.delete(deadline[0]);deadline[1].fn();
   await a.F.ready;assert.equal(a.F.authState,'error');
 });
+
+const firebaseJwt=(uid,exp)=>`e30.${Buffer.from(JSON.stringify({sub:uid,exp})).toString('base64url')}.signature`;
+function bootNative({cached=true,online=true,profileStatus=200}={}) {
+  const state={cached:cached?{id:'customer',firebase_uid:'firebase-uid',email:'user@example.test',email_verified:true,onboarding_complete:true}:null,
+    current:{uid:'firebase-uid',email:'user@example.test',isEmailVerified:true},online,profileStatus,token:firebaseJwt('firebase-uid',1),refreshes:0,
+    calls:[],clears:0,saved:null,listeners:[]};
+  const nativeAuth={
+    getCurrentUser:async()=>({user:state.current}),
+    getIdToken:async({forceRefresh}={})=>{if(forceRefresh){state.refreshes++;state.token=firebaseJwt(state.current?.uid||'',4102444800);}return{token:state.token};},
+    refreshIdToken:async()=>({user:state.current,access_token:(await nativeAuth.getIdToken({forceRefresh:true})).token}),
+    addListener:async(name,fn)=>{const entry={name,fn};state.listeners.push(entry);return{remove(){state.listeners=state.listeners.filter(item=>item!==entry);}};},
+    signOut:async()=>{state.current=null;for(const item of [...state.listeners])if(item.name==='authStateChange')item.fn({user:null});},
+  };
+  const win={FAMINA_API_BASE:'https://api.invalid',FaminaNativeFirebaseAuth:nativeAuth,
+    Capacitor:{isNativePlatform:()=>true},supabase:{createClient:()=>({})},
+    FaminaSession:{user:()=>state.cached,provider:()=>state.cached?'firebase':null,
+      save:(token,user,provider,uid)=>{state.saved={user,provider,uid};state.cached={...user,firebase_uid:uid};},
+      clear:()=>{state.clears++;state.cached=null;}},
+    addEventListener(){},dispatchEvent:event=>{if(event.type==='famina-auth-updated')state.updates=(state.updates||0)+1;},
+    FaminaNotifications:{show(){}}};
+  const context={window:win,document:{addEventListener(){}},AbortSignal,Event,URL,queueMicrotask,atob,
+    setTimeout,clearTimeout,fetch:async(url,options={})=>{
+      url=String(url);state.calls.push({url,authorization:options.headers?.Authorization});
+      if(!state.online)throw new TypeError('Network unavailable');
+      if(url.endsWith('/config'))return{ok:true,status:200,json:async()=>({configured:true,supabaseUrl:'https://test.invalid',supabaseAnonKey:'PUBLIC'})};
+      if(url.endsWith('/auth/me'))return{ok:state.profileStatus===200,status:state.profileStatus,json:async()=>({user:{id:'customer',role:'customer',name:'TEST',email_verified:true,onboarding_complete:true}})};
+      if(url.endsWith('/cart')){
+        if(options.headers?.Authorization==='Bearer '+firebaseJwt('firebase-uid',1))return{ok:false,status:401,json:async()=>({message:'expired'})};
+        return{ok:true,status:200,json:async()=>({items:[]})};
+      }
+      return{ok:true,status:200,json:async()=>({})};
+    }};
+  vm.createContext(context);vm.runInContext(source,context);state.context=context;state.F=win.Famina;return state;
+}
+
+test('matching native Firebase cache keeps dashboard identity through a temporary API outage and recovers online',async()=>{
+  const a=bootNative({profileStatus:503});await a.F.ready;
+  assert.equal(a.F.user.id,'customer');assert.equal(a.F.authState,'authenticated');assert(a.F.authError);
+  a.online=false;await assert.rejects(a.F.api('/cart'),error=>error.code==='network_error');
+  assert.equal(a.F.user.id,'customer');assert.equal(a.clears,0);
+  a.online=true;a.profileStatus=200;await a.F.retryAuth();assert.equal(a.F.user.id,'customer');assert.equal(a.F.authError,null);
+  assert.equal(a.calls.filter(call=>call.url.endsWith('/auth/me')).length,2);
+});
+
+test('UID-less legacy native cache is not trusted offline and is rebound only after backend verification',async()=>{
+  const a=bootNative({online:false});delete a.cached.firebase_uid;
+  await a.F.ready;
+  assert.equal(await a.F.nativeIdentityReady,'different-user');
+  assert.equal(a.F.user,null);assert.equal(a.F.authState,'error');assert.equal(a.clears,0);
+  a.online=true;await a.F.retryAuth();
+  assert.equal(a.F.user.id,'customer');assert.equal(a.saved.uid,'firebase-uid');
+  assert.equal(a.F.authState,'authenticated');
+});
+
+test('UID-bound native cache for another Firebase account is not restored offline',async()=>{
+  const a=bootNative({online:false});
+  a.cached.id='previous-customer';a.cached.firebase_uid='previous-firebase-uid';
+  a.current={uid:'firebase-uid',email:'user@example.test',isEmailVerified:true};
+  await a.F.ready;
+  assert.equal(await a.F.nativeIdentityReady,'different-user');
+  assert.equal(a.F.user,null);assert.equal(a.F.firebaseUid,null);
+  assert.equal(a.F.authState,'error');assert.equal(a.clears,0);
+  assert.equal(a.calls.filter(call=>call.url.endsWith('/auth/me')).length,0);
+});
+
+test('native Firebase retries an expired API token with a forced current SDK token',async()=>{
+  const a=bootNative();await a.F.ready;
+  const result=await a.F.api('/cart');assert.deepEqual(JSON.parse(JSON.stringify(result)),{items:[]});
+  assert.equal(a.refreshes,1);assert.deepEqual(a.calls.filter(call=>call.url.endsWith('/cart')).map(call=>call.authorization),
+    ['Bearer '+firebaseJwt('firebase-uid',1),'Bearer '+firebaseJwt('firebase-uid',4102444800)]);
+  assert.equal(a.clears,0);
+});
+
+test('confirmed Firebase refresh-token invalidity signs out and clears the resume cache',async()=>{
+  const a=bootNative();await a.F.ready;
+  a.F.client.auth.refreshIdToken=async()=>{const error=Error('revoked');error.code='auth/invalid-refresh-token';throw error;};
+  // Force a 401 so the API path has to ask Firebase for a refreshed token.
+  const originalFetch=a.context.fetch;
+  a.context.fetch=async(url,options={})=>String(url).endsWith('/cart')
+    ?{ok:false,status:401,json:async()=>({message:'expired'})}:originalFetch(url,options);
+  await assert.rejects(a.F.api('/cart'));
+  assert.equal(a.F.user,null);assert.equal(a.F.authState,'unauthenticated');assert(a.clears>0);
+});
+
+test('account switch during a 401 request never retries with the new Firebase account token',async()=>{
+  const a=bootNative();await a.F.ready;
+  const originalFetch=a.context.fetch;let cartCalls=0;
+  a.context.fetch=async(url,options={})=>{
+    if(String(url).endsWith('/cart')){
+      cartCalls++;a.current={uid:'other-firebase-uid',email:'other@example.test',isEmailVerified:true};
+      return{ok:false,status:401,json:async()=>({message:'expired'})};
+    }
+    return originalFetch(url,options);
+  };
+  await assert.rejects(a.F.api('/cart'),error=>error.status===401);
+  assert.equal(cartCalls,1);assert.equal(a.current.uid,'other-firebase-uid');
+  assert.equal(a.F.user,null);assert.equal(a.F.firebaseUid,null);assert.equal(a.clears,1);
+});
+
+test('stale native signed-out and token-observer events cannot bind the new account to the previous UID',async()=>{
+  const a=bootNative();await a.F.ready;
+  const observer=a.listeners.find(item=>item.name==='authStateChange');assert(observer);
+  a.current={uid:'other-firebase-uid',email:'other@example.test',isEmailVerified:true};
+  await observer.fn({user:null});
+  assert.equal(a.F.user,null);assert.equal(a.F.firebaseUid,null);assert.equal(a.clears,1);
+  a.token=firebaseJwt('other-firebase-uid',4102444800);
+  await observer.fn({user:{uid:'firebase-uid',email:'user@example.test'}});
+  assert.equal(a.F.user,null);assert.equal(a.F.firebaseUid,null);
+  await observer.fn({user:a.current});await tick();await tick();
+  assert.equal(a.F.firebaseUid,'other-firebase-uid');assert.equal(a.saved.uid,'other-firebase-uid');
+});
+
+test('explicit native Firebase sign-out clears the customer profile and session cache',async()=>{
+  const a=bootNative();await a.F.ready;
+  await a.F.client.auth.signOut();
+  assert.equal(a.F.user,null);assert.equal(a.F.firebaseUid,null);assert.equal(a.F.authState,'unauthenticated');
+  assert.equal(a.current,null);assert.equal(a.cached,null);assert(a.clears>0);
+});
+
+test('fresh native installation with no Firebase user remains unauthenticated',async()=>{
+  const a=bootNative({cached:false});a.current=null;await a.F.ready;
+  assert.equal(a.F.user,null);assert.equal(a.F.authState,'unauthenticated');
+  assert.equal(a.cached,null);assert.equal(a.calls.filter(call=>call.url.endsWith('/auth/me')).length,0);
+});
