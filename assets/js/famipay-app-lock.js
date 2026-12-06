@@ -58,6 +58,18 @@
       keypad.append(k);
     }
     button.disabled=true;
+    if (isNative) {
+      overlay.style.background='#f5f5f5';
+      card.style.boxShadow='none';
+      card.style.background='transparent';
+      card.style.padding='18px 12px';
+      overlay.animate([{transform:'translateX(-100%)'},{transform:'translateX(0)'}],{duration:260,easing:'ease-out'});
+      for (const key of keypad.children) {
+        key.addEventListener('pointerdown',()=>{key.style.background='#dcefe5';key.style.transform='scale(.95)';});
+        const reset=()=>{key.style.background='#fff';key.style.transform='';};
+        key.addEventListener('pointerup',reset);key.addEventListener('pointercancel',reset);key.addEventListener('pointerleave',reset);
+      }
+    }
     card.append(brand,title,hint,input,keypad,button,status); overlay.append(card); document.body.append(overlay);
     window.i18n?.updatePageTranslations();
     if (isNative) nativeLock?.pinFallbackReady?.().catch(error => console.error('Could not show PIN fallback:', error));
