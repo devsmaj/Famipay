@@ -2563,5 +2563,9 @@
       "sent": "Your sandbox transfer of {{amount}} XAF to {{counterparty_name}} succeeded. Reference: {{reference}}.",
       "received": "You received {{amount}} XAF in your sandbox wallet from {{counterparty_name}}. Reference: {{reference}}."
     }
-  }
+  },
+    "See all": "See all",
+    "Main actions": "Main actions",
+    "More actions": "More actions",
+    "Limits": "Limits"
 }

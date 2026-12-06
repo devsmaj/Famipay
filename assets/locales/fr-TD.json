@@ -2563,5 +2563,9 @@
       "sent": "Votre transfert de test de {{amount}} XAF à {{counterparty_name}} a réussi. Référence : {{reference}}.",
       "received": "Vous avez reçu {{amount}} XAF dans votre portefeuille de test de la part de {{counterparty_name}}. Référence : {{reference}}."
     }
-  }
+  },
+    "See all": "Tout voir",
+    "Main actions": "Actions principales",
+    "More actions": "Plus d’actions",
+    "Limits": "Limites"
 }
