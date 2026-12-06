@@ -3806,25 +3806,6 @@
                     status.textContent='FAMIPAY recipient: '+payload.phone.slice(4)+(payload.amount?' • '+payload.amount+' FCFA':'')+'. Payment processing is not connected yet.';
                 }catch(_){status.textContent='This is not a supported FAMIPAY receive QR code.';}
             };
-            if(window.FaminaNativeRuntime?.scanQr){
-                frame.hidden=true;torchWrap.hidden=true;
-                input.remove();
-                const scanNative=async source=>{
-                    status.textContent=source==='photo'?'Choose an image containing a FAMIPAY QR code.':'Opening the secure camera scanner…';
-                    album.disabled=true;
-                    try{
-                        const result=await window.FaminaNativeRuntime.scanQr({source});
-                        process(result.value);
-                    }catch(error){
-                        status.textContent=/cancel/i.test(error?.message||'')
-                            ?'QR scan cancelled.'
-                            :error?.message||'QR scanning could not be completed.';
-                    }finally{album.disabled=false;}
-                };
-                album.onclick=()=>scanNative('photo');
-                scanNative('camera');
-                return;
-            }
             const detector=typeof BarcodeDetector!=='undefined'?new BarcodeDetector({formats:['qr_code']}):null;
             input.onchange=async()=>{
                 if(!input.files?.[0])return;
