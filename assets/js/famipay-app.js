@@ -2594,32 +2594,23 @@
         let enabled=false, supported=false, loaded=false;
         const unsupportedMessage=()=>translateText('Fingerprint payments are unavailable on this device or browser. Use your payment PIN.');
         const paint=()=>{toggle.setAttribute('aria-checked',String(enabled));toggle.disabled=!loaded||(!enabled&&!supported);};
-        const checkSupport=async()=>{
-            if(!window.isSecureContext||!window.PublicKeyCredential||!navigator.credentials?.create)return false;
-            try{return typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable==='function'&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch{return false;}
-        };
-        const userId=window.Famina?.user?.id||window.Famina?.user?.user_id||'unknown';
-        const storageKey='famipay-payment-biometric:'+userId;
-        const randomBytes=length=>{const bytes=new Uint8Array(length);crypto.getRandomValues(bytes);return bytes;};
-        const fail=e=>notify(translateText('Unable to update fingerprint security. Please try again.'),'error');
-        const credentialKey=credential=>{const bytes=new Uint8Array(credential.rawId);let value='';for(const byte of bytes)value+=String.fromCharCode(byte);return btoa(value);};
-        const readSaved=()=>{try{return JSON.parse(localStorage.getItem(storageKey)||'null');}catch{return null;}};
-        const saveCredential=credential=>localStorage.setItem(storageKey,JSON.stringify({credentialId:credentialKey(credential),createdAt:new Date().toISOString()}));
-        (async()=>{loading.textContent=translateText('Checking device security…');try{supported=await checkSupport();const saved=readSaved();enabled=Boolean(saved?.credentialId);loaded=true;if(!supported&&!enabled){notify(unsupportedMessage(),'error');}else if(enabled&&!supported){notify(unsupportedMessage(),'error');}}catch(e){fail(e);}finally{loading.textContent='';paint();}})();
-        toggle.onclick=async()=>{
-            toggle.disabled=true;loading.textContent=translateText('Please wait…');
-            try{
-                if(enabled){localStorage.removeItem(storageKey);enabled=false;}
-                else{
-                    if(!await checkSupport()){supported=false;notify(unsupportedMessage(),'error');return;}
-                    const userBytes=new TextEncoder().encode(String(userId));
-                    const credential=await navigator.credentials.create({publicKey:{challenge:randomBytes(32),rp:{name:'FAMIPAY',id:location.hostname},user:{id:userBytes,name:String(window.Famina?.user?.email||userId),displayName:String(window.Famina?.user?.name||'FAMIPAY customer')},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},timeout:60000,attestation:'none'}});
-                    if(!credential)throw Error('Device authentication cancelled');
-                    saveCredential(credential);enabled=true;
+        const native=window.Capacitor?.isNativePlatform?.()===true;
+        (async()=>{
+            loading.textContent=translateText('Checking device security…');
+            try {
+                if(native){
+                    const status=await window.FaminaNativeRuntime.getPaymentBiometricStatus();
+                    supported=status?.available===true;
+                }else if(window.isSecureContext&&window.PublicKeyCredential){
+                    supported=await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.()===true;
                 }
-                paint();notify(translateText(enabled?'Device authentication enabled.':'Device authentication disabled.'),'success');
-            }catch(e){fail(e);}finally{loading.textContent='';paint();}
-        };
+                loaded=true;
+                loading.textContent=translateText(supported
+                    ? 'Fingerprint payment authorization is not available yet. No biometric credential or payment authorization was created.'
+                    : 'Fingerprint payments are unavailable on this device or browser. Use your payment PIN.');
+            }catch(e){loaded=true;loading.textContent=unsupportedMessage();}
+            finally{enabled=false;paint();toggle.disabled=true;}
+        })();
     }
     function settingsRow(container,label,target,icon){
         if(label==='Pay with Fingerprint'){paymentBiometricSwitch(container);return;}
