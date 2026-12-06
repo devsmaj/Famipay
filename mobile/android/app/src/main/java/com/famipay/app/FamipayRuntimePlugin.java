@@ -37,6 +37,15 @@ public class FamipayRuntimePlugin extends Plugin {
     private static final int CREDENTIAL_REQUEST = 201;
 
     @PluginMethod
+    public void getPaymentBiometricStatus(PluginCall call) {
+        int status = androidx.biometric.BiometricManager.from(getContext())
+            .canAuthenticate(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG);
+        call.resolve(new JSObject()
+            .put("available", status == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS)
+            .put("authorizationReady", false));
+    }
+
+    @PluginMethod
     public void getSystemLanguage(PluginCall call) {
         Locale locale = android.os.Build.VERSION.SDK_INT >= 24
             ? getContext().getResources().getConfiguration().getLocales().get(0)
