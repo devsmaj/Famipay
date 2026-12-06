@@ -2018,6 +2018,8 @@
           .fp-card-recent-row>div{flex:1;min-width:0}
           .fp-card-recent-row small{display:block;color:#75867e;margin-top:4px}
           .fp-card-recent-row svg{width:24px;height:24px;color:#008563}
+          .fp-pin-popup{width:min(310px,90vw);border:0;border-radius:24px;padding:22px;text-align:center;color:#17392e;background:white}.fp-pin-popup::backdrop{background:#102b2370;backdrop-filter:blur(4px)}.fp-pin-popup input{box-sizing:border-box;width:100%;text-align:center;letter-spacing:8px;padding:12px;border:1px solid #d8e5de;border-radius:10px;margin:10px 0}.fp-pin-popup button{width:100%;margin-top:8px}
+          .fp-secure-card-back{width:100%;min-width:0;display:flex;flex-direction:column;gap:5px;color:white;animation:fpRevealFlip .45s ease-out}.fp-secure-head,.fp-secure-value{display:flex;justify-content:space-between;align-items:center;gap:4px;min-width:0}.fp-secure-field small{font-size:10px;color:#c3d9ce}.fp-secure-value strong{font-size:11px;overflow-wrap:anywhere;min-width:0}.fp-secure-card-back button{flex-shrink:0;border:0;border-radius:6px;background:#ffffff20;color:white;padding:4px;min-width:26px;min-height:26px}.fp-secure-card-back svg{width:16px;height:16px}.fp-secure-count{text-align:center;font-size:10px}.fp-revealed>[hidden]{display:none!important}@keyframes fpRevealFlip{from{transform:rotateY(-90deg)}to{transform:rotateY(0)}}@media(prefers-reduced-motion:reduce){.fp-secure-card-back{animation:none}}
         `);page.append(compact);
         function promo(){
           const wrap=element('section',null,'fp-promo');wrap.setAttribute('aria-label','FAMIPAY promotions');
@@ -2248,6 +2250,7 @@
             window.i18n?.updatePageTranslations();
         }
         function showDetail(id) {
+            if(id==='details'){revealOnCard();return;}
             if(id==='help'){navigate('chat-support');return;}
             if(['fund','withdraw','freeze','details','transactions','apply','settings'].includes(id)){operationScreen(id);return;}
             if(id==='customize'){
@@ -2313,8 +2316,31 @@
             if(id==='details'||id==='transactions'||id==='help'){const links=element('div',null,'fp-card-secondary-links'); const entries=id==='transactions'?[['Manage Dispute','dispute'],['Card Support','support']]:[['Card Settings','settings'],['Card Support','support']]; entries.forEach(([label,target])=>{const button=element('button',translateText(label),'fp-card-back');button.type='button';button.onclick=()=>showDetail(target);links.append(button);});detail.append(links);}
             content.append(detail);
         }
+        function revealOnCard(){
+            if(clearSensitiveDetails){clearSensitiveDetails();return;}
+            const current=selectedCard(),card=Array.from(content.querySelectorAll('.fp-owned-card-rail>.fp-card-preview'))[networkCards().findIndex(c=>c.id===current?.id)];
+            if(!card||!current||!['active','frozen'].includes(current.status))return;
+            const account=window.Famina?.user?.id,t=translateText,dialog=document.createElement('dialog');
+            dialog.className='fp-pin-popup';dialog.setAttribute('aria-label',t('Confirm payment PIN'));
+            const title=element('h3',t('Confirm payment PIN')),pin=document.createElement('input'),feedback=element('p',null,'fp-card-feedback'),confirm=element('button',t('Confirm'),'fp-card-submit'),cancel=element('button',t('Cancel'),'fp-card-back');
+            pin.type='password';pin.inputMode='numeric';pin.maxLength=6;pin.autocomplete='off';pin.setAttribute('aria-label',t('Six-digit payment PIN'));pin.placeholder='••••••';confirm.type=cancel.type='button';feedback.setAttribute('role','status');
+            dialog.append(title,pin,feedback,confirm,cancel);page.append(dialog);
+            let alive=true,timer,observer,back,front=Array.from(card.children),deadline;
+            const cleanup=()=>{if(!alive)return;alive=false;clearInterval(timer);observer?.disconnect();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',cleanup);pin.value='';dialog.close();dialog.remove();back?.replaceChildren();back?.remove();card.classList.remove('fp-revealed');front.forEach(n=>{n.hidden=false;n.removeAttribute('inert');});if(clearSensitiveDetails===cleanup)clearSensitiveDetails=null;};
+            const visibility=()=>{if(document.hidden)cleanup();};
+            clearSensitiveDetails=cleanup;document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',cleanup);observer=new MutationObserver(()=>{if(!card.isConnected||window.Famina?.user?.id!==account)cleanup();});observer.observe(document.body,{childList:true,subtree:true});
+            cancel.onclick=cleanup;dialog.addEventListener('cancel',e=>{e.preventDefault();cleanup();});
+            confirm.onclick=async()=>{if(!/^\d{6}$/.test(pin.value)){feedback.textContent=t('Enter your six-digit payment PIN.');return;}confirm.disabled=pin.disabled=true;
+                try{const pending=window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/details',{method:'POST',background:true,headers:{'Idempotency-Key':crypto.randomUUID()},body:{payment_pin:pin.value}});pin.value='';const result=await pending;if(!alive||!card.isConnected||account!==window.Famina?.user?.id||selectedCard()?.id!==current.id){cleanup();return;}if(result?.sandbox!==true||!result.details?.number||!result.details?.cvc)throw Error('Issuer card details could not be confirmed.');
+                const d=result.details;dialog.close();dialog.remove();back=element('div',null,'fp-secure-card-back');const head=element('div',null,'fp-secure-head'),hide=element('button',t('Hide'));hide.type='button';hide.onclick=cleanup;head.append(element('strong','FAMIPAY'),hide);back.append(head);
+                for(const [label,value] of [['Card number',String(d.number)],['Expiry date',String(d.exp_month).padStart(2,'0')+'/'+String(d.exp_year)],['CVV',String(d.cvc)],['Cardholder',String(d.cardholder_name||holder())]]){const field=element('div',null,'fp-secure-field'),line=element('div',null,'fp-secure-value'),v=element('strong',value),copy=element('button');copy.type='button';copy.setAttribute('aria-label',t('Copy')+' '+t(label));copy.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg>';copy.onclick=async()=>{if(!alive||Date.now()>=deadline){cleanup();return;}try{await navigator.clipboard.writeText(label==='Card number'?v.textContent.replace(/\s/g,''):v.textContent);if(alive)copy.setAttribute('aria-label',t('Copied'));}catch{if(alive)copy.setAttribute('aria-label',t('Copy failed'));}};line.append(v,copy);field.append(element('small',t(label)),line);back.append(field);}
+                const count=element('small',null,'fp-secure-count');back.append(count);front.forEach(n=>{n.hidden=true;n.setAttribute('inert','');});card.append(back);card.classList.add('fp-revealed');deadline=Date.now()+27000;const tick=()=>{const left=Math.ceil((deadline-Date.now())/1000);if(left<=0){cleanup();return;}count.textContent=t('Auto-hide')+' · '+left+'s';};tick();timer=setInterval(tick,200);
+                }catch(error){if(alive){feedback.textContent=error.message||t('Secure card details are unavailable.');confirm.disabled=pin.disabled=false;}}};
+            pin.addEventListener('keydown',e=>{if(e.key==='Enter'&&!confirm.disabled)confirm.click();});dialog.showModal();pin.focus();
+        }
         function networkLogo(value){ const logo=element('span',null,'fp-network-logo fp-network-'+value); if(value==='mastercard'){logo.innerHTML='<svg viewBox="0 0 48 30" aria-hidden="true"><circle cx="17" cy="15" r="14" fill="#eb001b"/><circle cx="31" cy="15" r="14" fill="#f79e1b"/><path d="M24 2.88a14 14 0 0 1 0 24.24 14 14 0 0 1 0-24.24" fill="#ff5f00"/></svg>'; }else{logo.innerHTML='<svg viewBox="0 0 100 32" aria-hidden="true"><path fill="currentColor" d="M38 1 25 31H16L9 7 0 3V1h14l5 20L29 1zm12 0-7 30h-8l7-30zm22 1-2 7c-7-4-13 0-8 3 9 4 12 8 7 15-4 6-15 6-23 3l2-7c8 4 15 1 11-2-8-4-12-8-8-15 4-6 13-7 21-4zm20-1 8 30h-8l-1-5H80l-2 5h-9L82 1zm-9 19h6l-3-11z"/></svg>'; } return logo; }
         function draw(){
+            clearSensitiveDetails?.();
             clearInterval(promoTimer);
             switcher.replaceChildren();
             content.replaceChildren();
