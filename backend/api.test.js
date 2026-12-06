@@ -1012,3 +1012,70 @@ test("valid signed Monerails webhooks bypass Firebase auth and invoke durable re
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test("transaction history refreshes pending Airtel and Moov withdrawals from the provider", async () => {
+  for (const operator of ["AIRTEL", "MOOV"]) {
+    const paymentId = operator === "AIRTEL"
+      ? "40000000-0000-4000-8000-000000000001"
+      : "40000000-0000-4000-8000-000000000002";
+    const providerId = operator === "AIRTEL"
+      ? "50000000-0000-4000-8000-000000000001"
+      : "50000000-0000-4000-8000-000000000002";
+    const payment = {
+      id: paymentId, user_id: id, direction: "withdrawal", service: "mobile_money",
+      operator, recipient: "23500000001", amount: 500, fee: 50, famipay_fee: 50,
+      currency: "XAF", status: "pending", provider_operation_id: providerId,
+      provider_reference: providerId, client_reference: "fp_" + "b".repeat(32),
+      environment: "test", created_at: "2026-12-06T08:00:00.000Z",
+    };
+    const calls = [];
+    const db = {
+      configured: true,
+      authenticate: async () => ({ id, role: "customer" }),
+      rows: async table => table === "famipay_payment_intents" ? [{ ...payment }] : [],
+      rpc: async (name, args) => {
+        calls.push({ name, args });
+        if (name === "famipay_sandbox_transfer_history") return [];
+        if (name === "famipay_sandbox_settle_provider_operation") {
+          payment.status = "failed";
+          return { settled: true, status: "failed" };
+        }
+        if (name === "famipay_sandbox_owned_payment") return { payment: { ...payment } };
+        return {};
+      },
+    };
+    const server = createApp({
+      env: {
+        FAMIPAY_SANDBOX_PAYMENTS: "true", MONERAILS_MODE: "test",
+        MONERAILS_API_URL: "https://api.monerails.com/v1",
+        MONERAILS_API_KEY: "mr_test_12345678",
+        MONERAILS_WEBHOOK_SECRET: "whsec_" + "s".repeat(32),
+        MONERAILS_DEPOSIT_FEE_BPS: "50", MONERAILS_WITHDRAWAL_FEE_BPS: "350",
+        SUPABASE_SERVICE_ROLE_KEY: "server-only",
+      },
+      db,
+      fetch: async url => {
+        assert.equal(String(url), "https://api.monerails.com/v1/payouts/" + providerId);
+        return Response.json({
+          id: providerId, object: "payout", livemode: false, status: "failed",
+          amount: 500, fee: 50, currency: "XAF",
+          recipient: { type: "mobile_money", operator, country: "TD", phone: "23500000001" },
+          client_reference: payment.client_reference,
+        });
+      },
+    }).listen(0, "127.0.0.1");
+    await new Promise(resolve => server.once("listening", resolve));
+    try {
+      const response = await fetch("http://127.0.0.1:" + server.address().port + "/api/transactions", {
+        headers: { Authorization: "Bearer valid" },
+      });
+      assert.equal(response.status, 200);
+      const transactions = await response.json();
+      assert.equal(transactions[0].status, "failed");
+      assert.ok(calls.some(call => call.name === "famipay_sandbox_settle_provider_operation"));
+    } finally {
+      await new Promise(resolve => server.close(resolve));
+    }
+  }
+});
