@@ -70,47 +70,9 @@ public class FamipayRuntimePlugin extends Plugin {
         resolvePermissionState(call, "notifications");
     }
 
-    @PluginMethod
-    public void scanQr(PluginCall call) {
-        String source = call.getString("source", "camera");
-        if (!"camera".equals(source) && !"photo".equals(source)) {
-            call.reject("Choose camera or photo.");
-            return;
-        }
-        if ("photo".equals(source)) {
-            launchScanner(call, source);
-            return;
-        }
-        requestPermissionForAlias("camera", call, "cameraPermissionResult");
-    }
-
-    @PermissionCallback
-    private void cameraPermissionResult(PluginCall call) {
-        if (getPermissionState("camera") == com.getcapacitor.PermissionState.GRANTED) launchScanner(call, "camera");
-        else call.reject("Camera permission is required to scan QR codes.");
-    }
-
     private void resolvePermissionState(PluginCall call, String alias) {
         boolean granted = getPermissionState(alias).equals(com.getcapacitor.PermissionState.GRANTED);
         call.resolve(new JSObject().put("granted", granted));
-    }
-
-    private void launchScanner(PluginCall call, String source) {
-        Intent intent = new Intent(getContext(), QrScannerActivity.class);
-        intent.putExtra("source", source);
-        startActivityForResult(call, intent, "qrScanResult");
-    }
-
-    @ActivityCallback
-    private void qrScanResult(PluginCall call, ActivityResult result) {
-        if (call == null) return;
-        if (result.getResultCode() != android.app.Activity.RESULT_OK || result.getData() == null) {
-            call.reject("QR scan cancelled.");
-            return;
-        }
-        String value = result.getData().getStringExtra("qrValue");
-        if (value == null || value.isEmpty()) call.reject("No QR code was found.");
-        else call.resolve(new JSObject().put("value", value));
     }
 
     @PluginMethod
