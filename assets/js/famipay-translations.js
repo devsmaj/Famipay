@@ -1,4 +1,8 @@
 window.FamipayTranslations = Object.fromEntries([
+['Limits','Limites','الحدود'],
+['See all','Voir tout','عرض الكل'],
+['Main actions','Actions principales','الإجراءات الرئيسية'],
+['More actions','Plus d’actions','إجراءات أخرى'],
 ['More Services','Plus de services','خدمات أخرى'],
 ['FAMIPAY account number','Numéro de compte FAMIPAY','رقم حساب FAMIPAY'],
 ['Good morning','Bonjour','صباح الخير'],
