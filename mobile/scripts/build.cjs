@@ -81,6 +81,27 @@ for (const file of [
     fs.writeFileSync(destination, html);
 }
 
+// Android-only authentication entrance transitions. Keep shared HTML and auth logic intact.
+const authDirections = {
+    'android-welcome.html': {'login.html':'left','register.html':'right'},
+    'login.html': {'register.html':'left'},
+    'register.html': {'login.html':'right'},
+};
+for (const [source, targets] of Object.entries(authDirections)) {
+    const file = path.join(out, source);
+    let page = fs.readFileSync(file, 'utf8');
+    const script = '<script>(function(){var key="famipay-auth-transition";var current='+JSON.stringify(source)+';var routes='+JSON.stringify(targets)+';try{var pending=JSON.parse(sessionStorage.getItem(key)||"null");sessionStorage.removeItem(key);if(pending&&pending.target===current&&Date.now()-pending.at<10000){document.documentElement.classList.add("fp-auth-enter-"+pending.direction);}}catch(_){}document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||a.target&&a.target!=="_self")return;var url=new URL(a.href,location.href);var target=url.pathname.split("/").pop();if(url.origin!==location.origin||!routes[target])return;try{sessionStorage.setItem(key,JSON.stringify({target:target,direction:routes[target],at:Date.now()}));}catch(_){}},true);})();</script>';
+    const css = '<style>@keyframes fpAuthLeft{from{transform:translateX(-100%)}to{transform:translateX(0)}}@keyframes fpAuthRight{from{transform:translateX(100%)}to{transform:translateX(0)}}.fp-auth-enter-left body{animation:fpAuthLeft .32s ease-out}.fp-auth-enter-right body{animation:fpAuthRight .32s ease-out}@media(prefers-reduced-motion:reduce){.fp-auth-enter-left body,.fp-auth-enter-right body{animation:none}}</style>';
+    page = page.replace('</head>', css+script+'</head>');
+    fs.writeFileSync(file,page);
+}
+// Preserve the official mark geometry; remove its tile only in packaged Android pages.
+const markPath = path.join(out,'assets/branding/famipay-mark.svg');
+const originalMark = fs.readFileSync(markPath,'utf8');
+const transparentMark = originalMark.replace(/<rect[^>]*\/>/,'').replace('fill="#fff"','fill="url(#g)"');
+if (transparentMark === originalMark) throw new Error('Review Android transparent branding asset.');
+fs.writeFileSync(markPath,transparentMark);
+
 const navigationPath = path.join(out, 'assets/js/famipay-navigation.js');
 let navigation = fs.readFileSync(navigationPath, 'utf8');
 const navigationMarker = 'const app = window.Capacitor?.Plugins?.App || window.Capacitor?.App;';
