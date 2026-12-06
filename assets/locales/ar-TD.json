@@ -2563,5 +2563,8 @@
       "sent": "نجح تحويلك التجريبي بمبلغ {{amount}} XAF إلى {{counterparty_name}}. المرجع: {{reference}}.",
       "received": "استلمت {{amount}} XAF في محفظتك التجريبية من {{counterparty_name}}. المرجع: {{reference}}."
     }
-  }
+  },
+    "See all": "عرض الكل",
+    "Main actions": "الإجراءات الرئيسية",
+    "More actions": "المزيد من الإجراءات"
 }
