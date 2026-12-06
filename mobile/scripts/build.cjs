@@ -10,7 +10,7 @@ const parsedApi = new URL(api);
 if (parsedApi.protocol !== 'https:' || parsedApi.username || parsedApi.password)
     throw new Error('A public HTTPS API URL is required.');
 
-const versionCode = Number(process.env.ANDROID_VERSION_CODE || 1);
+const versionCode = Number(process.env.ANDROID_VERSION_CODE || 218642593);
 if (!Number.isSafeInteger(versionCode) || versionCode < 1 || versionCode > 2100000000)
     throw new Error('Invalid Android version code.');
 
@@ -33,7 +33,13 @@ fs.writeFileSync(
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
     '<title>FAMIPAY</title></head><body><script>' +
-    'location.replace("android-welcome.html" + location.search + location.hash)' +
+    '(function(){var target="android-welcome.html"+location.search+location.hash;try{' +
+    'var user=JSON.parse(localStorage.getItem("currentUser")||"null");' +
+    'var resume=localStorage.getItem("famipay-resume-route");' +
+    'var candidate=resume?new URL(resume,location.href):null;' +
+    'var dashboard=new URL("famipay-app.html",location.href);' +
+    'if(localStorage.getItem("faminaAuthProvider")==="firebase"&&user&&user.onboarding_complete===true&&candidate&&candidate.origin===location.origin&&candidate.pathname===dashboard.pathname&&!candidate.search)target=candidate.pathname+candidate.hash;' +
+    '}catch(_){}location.replace(target);})();' +
     '</script></body></html>',
 );
 fs.writeFileSync(
@@ -62,6 +68,10 @@ for (const file of [
 ]) {
     const destination = path.join(out, file);
     let html = fs.readFileSync(destination, 'utf8');
+    html = html.replace(/<script src="https:\/\/www\.gstatic\.com\/firebasejs\/[^\"]+\/firebase-app-compat\.js"><\/script>\s*/g, '');
+    html = html.replace(/<script src="https:\/\/www\.gstatic\.com\/firebasejs\/[^\"]+\/firebase-auth-compat\.js"><\/script>\s*/g, '');
+    html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2"><\/script>/g,
+        '<script src="assets/vendor/supabase.js"></script>');
     html = html.replace(
         '</head>',
         '    <link rel="stylesheet" href="native.css">\n' +

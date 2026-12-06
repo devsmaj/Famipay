@@ -38,6 +38,51 @@ test("Mobile Data catalog requires authentication and fails closed without an ap
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test("app unlock requires an authenticated returning customer and verifies the existing six-digit PIN", async () => {
+  const pepper = "test-only-pin-pepper-with-at-least-32-bytes";
+  const pin = "123456";
+  const salt = Buffer.alloc(16, 7);
+  const hash = await scrypt(crypto.createHmac("sha256", pepper).update(pin).digest(), salt, 64, {
+    N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024,
+  });
+  const db = {
+    configured: true,
+    authenticate: async token => token === "valid"
+      ? ({ id, role: "customer", onboarding_complete: true })
+      : (() => { throw new ApiError(401, "Please sign in."); })(),
+    rpc: async name => {
+      assert.equal(name, "famipay_pin_attempt");
+      return { allowed: true, pin_hash: hash.toString("hex"), pin_salt: salt.toString("hex") };
+    },
+  };
+  const server = createApp({ env: { FAMINA_PIN_PEPPER: pepper }, db }).listen(0, "127.0.0.1");
+  await new Promise(resolve => server.once("listening", resolve));
+  const base = "http://127.0.0.1:" + server.address().port;
+  try {
+    const unauthenticated = await fetch(base + "/api/security/app-unlock", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }),
+    });
+    assert.equal(unauthenticated.status, 401);
+    const malformed = await fetch(base + "/api/security/app-unlock", {
+      method: "POST", headers: { Authorization: "Bearer valid", "Content-Type": "application/json" }, body: JSON.stringify({ pin: "12345" }),
+    });
+    assert.equal(malformed.status, 400);
+    const incorrect = await fetch(base + "/api/security/app-unlock", {
+      method: "POST", headers: { Authorization: "Bearer valid", "Content-Type": "application/json" }, body: JSON.stringify({ pin: "654321" }),
+    });
+    assert.equal(incorrect.status, 403);
+    const unlocked = await fetch(base + "/api/security/app-unlock", {
+      method: "POST", headers: { Authorization: "Bearer valid", "Content-Type": "application/json" }, body: JSON.stringify({ pin }),
+    });
+    assert.equal(unlocked.status, 200);
+    assert.deepEqual(await unlocked.json(), { ok: true });
+    assert.equal(unlocked.headers.get("cache-control"), "no-store");
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test("trusted frontend can preflight PATCH profile updates", async () => {
   const server = createApp({
     env: { FRONTEND_ORIGINS: "https://devsmaj.github.io" },

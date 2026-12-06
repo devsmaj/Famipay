@@ -30,7 +30,7 @@
         if (!read(key) && valid) write(key, saved[key]);
     }
     function clear() {
-        for (const key of ['token','currentUser','faminaAuthProvider','famina-app-locked']) { try { localStorage.removeItem(key); } catch (_) {} }
+        for (const key of ['token','currentUser','faminaAuthProvider','famina-app-locked','famipay-resume-route']) { try { localStorage.removeItem(key); } catch (_) {} }
         window.dispatchEvent(new Event('famina-session-change'));
     }
     function user() {
@@ -61,11 +61,14 @@
         } catch (_) {}
         return fallback;
     }
-    function save(token, data, provider) {
+    function save(token, data, provider, firebaseUid) {
         if (!data || typeof data !== 'object') throw new Error('Invalid session');
         const tokenSaved = provider === 'firebase' ? (tryRemove('token'), true) :
             typeof token === 'string' && write('token', token);
-        if (!tokenSaved || !write('currentUser', JSON.stringify(data))) {
+        const cached = provider === 'firebase' && typeof firebaseUid === 'string' && firebaseUid
+            ? { ...data, firebase_uid: firebaseUid }
+            : data;
+        if (!tokenSaved || !write('currentUser', JSON.stringify(cached))) {
             clear(); throw new Error('Your browser could not save your preferences. Please check your browser settings.');
         }
         if (provider) write('faminaAuthProvider', provider);
@@ -87,7 +90,7 @@
         const target = new URL(link.href, location.href);
         if (target.origin === base.origin && /\/(login|register)\.html$/.test(target.pathname)) rememberPage();
     });
-    window.FaminaSession = { save, clear, user, rememberPage, returnUrl, gate, setPreference, getPreference: key => read(key) || readCookie()[key] || null };
+    window.FaminaSession = { save, clear, user, provider: () => read('faminaAuthProvider'), rememberPage, returnUrl, gate, setPreference, getPreference: key => read(key) || readCookie()[key] || null };
     // Restore before page handlers run; refreshing never chooses a new destination.
     user();
 })();
