@@ -38,11 +38,15 @@ test('package contains the website login, signup, verification and unchanged onb
  for(const file of ['famipay-app.html','login.html','register.html','verify-email.html','famipay-onboarding.html'])
   assert(fs.existsSync(path.join(out,file)),file);
  const original=fs.readFileSync(path.resolve(root,'../famipay-onboarding.html'),'utf8');
+ const expected=original
+  .replace(/    <script src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+\/firebase-app-compat\.js"><\/script>\n/g,'')
+  .replace(/    <script src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+\/firebase-auth-compat\.js"><\/script>\n/g,'')
+  .replace('    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\n','    <script src="assets/vendor/supabase.js"></script>\n');
  const packaged=fs.readFileSync(path.join(out,'famipay-onboarding.html'),'utf8')
   .replace('    <link rel="stylesheet" href="native.css">\n','')
   .replace('    <script src="native-config.js"></script>\n','')
   .replace('    <script src="native.js"></script>\n','');
- assert.equal(packaged,original,'onboarding page design and markup must remain unchanged');
+ assert.equal(packaged,expected,'onboarding page design and markup must remain unchanged');
 });
 test('all packaged private-page assets exist and the original role-aware controller is used',()=>{
  const app=fs.readFileSync(path.join(out,'assets/js/famipay-app.js'),'utf8');

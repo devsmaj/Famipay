@@ -23,6 +23,16 @@ const READY_TIMEOUT_MS = 12000;
 const callbackRuns = new Map();
 let welcomeRouteRun = null;
 let platformScripts = null;
+let retryListenerRegistered = false;
+let reconnectReloadRegistered = false;
+
+function saveResumeRoute() {
+    if (!Capacitor.isNativePlatform() || !location.pathname.endsWith('/famipay-app.html')) return;
+    const profile = window.FaminaSession?.user?.();
+    if (!profile?.id || profile.onboarding_complete !== true || window.FaminaSession?.provider?.() !== 'firebase') return;
+    try { localStorage.setItem('famipay-resume-route', 'famipay-app.html' + location.hash); }
+    catch (_) { /* A route hint is optional and never an authentication credential. */ }
+}
 
 function withTimeout(promise, ms, message) {
     let timer;
@@ -111,11 +121,39 @@ async function loadPlatformScripts() {
         script.onerror = () => reject(new Error('Authentication setup could not be loaded.'));
         document.head.append(script);
     });
-    platformScripts = loadScript('assets/js/config.js')
+    platformScripts = loadScript('assets/js/session.js')
+        .then(() => loadScript('assets/js/config.js'))
         .then(() => loadScript('assets/vendor/supabase.js'))
         .then(() => loadScript('assets/js/platform.js'))
         .catch(error => { platformScripts = null; throw error; });
     return platformScripts;
+}
+
+async function cachedNativeCustomer() {
+    const cached = window.FaminaSession?.user?.();
+    const auth = window.FaminaNativeFirebaseAuth;
+    if (!cached || window.FaminaSession?.provider?.() !== 'firebase' || !auth?.getCurrentUser) return null;
+    try {
+        const current = (await withTimeout(auth.getCurrentUser(), 4000, 'Firebase session lookup timed out.'))?.user;
+        if (!current) return null;
+        const cachedUid = cached.firebase_uid || cached.firebaseUid;
+        const verified = cached.email_verified || cached.phone_verified || current.isEmailVerified || current.emailVerified || current.phoneNumber;
+        return verified && cachedUid && cachedUid === current.uid ? cached : null;
+    } catch (error) {
+        console.warn('FAMIPAY could not inspect the saved native identity yet:', error?.message || error);
+        return null;
+    }
+}
+
+function dashboardResumeTarget() {
+    try {
+        const saved = localStorage.getItem('famipay-resume-route');
+        const candidate = saved ? new URL(saved, location.href) : null;
+        const dashboard = new URL('famipay-app.html', location.href);
+        if (candidate && candidate.origin === location.origin && candidate.pathname === dashboard.pathname && !candidate.search)
+            return candidate.pathname + candidate.hash;
+    } catch (_) { /* Invalid route hints never affect authentication. */ }
+    return 'famipay-app.html';
 }
 
 async function routeAuthenticatedWelcome({force = false} = {}) {
@@ -125,20 +163,35 @@ async function routeAuthenticatedWelcome({force = false} = {}) {
         // Restore through the platform's configured authentication provider, not
         // a preliminary Firebase-only snapshot which can be empty during startup.
         await loadPlatformScripts();
+        const cached = await cachedNativeCustomer();
+        if (cached) {
+            const user = window.Famina?.user || cached;
+            location.replace(user.onboarding_complete ? dashboardResumeTarget() : 'famipay-onboarding.html');
+            return true;
+        }
+        const savedProfile = window.FaminaSession?.user?.();
+        if (savedProfile?.id && window.FaminaSession?.provider?.() === 'firebase' && window.FaminaNativeFirebaseAuth?.getCurrentUser) {
+            try {
+                const live = await withTimeout(window.FaminaNativeFirebaseAuth.getCurrentUser(), 4000, 'Firebase session lookup timed out.');
+                if (live?.user) {
+                    // Route to the dashboard shell so it can verify the live UID
+                    // and load /auth/me; never render or authorize the legacy cache.
+                    location.replace(dashboardResumeTarget());
+                    return true;
+                }
+            } catch (_) { /* Fall through to the normal signed-out/retry path. */ }
+        }
         await waitForFamina();
         if ((force || window.Famina.authState !== 'unauthenticated') && !window.Famina.user && window.Famina.retryAuth) {
-            await withTimeout(
-                window.Famina.retryAuth(),
-                READY_TIMEOUT_MS,
-                'FAMIPAY could not restore your session. Check your connection and try again.',
-            );
+            await withTimeout(window.Famina.retryAuth(), READY_TIMEOUT_MS,
+                'FAMIPAY could not restore your session. Check your connection and try again.');
         }
         const user = window.Famina.user;
         if (user?.email_verified || user?.phone_verified) {
             location.replace(user.onboarding_complete ? 'famipay-app.html' : 'famipay-onboarding.html');
             return true;
         }
-        if (window.Famina.authState !== 'unauthenticated') {
+        if (window.Famina.authState !== 'unauthenticated' && window.Famina.authState !== 'error') {
             throw new Error('FAMIPAY could not restore your session. Check your connection and try again.');
         }
         return false;
@@ -154,6 +207,24 @@ async function boot() {
     document.addEventListener('languagechange', syncLanguage);
     Promise.resolve(window.i18nReady).then(syncLanguage);
     document.body.classList.add('native-app');
+    if (!retryListenerRegistered) {
+        retryListenerRegistered = true;
+        window.addEventListener('online', () => {
+            const auth = window.Famina;
+            if (auth?.retryAuth && auth.authState !== 'unauthenticated') auth.retryAuth().catch(() => {});
+            if (location.pathname.endsWith('/android-welcome.html')) {
+                routeAuthenticatedWelcome({force:true}).catch(error => console.warn('Could not route after reconnect:', error));
+            }
+        });
+        window.addEventListener('famina-auth-updated', () => {
+            if (location.pathname.endsWith('/android-welcome.html') && window.Famina?.user) {
+                routeAuthenticatedWelcome({force:true}).catch(error => console.warn('Could not route after auth restore:', error));
+            }
+        });
+        window.addEventListener('hashchange', saveResumeRoute);
+        window.addEventListener('pagehide', saveResumeRoute);
+        saveResumeRoute();
+    }
     document.addEventListener('click', event => {
         const anchor = event.target.closest('a[href]');
         if (!anchor) return;
@@ -177,6 +248,10 @@ async function boot() {
     });
     await App.addListener('appStateChange', ({isActive}) => {
         if (isActive) {
+            const auth = window.Famina;
+            if (auth?.retryAuth && auth.authState !== 'unauthenticated' && (auth.authError || !auth.client || auth.user)) {
+                auth.retryAuth().catch(error => console.warn('Could not refresh the Android session:', error));
+            }
             routeAuthenticatedWelcome({force: true}).catch(error =>
                 console.warn('Could not restore the Android welcome session:', error));
         }
@@ -196,23 +271,19 @@ async function boot() {
 async function launchNative() {
     if (!Capacitor.isNativePlatform()) return;
     await SplashScreen.hide().catch(()=>{});
-    const retryKey = 'famipay-native-startup-retries';
     try {
         await boot();
-        sessionStorage.removeItem(retryKey);
     } catch(error) {
         console.error('FAMIPAY startup failed:', error?.message || 'Unknown startup error');
-        const attempts = Number(sessionStorage.getItem(retryKey) || '0');
+        let attempts = 0;
+        try { attempts = Number(sessionStorage.getItem('famipay-native-startup-retries') || '0'); } catch (_) {}
         if (attempts < 2) {
-            sessionStorage.setItem(retryKey,String(attempts+1));
-            setTimeout(()=>location.reload(),3000*(attempts+1));
-        } else {
-            const notice=document.createElement('button');
-            const lang=(window.i18n?.getCurrentLanguage?.()||navigator.language||'en').slice(0,2);
-            notice.textContent=lang==='fr'?'Connexion indisponible — Réessayer':lang==='ar'?'الاتصال غير متاح — إعادة المحاولة':'Connection unavailable — Retry';
-            notice.style.cssText='position:fixed;bottom:24px;left:5%;width:90%;z-index:2147483000;padding:14px;border:0;border-radius:12px;background:#fff;color:#055542;box-shadow:0 2px 12px #0003';
-            notice.onclick=()=>{sessionStorage.removeItem(retryKey);location.reload();};
-            document.body.append(notice);
+            try { sessionStorage.setItem('famipay-native-startup-retries', String(attempts + 1)); } catch (_) {}
+            setTimeout(() => { if (location.pathname.endsWith('/android-welcome.html')) location.reload(); }, 3000 * (attempts + 1));
+        }
+        if (!reconnectReloadRegistered) {
+            reconnectReloadRegistered = true;
+            window.addEventListener('online', () => location.reload(), {once:true});
         }
     }
 }
