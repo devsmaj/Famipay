@@ -544,7 +544,13 @@
             link.dataset.fpTab = String(index);
             const icon = element('span', null, 'fp-tab-icon');
             icon.append(svgIcon((role === 'customer' ? ['home', 'cards', 'services', 'orders', 'profile'] : ['home', 'wallet', 'services', 'orders', 'profile'])[index]));
-            link.append(icon, element('span', tabNames[index], 'fp-tab-label'));
+            if (role === 'customer' && index === 2 && byId['qr-payment']) {
+                link.href = '#qr-payment';
+                link.classList.add('fp-scan-nav');
+                link.setAttribute('aria-label', translateText('Scan'));
+                icon.innerHTML = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11V4h7M21 4h7v7M28 21v7h-7M11 28H4v-7"/><rect x="10" y="10" width="5" height="5" rx=".5"/><rect x="19" y="10" width="5" height="5" rx=".5"/><rect x="10" y="19" width="5" height="5" rx=".5"/><path d="M19 19v3h5v3M24 19v1M19 26h1"/></svg>';
+                link.append(icon);
+            } else link.append(icon, element('span', tabNames[index], 'fp-tab-label'));
             bottom.append(link);
         });
     }
