@@ -163,12 +163,14 @@ const server=http.createServer((request,response)=>{
     await page.evaluate(()=>window.navigationLoaderObserver.disconnect());
     await page.evaluate(()=>{location.hash='home';});
     await page.locator('.fp-classic-dashboard').waitFor();
-    for(const [label,hash] of [['Send','send-money'],['Receive','receive-money'],['Mobile Money','mobile-money'],['Airtime','airtime'],['Data','mobile-data'],['Pay Bills','pay-bills'],['QR Pay','qr-payment']]){
+    for(const [label,hash] of [['Send','send-money'],['Receive','receive-money'],['Mobile Money','mobile-money'],['Airtime','airtime'],['Data','mobile-data'],['Pay Bills','pay-bills'],['Shop','online-shop']]){
      await page.locator('.fp-shortcut-area .fp-premium-service').filter({hasText:label}).click();
      await page.waitForFunction(hash=>location.hash==='#'+hash,hash);
      await page.evaluate(()=>{location.hash='home';});
      await page.locator('.fp-classic-dashboard').waitFor();
     }
+    await page.locator('.fp-tab-scan').click();
+    await page.waitForFunction(()=>location.hash==='#qr-payment');
     await page.evaluate(()=>{location.hash='receive-money';});
     await page.getByText('Receive with QR',{exact:true}).click();
     const qrImage=page.getByRole('img',{name:'FAMIPAY account receiving QR code'});
