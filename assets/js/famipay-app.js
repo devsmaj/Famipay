@@ -382,14 +382,13 @@
         }
 
         const help = linkButton(helpPath, 'Help Center', 'help');
-        const scanner = linkButton(qrPath, 'Scan QR code', 'scan');
         const notifications = linkButton(notificationsPath, 'Notifications', 'bell');
         notifications.classList.add('fp-notification-action');
         const badge = element('span', '', 'fp-notification-badge');
         badge.hidden = true;
         badge.setAttribute('aria-hidden', 'true');
         notifications.append(badge);
-        actions.append(profile, help, scanner, notifications);
+        actions.append(profile, help, notifications);
         header.append(greetingBlock, actions);
         return header;
     }
@@ -5086,7 +5085,7 @@
             badge.hidden = true;
             notifications.append(badge);
             const actions = element('div', null, 'fp-classic-actions');
-            actions.append(linkButton(helpPath, 'Help Center', 'help'), linkButton(qrPath, 'Scan QR code', 'scan'), notifications);
+            actions.append(linkButton(helpPath, 'Help Center', 'help'), notifications);
             masthead.append(heading, actions);
             const balance = element('section', null, 'fp-classic-balance');
             const balanceTop = element('div', null, 'fp-classic-balance-top');
