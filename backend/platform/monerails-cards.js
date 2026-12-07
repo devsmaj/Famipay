@@ -24,7 +24,11 @@ function createMonerailsCardsAdapter({env=process.env,request=fetch}={}){
    const fields=['first_name','last_name','email','phone','country','birth_date','id_document','id_number','place_of_birth','address.line1','address.city','address.state','address.postal_code','documents.front','documents.back','documents'];
    const field=fields.includes(e.param)?e.param:null;
    const stage=path==='/cardholders'?'registration':path.endsWith('/verification')?'verification':'card request';
-   console.warn('Monerails failure',{stage,status:res.status,code,field});
+   const rawCode=typeof e.code==='string'&&/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/.test(e.code)?e.code:null;
+   const rawRequestId=res.headers?.get?.('x-request-id')||e.request_id||data?.request_id;
+   const requestId=typeof rawRequestId==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(rawRequestId)?rawRequestId:null;
+   const endpoint=path.split('?')[0].replace(/\/[0-9a-f-]{36}(?=\/|$)/gi,'/:id');
+   console.warn('Monerails failure',{stage,status:res.status,code,providerCode:rawCode,field,method,endpoint,requestId});
    throw new ApiError(res.status>=500?503:res.status,'Issuer '+stage+': '+code.replaceAll('_',' ')+(field?' ('+field+')':''),field,'issuer_'+code);
   }
   return {pending:res.status===202,data};
