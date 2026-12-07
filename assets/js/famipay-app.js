@@ -2258,25 +2258,15 @@
                 if(window.FamipayVirtualCards?.renderApplication) window.FamipayVirtualCards.renderApplication(target);
                 else target.append(notice('Card application service unavailable. Refresh and try again.'));
             }else{
-                const current=selectedCard(),list=panel(),feedback=element('p',null,'fp-card-feedback');
-                async function loadTransactions(){
-                    if(!current){list.replaceChildren(element('p',t('An issued card is required to view transactions.')));return;}
-                    const finish=window.FaminaLoading?.request?.()||(()=>{});list.replaceChildren();feedback.textContent='';
-                    try{
-                        const result=await window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/transactions',{background:true});
-                        if(result?.sandbox!==true||!Array.isArray(result.transactions))throw Error('Verified transaction history unavailable.');
-                        cardTransactions.set(current.id,result);
-                        list.replaceChildren();
-                        const header=panel();header.append(row('Current card balance',usdMoney(result.balance_minor)));list.append(header);
-                        if(!result.transactions.length)list.append(element('p',t('No card transactions have been recorded by the issuer.')));
-                        for(const tx of result.transactions){
-                            const item=panel(),signed=Number(tx.amount_minor);
-                            item.append(element('h3',(translateText(({card_funding:'Fund card',card_withdrawal:'Withdraw funds',card_payment:'Card payment',card_refund:'Card refund',card_reversal:'Card reversal',card_fee:'Card fee',card_fee_refund:'Card fee refund',card_issuing_fee:'Card issuing fee',card_funding_reversal:'Card funding reversal'})[tx.transaction_type]||tx.transaction_type)+(tx.merchant_name?' · '+tx.merchant_name:''))),row('Amount',usdMoney(Math.abs(signed))+(signed<0?' · debit':' · credit')),row('Status',t(tx.status)),row('Reference',tx.reference||tx.provider_transaction_id),row('Date',new Date(tx.occurred_at).toLocaleString()));
-                            item.append(element('small','SANDBOX · Monerails issuer history'));list.append(item);
-                        }
-                    }catch(error){list.replaceChildren(element('p',t('Card transactions could not be loaded.')));feedback.textContent=error.message||t('Issuer history is unavailable.');list.append(button('Retry',loadTransactions,true));}finally{finish();}
-                }
-                body.append(list,feedback,button('Refresh transactions',loadTransactions,true),button('Card support',()=>showDetail('support'),true));
+                const current=selectedCard(),list=element('div',null,'fp-history-list');let filter='All',history=null;
+                const renderHistory=()=>{list.replaceChildren();const summary=element('div',null,'fp-history-summary');summary.append(element('small',t('Available card balance')),element('h2',usdMoney(history.balance_minor)));list.append(summary);
+                    const filters=element('div',null,'fp-history-filters');for(const [key,label] of [['All','All'],['card_funding','Funding'],['card_withdrawal','Withdrawal'],['card_payment','Payments'],['card_fee','Fees'],['card_refund','Refunds']]){const b=button(label,()=>{filter=key;renderHistory();},true);b.classList.toggle('active',filter===key);filters.append(b);}list.append(filters);
+                    const entries=history.transactions.filter(tx=>filter==='All'||tx.transaction_type===filter);
+                    if(!entries.length)list.append(element('p',t('No transactions')));
+                    for(const tx of entries){const item=element('button',null,'fp-history-row');item.type='button';const info=element('div'),value=element('div');info.append(element('strong',cardHistoryLabel(tx)),element('small',cardHistoryRoute(tx)),element('small',new Date(tx.occurred_at).toLocaleString()));value.append(element('strong',cardHistoryAmount(tx)),element('small',t(tx.status==='succeeded'?'Successful':tx.status)));item.append(icon(tx.transaction_type==='card_fee'?'receipt':'card'),info,value);item.onclick=()=>{list.replaceChildren();const summary=element('div',null,'fp-history-summary');summary.append(element('small',cardHistoryLabel(tx)),element('h2',cardHistoryAmount(tx)),element('small',t(tx.status==='succeeded'?'Successful':tx.status)));list.append(summary,row('Transaction type',cardHistoryLabel(tx)),row('Payment route',cardHistoryRoute(tx)),row('Date',new Date(tx.occurred_at).toLocaleString()),row('Reference',tx.reference||tx.provider_transaction_id),row('Currency',tx.currency),button('Done',renderHistory));};list.append(item);}
+                };
+                async function loadTransactions(){if(!current){popup(t('An issued card is required to view transactions.'));return;}const finish=window.FaminaLoading?.request?.()||(()=>{});try{const result=await window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/transactions',{background:true});if(result?.sandbox!==true||!Array.isArray(result.transactions))throw Error('Verified transaction history unavailable.');cardTransactions.set(current.id,result);history=result;renderHistory();}catch(error){popup(error.message||t('Issuer history is unavailable.'));}finally{finish();}}
+                body.append(list,button('Refresh transactions',loadTransactions,true));
                 loadTransactions();
             }
             window.i18n?.updatePageTranslations();
@@ -2462,8 +2452,8 @@
                         if(!history.transactions.length)list.append(element('small',translateText('No card transactions have been recorded by the issuer.')));
                         for(const tx of history.transactions.slice(0,2)){
                             const row=element('div',null,'fp-card-recent-row'),info=element('div'),n=Number(tx.amount_minor);
-                            info.append(element('strong',(translateText(({card_funding:'Fund card',card_withdrawal:'Withdraw funds',card_payment:'Card payment',card_refund:'Card refund',card_reversal:'Card reversal',card_fee:'Card fee',card_fee_refund:'Card fee refund',card_issuing_fee:'Card issuing fee',card_funding_reversal:'Card funding reversal'})[tx.transaction_type]||tx.transaction_type)+(tx.merchant_name?' · '+tx.merchant_name:''))),element('small',translateText(tx.status)+' \u00b7 '+new Date(tx.occurred_at).toLocaleDateString()));
-                            row.append(svgIcon('cards'),info,element('strong',new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',signDisplay:'always'}).format(n/100)));list.append(row);
+                            info.append(element('strong',cardHistoryLabel(tx)),element('small',translateText(tx.status)+' \u00b7 '+new Date(tx.occurred_at).toLocaleDateString()));
+                            row.append(svgIcon('cards'),info,element('strong',cardHistoryAmount(tx)));list.append(row);
                         }
                     }
                 }
@@ -2473,7 +2463,10 @@
     }
 
     // Account pages: show verified account data only; never synthesize an account tier or number.
-    function accountMetadata() {
+    function cardHistoryLabel(tx){return translateText(({card_funding:'Card funding',card_withdrawal:'Card withdrawal',card_payment:'Online payment',card_refund:'Card refund',card_reversal:'Card reversal',card_fee:'Card fee',card_fee_refund:'Card fee refund',card_issuing_fee:'Card issuing fee',card_funding_reversal:'Card funding reversal'})[tx.transaction_type]||'Card transaction');}
+    function cardHistoryAmount(tx){const n=tx.amount_minor;if(n===null||n===undefined||n===''||!Number.isSafeInteger(Number(n))||Number(n)===0)return translateText('Amount unavailable');return new Intl.NumberFormat(undefined,{style:'currency',currency:tx.currency||'USD',signDisplay:'always'}).format(Number(n)/100);}
+    function cardHistoryRoute(tx){return translateText(({card_funding:'FAMIPAY Wallet → Card',card_withdrawal:'Card → FAMIPAY Wallet'})[tx.transaction_type]||tx.merchant_name||'Card transaction');}
+        function accountMetadata() {
         return window.Famina?.client?.auth?.getUser ? window.Famina.client.auth.getUser() : Promise.resolve({data:{user:null}});
     }
     function profileAvatar(sizeClass = '') {
