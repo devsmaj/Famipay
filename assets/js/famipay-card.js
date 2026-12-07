@@ -87,7 +87,9 @@
         const heading=node('h2','Customize Card');
         const hint=node('p','Choose an appearance. This does not issue or activate a card.');
         const options=node('fieldset',null,'fp-card-palette');
-        options.append(node('legend','Card appearance'));
+        const legend=node('legend','Card appearance');
+        const rail=node('div',null,'fp-card-palette-rail');
+        options.append(legend,rail);
         const buttons=[];
         const update=()=>{
             preview.replaceChildren(render({appearance:draft,holder}));
@@ -100,7 +102,7 @@
             const sample=node('span',null,'fp-card-swatch-color');sample.style.backgroundColor=design.color;sample.setAttribute('aria-hidden','true');
             button.append(sample,node('span',design.name));
             button.onclick=()=>{if(!busy){draft=normalize({design:design.id});update();}};
-            options.append(button);buttons.push(button);
+            rail.append(button);buttons.push(button);
         });
         const custom=node('label',null,'fp-card-custom-color');
         const color=node('input');color.type='color';color.value=draft.color;

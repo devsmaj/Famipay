@@ -4,7 +4,7 @@ const root=path.resolve(process.env.FAMIPAY_BROWSER_ROOT||path.resolve(__dirname
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.json':'application/json'};
 const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(q.url,'http://localhost').pathname);if(!file.startsWith(root+path.sep))return s.writeHead(403).end();fs.readFile(file,(e,b)=>e?s.writeHead(404).end():s.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'}).end(b));});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{
- browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
+ browser=await chromium.launch(process.env.BROWSER_EXECUTABLE_PATH?{executablePath:process.env.BROWSER_EXECUTABLE_PATH,headless:true}:{channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
  const context=await browser.newContext({viewport:{width:390,height:844}}),origin='http://127.0.0.1:'+server.address().port,errors=[];
  const records={alice:{id:'alice',name:'Amina Hassan',user_metadata:{nickname:'Amina Hassan'}},bob:{id:'bob',name:'Bob',user_metadata:{}}};let failSave=false,writes=0;
  await context.exposeBinding('testProfileGet',(_,id)=>({data:{user:structuredClone(records[id])},error:null}));
@@ -54,6 +54,21 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  assert.equal(await page.locator('.fp-card-tabs').count(),1);
  assert.equal(await page.locator('.fp-card-services .fp-card-service').count(),8);
  await page.screenshot({path:path.join(screenshots,'cards-redesign.png'),fullPage:true});
+ await page.evaluate(()=>{
+  const mount=document.createElement('div');mount.id='appearance-scroll-regression';
+  mount.append(window.FamipayCard.editor({appearance:{design:'emerald'},holder:'Amina Hassan',onCancel:()=>{},onSave:async()=>{}}));
+  document.querySelector('.fp-card-body').append(mount);
+ });
+ const palette=page.locator('#appearance-scroll-regression .fp-card-palette-rail');
+ assert.equal(await palette.locator('.fp-card-swatch').count(),8);
+ const paletteGeometry=await palette.evaluate(rail=>({clientWidth:rail.clientWidth,scrollWidth:rail.scrollWidth,overflowX:getComputedStyle(rail).overflowX,touchAction:getComputedStyle(rail).touchAction}));
+ assert(paletteGeometry.clientWidth>0,JSON.stringify(paletteGeometry));
+ assert(paletteGeometry.scrollWidth>paletteGeometry.clientWidth,JSON.stringify(paletteGeometry));
+ assert.equal(paletteGeometry.overflowX,'auto');assert.match(paletteGeometry.touchAction,/pan-x/);
+ await palette.evaluate(rail=>{rail.scrollLeft=rail.scrollWidth;});
+ assert((await palette.evaluate(rail=>rail.scrollLeft))>0,'Appearance palette did not horizontally scroll');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Appearance rail widened the page');
+ await page.locator('#appearance-scroll-regression').evaluate(el=>el.remove());
  for(const locale of ['en','fr-TD','ar-TD'])for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:900});
   await page.evaluate(l=>i18n.setLanguage(l),locale);
