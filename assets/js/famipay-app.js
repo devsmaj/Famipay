@@ -879,7 +879,7 @@
                 if(!rows.length&&!failed){const empty=element('div',null,'fp-transfer-empty');empty.append(svgIcon('users'),element('span',translateText(active==='Saved'?'Saved recipients will appear here when available.':q||number?'No matching accounts.':'No transactions yet.')));list.append(empty);}
                 for(const data of rows.slice(0,expanded?50:5)){const row=makeButton('','',()=>{account.value=data.account_number;account.dispatchEvent(new Event('input'));});row.style.cssText='display:flex;align-items:center;gap:12px;width:100%;background:white;border:0;border-bottom:1px solid #edf1ef;padding:12px 4px;text-align:start;color:#17392d';const info=element('div');info.style.cssText='display:grid;gap:4px;flex:1';info.append(element('strong',data.account_holder_name),element('span',data.account_number));row.append(avatar(data),info,svgIcon('chevron-down'));list.append(row);}
             };
-            async function loadRecent(){loading=true;failed=false;paint();try{await window.Famina.ready;const rows=await window.Famina.api('/transactions',{method:'GET',background:true});if(!Array.isArray(rows))throw Error('Invalid history');const sent=rows.filter(t=>t.service==='internal_transfer'&&t.direction==='sent'&&['successful','succeeded'].includes(t.status)).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));const seen=new Map();for(let i=0;i<sent.length;i+=5){if(!list.isConnected)return;const batch=await Promise.allSettled(sent.slice(i,i+5).map(async t=>{const result=await window.Famina.api('/transfers/'+encodeURIComponent(t.id),{method:'GET',background:true});const p=result?.receipt?.recipient;const n=normalized(p?.account_number);if(!/^\d{8}$/.test(n)||!String(p?.name||'').trim())return null;return {account_number:n,account_holder_name:p.name};}));for(const item of batch){if(item.status==='rejected'){failed=true;continue;}const p=item.value;if(p&&!seen.has(p.account_number))seen.set(p.account_number,p);}if(window.Famina?.user?.id!==recentOwner)return;recent=Array.from(seen.values());if(recentOwner)recentCache.set(recentOwner,recent);loading=false;paint();}}catch{failed=true;}finally{loading=false;paint();}}
+            async function loadRecent(){loading=!recent.length;failed=false;paint();try{await preloadRecentRecipients();if(window.Famina?.user?.id!==recentOwner)return;recent=recentCache.get(recentOwner)||[];}catch{failed=!recent.length;}finally{loading=false;paint();}}
             ['Recent','Saved'].forEach(label=>{const tab=makeButton(label,'fp-transfer-tab'+(active===label?' is-active':''),()=>{active=label;Array.from(tabs.children).forEach((b,i)=>b.classList.toggle('is-active',i===(active==='Recent'?0:1)));paint();});tabs.append(tab);});
             top.append(makeButton('View all','fp-transfer-view-all',()=>{expanded=!expanded;paint();}));
             recipients.append(top,searchWrap,tabs,list);search.addEventListener('input',paint);account.addEventListener('input',paint);root.append(recipients);paint();if(state.bank==='FAMIPAY')loadRecent();else{loading=false;paint();}
@@ -5294,6 +5294,36 @@
         window.scrollTo({top: 0, behavior: 'instant'});
     }
 
+    // Preload only authenticated, confirmed outgoing recipients; never persist financial history to disk.
+    let recentPreload=null;
+    async function preloadRecentRecipients(){
+        await window.Famina.ready;
+        const owner=window.Famina?.user?.id;if(!owner)return;
+        const cache=window.FamipayRecentRecipientCache||(window.FamipayRecentRecipientCache=new Map());
+        for(const key of cache.keys())if(key!==owner)cache.delete(key);
+        if(recentPreload?.owner===owner)return recentPreload.promise;
+        const promise=(async()=>{
+            const rows=await window.Famina.api('/transactions',{method:'GET',background:true});
+            if(!Array.isArray(rows))throw Error('Invalid history');
+            const sent=rows.filter(t=>t.service==='internal_transfer'&&t.direction==='sent'&&['successful','succeeded'].includes(t.status)).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+            const seen=new Map();let failures=0;
+            for(let i=0;i<sent.length;i+=5){
+                if(window.Famina?.user?.id!==owner)return;
+                const batch=await Promise.allSettled(sent.slice(i,i+5).map(async t=>{
+                    const result=await window.Famina.api('/transfers/'+encodeURIComponent(t.id),{method:'GET',background:true});
+                    const p=result?.receipt?.recipient,n=String(p?.account_number||'').replace(/[^0-9]/g,'').replace(/^(?:00235|235)(?=\d{8}$)/,'');
+                    return /^\d{8}$/.test(n)&&String(p?.name||'').trim()?{account_number:n,account_holder_name:p.name}:null;
+                }));
+                for(const item of batch){if(item.status==='rejected'){failures++;continue;}const p=item.value;if(p&&!seen.has(p.account_number))seen.set(p.account_number,p);}
+                if(window.Famina?.user?.id!==owner)return;
+                if(seen.size)cache.set(owner,Array.from(seen.values()));
+            }
+            if(window.Famina?.user?.id===owner&&!failures)cache.set(owner,Array.from(seen.values()));
+            if(failures&&!seen.size)throw Error('Recipient history unavailable');
+        })();
+        recentPreload={owner,promise};
+        try{await promise;}finally{if(recentPreload?.promise===promise)recentPreload=null;}
+    }
     addSideNavigation();
     addBottomNavigation();
     shell.append(side, main, bottom);
@@ -5311,4 +5341,5 @@
     hydrateProfile();
     loadUnreadNotifications();
     initWebLock();
+    preloadRecentRecipients().catch(()=>{});
 })();
