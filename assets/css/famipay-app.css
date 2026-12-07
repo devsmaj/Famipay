@@ -1941,7 +1941,7 @@ body.fp-app .app.fp-service-focused:has(.fp-qr-screen) .main>.fp-qr-screen .fp-q
 .fp-qr-scan-mode .fp-qr-camera-actions button{min-width:78px!important;}
 
 /* Compact profile header and separate white cards based on requested reference. */
-body.fp-app .fp-premium-page.fp-me-page{background:#f1f2f6!important;padding:12px 12px 24px!important;}
+body.fp-app .fp-premium-page.fp-me-page{background:#ffffff!important;padding:12px 12px 24px!important;}
 body.fp-app .fp-me-page .fp-me-top{height:38px;min-height:38px;align-items:center;gap:10px;}
 body.fp-app .fp-me-page .fp-me-top-icon{width:36px;height:36px;}
 body.fp-app .fp-me-page .fp-me-identity{padding:8px 12px 15px!important;gap:13px;min-height:96px;}
@@ -3010,3 +3010,6 @@ body.fp-app .app:has(.fp-service-search-page) .bottom {display:flex!important;}
 .fp-dashboard-refresh-error button{flex:none;border:0;background:transparent;color:#1673dd;font:inherit;font-weight:700;padding:8px 4px;cursor:pointer;}
 .fp-dashboard-refresh-error button:focus-visible{outline:2px solid #1673dd;outline-offset:2px;border-radius:3px;}
 @media(prefers-reduced-motion:reduce){.fp-dashboard-refresh-spinner-ring{animation-duration:1.8s;}}
+
+/* Keep the Me screen and its surrounding shell pure white. */
+body.fp-app:has(.fp-me-page),body.fp-app:has(.fp-me-page) .fp-app-shell,body.fp-app .fp-premium-page.fp-me-page{background:#fff!important;}
