@@ -697,9 +697,15 @@
             return button;
         };
         const providerLogos = {
+            "UBA":"assets/uba.webp",
+            "Ecobank":"assets/ecobank.webp",
+            "Orabank Tchad":"assets/orabank.jpg",
+            "Vista Bank Tchad":"assets/vista.webp",
+            "Commercial Bank Tchad (CBT)":"assets/cbt.webp",
+            "Banque Commerciale du Chari (BCC)":"assets/bcc.webp",
+            "BSIC Tchad":"assets/bsic.webp",
+            "Banque de l’Habitat du Tchad (BHT)":"assets/bht.webp",
             'FAMIPAY':'assets/branding/famipay-mark.svg',
-            'UBA':'https://www.ubagroup.com/wp-content/uploads/2018/11/UBA-Logo.svg',
-            'Ecobank':'https://commons.wikimedia.org/wiki/Special:FilePath/Ecobank_logo.svg',
             'Airtel Money':'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg',
             'Moov Money':'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg'
         };
