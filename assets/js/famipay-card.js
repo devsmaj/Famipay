@@ -103,11 +103,12 @@
         }
         return card;
     }
-    function editor({appearance, holder, onSave, onCancel, renderPreview}) {
+    function editor({appearance, holder, onSave, onCancel, onBack, renderPreview}) {
         let draft = normalize(appearance), busy = false;
         const section=node('section',null,'fp-card-customizer');
         const preview=node('div',null,'fp-card-live-preview');
         const heading=node('h2','Customize Card');
+        const back=node('button','‹  Back','fp-card-editor-back');back.type='button';back.onclick=()=>{if(!busy)(onBack||onCancel)();};
         const hint=node('p','Choose an appearance. This does not issue or activate a card.');
         const options=node('fieldset',null,'fp-card-palette');
         options.append(node('legend','Card appearance'));const rail=node('div',null,'fp-card-style-rail');options.append(rail);
@@ -144,7 +145,7 @@
                 section.removeAttribute('aria-busy');root.i18n?.updatePageTranslations();
             }
         };
-        actions.append(cancel,save);section.append(heading,hint,preview,options,actions,status);update();
+        actions.append(cancel,save);section.append(back,heading,hint,preview,options,custom,actions,status);update();
         return section;
     }
     const root = typeof window === 'undefined' ? globalThis : window;

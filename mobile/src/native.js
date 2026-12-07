@@ -199,6 +199,29 @@ async function routeAuthenticatedWelcome({force = false} = {}) {
     return welcomeRouteRun;
 }
 
+function redirectAuthenticatedNativePage(user) {
+    if (!user || (!user.email_verified && !user.phone_verified)) return false;
+    const page = location.pathname.split('/').pop();
+    if (!['android-welcome.html', 'famipay-onboarding.html', 'login.html', 'register.html', 'verify-email.html'].includes(page)) return false;
+    if (page === 'verify-email.html' && new URL(location.href).searchParams.get('recovery') === '1') return false;
+    const target = user.onboarding_complete ? 'famipay-app.html' : 'famipay-onboarding.html';
+    if (page === target) return false;
+    location.replace(target);
+    return true;
+}
+
+let resumePromise = null;
+async function handleNativeResume() {
+    if (resumePromise) return resumePromise;
+    resumePromise = (async () => {
+        await window.Famina?.ready;
+        if (typeof window.Famina?.retryAuth === 'function') await window.Famina.retryAuth();
+        redirectAuthenticatedNativePage(window.Famina?.user);
+    })().catch(error => console.warn('FAMIPAY could not restore the session after resume:', error?.message || error))
+        .finally(() => { resumePromise = null; });
+    return resumePromise;
+}
+
 async function boot() {
     if (!Capacitor.isNativePlatform()) return;
     installPush(window, FirebaseMessaging).catch(() => console.warn('FAMIPAY notifications are unavailable.'));
@@ -254,6 +277,7 @@ async function boot() {
             }
             routeAuthenticatedWelcome({force: true}).catch(error =>
                 console.warn('Could not restore the Android welcome session:', error));
+            handleNativeResume();
         }
     });
     const launch = await App.getLaunchUrl();
@@ -264,6 +288,7 @@ async function boot() {
     }
 
     await window.Famina?.ready;
+    redirectAuthenticatedNativePage(window.Famina?.user);
 
 }
 

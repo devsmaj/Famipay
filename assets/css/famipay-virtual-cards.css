@@ -8,4 +8,8 @@
 .fp-card-detail .fp-card-submit{padding:12px 16px;border:0;border-radius:12px;background:#008653;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .fp-card-detail .fp-card-submit:disabled{opacity:.55;cursor:wait}
 .fp-card-save-status{min-height:1.3em;color:#526c60}
+.fp-card-customizer{background:#fff;color:#183d32;min-height:100%;padding:16px;box-sizing:border-box}
+.fp-card-customizer .fp-card-editor-back{display:inline-flex;align-items:center;min-height:44px;padding:8px 0;border:0;background:#fff;color:#087957;font:inherit;font-weight:700;cursor:pointer}
+.fp-card-customizer .fp-card-cancel{padding:12px 16px;border:1px solid #087957;border-radius:12px;background:#fff;color:#087957;font:inherit;font-weight:700;cursor:pointer}
+.fp-card-customizer .fp-card-submit{padding:12px 16px;border:0;border-radius:12px;background:#008653;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 @media(prefers-color-scheme:dark){.fp-card-detail{background:#142a23;color:#effaf4;border-color:#486155}}
