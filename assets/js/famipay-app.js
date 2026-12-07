@@ -2129,7 +2129,7 @@
                     const chips=element('div',null,'fp-op-chips');
                     [5000,10000,25000,50000].forEach(value=>chips.append(button(value.toLocaleString()+' FCFA',()=>{input.value=String(value);amount=String(value);},true)));
                     inputPanel.append(chips);
-                    
+
                     const continueButton=button('Continue to conversion',async()=>{
                         const xaf=Number(input.value);
                         if(!Number.isSafeInteger(xaf)||xaf<100){popup(t('Enter at least 100 XAF.'));return;}
@@ -2151,7 +2151,7 @@
                     hero.append(element('small',t(fund?'Your card receives':'Card withdrawal')),element('h2',usdMoney(quote.usd_cents)),element('p',cardName+' · USD'));
                     const summary=panel(),fee=Number(quote.famipay_fee_xaf),walletAmount=fund?Number(quote.xaf_amount):Number(quote.wallet_credit_xaf);
                     summary.append(row('Amount',String(quote.xaf_amount)+' XAF'),row('Verified rate','1 USD = '+(Number(quote.exchange_rate_numerator)/Number(quote.exchange_rate_denominator)).toLocaleString(undefined,{maximumFractionDigits:2})+' XAF'),row('FAMIPAY fee',String(fee)+' XAF'),row(fund?'Wallet reservation':'Wallet credit',String(walletAmount)+' XAF'),row('Quote expires',new Date(quote.expires_at).toLocaleString()));
-                    
+
                     body.append(hero,summary,notice('Review the verified quote, then authorize with your payment PIN.'),actions(button('Back to amount',entry,true),button('Confirm and authorize',authorizePage)));
                 }
                 function authorizePage(){
