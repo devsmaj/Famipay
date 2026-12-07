@@ -18,3 +18,13 @@
 [data-theme=dark] .fp-card-customizer{background:#142a23;color:#effaf4}[data-theme=dark] .fp-card-swatch{background:#1d382e;border-color:#486155}[data-theme=dark] .fp-card-swatch[aria-pressed=true]{background:#214e3e;border-color:#62dbab}
 @media(min-width:800px){.fp-card-customizer{max-width:680px;margin-inline:auto}.fp-card-palette{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){.fp-card-swatch{transition:border-color .18s,background-color .18s}}
+
+/* Card studio: keep the design rail inside the narrow WebView while preserving touch scrolling. */
+.fp-card-customizer{min-width:0;max-width:100%;box-sizing:border-box;overflow:visible}
+.fp-card-live-preview{min-width:0;max-width:100%;overflow:visible}
+.fp-card-palette{display:block;min-width:0;max-width:100%;box-sizing:border-box;overflow:visible}
+.fp-card-palette legend{display:block;margin-bottom:12px}
+.fp-card-style-rail{display:flex;flex-wrap:nowrap;align-items:stretch;gap:10px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+.fp-card-style-rail::-webkit-scrollbar{display:none}
+.fp-card-style-rail .fp-card-swatch{display:flex;align-items:center;flex:0 0 min(78vw,250px);width:min(78vw,250px);min-width:0;box-sizing:border-box;touch-action:pan-x}
+@media(min-width:800px){.fp-card-style-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.fp-card-style-rail .fp-card-swatch{width:auto;flex:0 1 auto}}
