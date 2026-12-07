@@ -260,8 +260,17 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     await reconcileCardOperations(req.user.id,card,transactions);
     const limit=Math.min(100,Math.max(1,Number.parseInt(req.query.limit,10)||30));
     const offset=Math.max(0,Math.min(100000,Number.parseInt(req.query.offset,10)||0));
-    const rows=await db.rows('famipay_card_transactions',`select=id,provider_transaction_id,transaction_type,status,amount_minor,currency,merchant_name,reference,occurred_at&card_id=eq.${card.id}&customer_id=eq.${encodeURIComponent(req.user.id)}&order=occurred_at.desc&limit=${limit}&offset=${offset}`,null,true);
-    res.set('Cache-Control','no-store').json({transactions:Array.isArray(rows)?rows:[],status:current.status,balance_minor:current.balance,limit,offset,sandbox:true});
+    // The issuer may report zero-value funding placeholders. Keep those raw
+    // records intact; show our own authorized operations separately and never
+    // infer a settlement from an unlinked zero-value issuer record.
+    const scope=`card_id=eq.${card.id}&customer_id=eq.${encodeURIComponent(req.user.id)}`;
+    const operations=await db.rows('famipay_card_operations',`select=id,operation,status,amount_minor,currency,provider_operation_id,created_at,wallet_xaf&${scope}&operation=in.(fund,withdraw)&quote_id=not.is.null&order=created_at.desc&limit=${limit+offset}`,null,true);
+    const linked=new Set((operations||[]).map(o=>o.provider_operation_id).filter(Boolean));
+    const issuerRows=await db.rows('famipay_card_transactions',`select=id,provider_transaction_id,transaction_type,status,amount_minor,currency,merchant_name,reference,occurred_at&${scope}&order=occurred_at.desc&limit=${limit+offset}`,null,true);
+    const history=(issuerRows||[]).filter(tx=>!linked.has(tx.provider_transaction_id)).map(tx=>({...tx,source:'issuer',amount_unverified:Number(tx.amount_minor)===0&&['card_funding','card_withdrawal','card_funding_reversal'].includes(tx.transaction_type)}));
+    for(const o of operations||[])history.push({id:o.id,reference:o.id,transaction_type:o.operation==='fund'?'card_funding':'card_withdrawal',status:o.status,amount_minor:(o.operation==='fund'?1:-1)*Number(o.amount_minor),currency:o.currency,occurred_at:o.created_at,source:'famipay_operation',wallet_xaf:o.wallet_xaf});
+    history.sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at)||String(a.id).localeCompare(String(b.id)));
+    res.set('Cache-Control','no-store').json({transactions:history.slice(offset,offset+limit),status:current.status,balance_minor:current.balance,limit,offset,sandbox:true});
   }));
   router.post('/operations/:quoteId/authorize',run(async(req,res)=>{
     requireEnabled();

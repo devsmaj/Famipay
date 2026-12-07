@@ -3045,6 +3045,11 @@ body.fp-app:has(.fp-me-page),body.fp-app:has(.fp-me-page) .fp-app-shell,body.fp-
 @media(prefers-reduced-motion:reduce){.fp-operation-screen,.fp-compact-funding .fp-op-body>.fp-op-panel{animation:none}}
 .fp-card-alert p{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 
+/* Shared card amount strip: compact single row, swipe without visible scrollbar. */
+.fp-compact-funding .fp-op-chips{display:flex!important;flex-wrap:nowrap;overflow-x:auto!important;overflow-y:hidden!important;max-width:100%;min-width:0;scrollbar-width:none;-ms-overflow-style:none}
+.fp-compact-funding .fp-op-chips::-webkit-scrollbar{display:none}
+.fp-compact-funding .fp-op-chips button{flex:0 0 auto!important;width:auto!important;white-space:nowrap}
+.fp-compact-funding .fp-card-feedback{display:none!important}
 .fp-history-list{display:grid;gap:12px}.fp-history-summary{padding:18px;border-radius:16px;background:#f4f8f6;color:#173c32}.fp-history-summary h2{margin:5px 0;font-size:28px}.fp-history-filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.fp-history-filters::-webkit-scrollbar{display:none}.fp-history-filters button{flex:0 0 auto;width:auto!important;padding:7px 12px!important;min-height:32px!important;border-radius:20px!important;font-size:12px}.fp-history-filters button.active{background:#087d59;color:white}.fp-history-row{display:flex;align-items:center;gap:10px;width:100%;text-align:start;border:0;border-bottom:1px solid #edf1ef;background:transparent;padding:12px 0;color:#173c32}.fp-history-row>div:nth-child(2){flex:1;min-width:0}.fp-history-row>div:last-child{text-align:end;max-width:40%}.fp-history-row small{display:block;font-size:11px;color:#788780}.fp-history-row strong{font-size:13px;overflow-wrap:anywhere}.fp-history-row .fp-op-icon{flex-shrink:0}
 
 /* Card appearance only: retain original face geometry. */
