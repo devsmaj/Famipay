@@ -78,6 +78,32 @@ test("profile metadata is merged and stored for the authenticated customer", asy
   });
 });
 
+test("card appearance metadata is validated and persisted for the authenticated customer", async () => {
+  await withServer(async ({ base, writes }) => {
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer test-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: { famipay_card_appearance: { version: 1, design: "custom", color: "#ABCDEF" } } }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.user_metadata.famipay_card_appearance, { version: 1, design: "custom", color: "#abcdef" });
+    assert.deepEqual(writes[0].options.body.profile_metadata.famipay_card_appearance, { version: 1, design: "custom", color: "#abcdef" });
+  });
+});
+
+test("invalid card appearance metadata is rejected without a database write", async () => {
+  await withServer(async ({ base, writes }) => {
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer test-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: { famipay_card_appearance: { version: 1, design: "admin", color: "#ffffff" } } }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(writes.length, 0);
+  });
+});
+
 test("profile metadata accepts address landmarks and valid ISO birth dates", async () => {
   await withServer(async ({ base, writes }) => {
     const response = await fetch(base + "/api/profile/metadata", {

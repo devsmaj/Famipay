@@ -26,7 +26,31 @@ test('duplicate callback delivery shares one exchange and one redirect',async()=
   f.callback('famipay://auth/login?code=one-time-code'),
   f.callback('famipay://auth/login?code=one-time-code'),
  ]);
- assert.equal(first,true);assert.equal(second,true);
- assert.deepEqual(f.calls,['one-time-code','close']);
- assert.deepEqual(f.redirects,['verify-email.html']);
+	 assert.equal(first,true);assert.equal(second,true);
+	 assert.deepEqual(f.calls,['one-time-code','close']);
+	 assert.deepEqual(f.redirects,['verify-email.html']);
+});
+
+function resumeFixture(user, page='android-welcome.html'){
+ const calls=[],redirects=[];
+ const F={ready:Promise.resolve(),user,retryAuth:async()=>calls.push('retry')};
+ const context={URL,Capacitor:{isNativePlatform:()=>true},App:{addListener:async()=>({remove(){}})},registerPlugin:()=>({}),Camera:{},FirebaseAuthentication:{},FirebaseMessaging:{},SplashScreen:{},createSecureAuthStorage:()=>({}),window:{Famina:F},location:{href:`https://localhost/${page}`,pathname:`/${page}`,replace:value=>redirects.push(value)},console};
+ const source=fs.readFileSync(path.resolve(__dirname,'../src/native.js'),'utf8').replace(/^import .*;\r?\n/gm,'').split('async function boot()')[0];
+ vm.runInNewContext(source+'\nglobalThis.resume=handleNativeResume;',context);
+ return{resume:context.resume,calls,redirects};
+}
+
+test('Android resume restores a verified session and redirects away from the welcome screen',async()=>{
+ const f=resumeFixture({email_verified:true,onboarding_complete:true});await f.resume();
+ assert.deepEqual(f.calls,['retry']);assert.deepEqual(f.redirects,['famipay-app.html']);
+});
+
+test('Android resume sends a verified but incomplete account to onboarding',async()=>{
+ const f=resumeFixture({phone_verified:true,onboarding_complete:false});await f.resume();
+ assert.deepEqual(f.redirects,['famipay-onboarding.html']);
+});
+
+test('Android resume does not redirect an unverified account',async()=>{
+ const f=resumeFixture({email_verified:false,phone_verified:false,onboarding_complete:true});await f.resume();
+ assert.deepEqual(f.redirects,[]);
 });
