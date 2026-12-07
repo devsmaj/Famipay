@@ -2074,7 +2074,7 @@
         let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
         const holder=()=>profileDisplayName();
         const services=[
-            ['Fund card','plus','fund'],['Withdraw','download','withdraw'],['Card details','eye','details'],['Freeze card','snowflake','freeze'],['Transactions','receipt','transactions'],['Settings','shield','settings'],['Card support','headphones','support'],['Report compromised card','alert-circle','support']
+            ['Fund card','plus','fund'],['Withdraw','download','withdraw'],['Card details','eye','details'],['Freeze card','snowflake','freeze'],['Transactions','receipt','transactions'],['Settings','shield','settings']
         ];
         let sensitiveTimeout,clearSensitiveDetails;
         function cardSystemAlert(message,type='error'){
@@ -2253,8 +2253,9 @@
  const face=element('div',null,'fp-settings-card');const top=element('div',null,'fp-settings-card-row');top.append(icon('card'),element('strong',t('Virtual Card')),element('strong',cardName));face.append(top,element('strong','•••• •••• •••• ••••','fp-settings-number'),row('Card status',t(selectedCard()?.status||'Unconfirmed')));body.append(face);
  const paths={freeze:'<path d="M12 2v20M3 7l18 10M3 17 21 7"/>',limits:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="white"/><circle cx="16" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/>',online:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',report:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM12 8v5M12 16h.01"/>',support:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H3zM17 13h4v7h-4z"/>',close:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>'};
  const group=(title,items)=>{const g=element('section',null,'fp-settings-group');g.append(element('h3',t(title)));items.forEach(([key,label,desc,action])=>{const b=element('button',null,'fp-settings-row'+(key==='close'?' danger':''));b.type='button';const mark=element('span',null,'fp-settings-icon');mark.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[key]+'</svg>';const copy=element('span',null,'fp-settings-copy');copy.append(element('strong',t(label)),element('small',t(desc)));const arrow=element('span',null,'fp-settings-arrow');arrow.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m9 6 6 6-6 6"/></svg>';b.append(mark,copy,arrow);if(action)b.onclick=action;else{b.disabled=true;b.title=t('Available after card issuance');}g.append(b);});body.append(g);};
- group('Security & controls',[['freeze','Freeze card','Temporarily block card payments'],['limits','Spending limits','Manage your card spending'],['online','Online payments','Control online card purchases'],['bell','Card notifications','Manage transaction alerts']]);
- group('Help & management',[['report','Report compromised card','Protect your card from unauthorized use',()=>showDetail('support')],['support','Card support','Get help with your virtual card',()=>showDetail('support')],['close','Close virtual card','Permanently terminate your card']]);
+ group('Security & controls',[['freeze','Freeze card','Temporarily block card payments',()=>showDetail('freeze')],['limits','Spending limits','Manage your card spending'],['online','Online payments','Control online card purchases'],['bell','Card notifications','Manage transaction alerts']]);
+ group('Personalization',[['settings','Customize card','20 free card designs',()=>showDetail('customize')]]);
+ group('Card management',[['close','Close virtual card','Permanently terminate your card']]);
  body.append(notice('Card controls become available after issuance and provider confirmation.'));
  }else if(id==='apply'){
                 const target=element('section',null,'fp-card-detail');body.append(target);
@@ -2274,6 +2275,17 @@
             }
             window.i18n?.updatePageTranslations();
         }
+        function renderCardFace(card,pref){
+                const preview=element('section',null,'fp-card-preview fp-realistic-card');
+                const top=element('div',null,'fp-card-preview-top');
+                const mark=document.createElement('img');mark.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 64"><path fill="white" d="M10 40C12 26 16 19 28 17L51 13C49 22 46 25 39 26L27 28C18 29 13 33 10 40ZM10 52C11 39 16 31 28 30L45 28C44 35 41 38 35 38H26C18 38 13 43 10 52Z M11 52C14 44 19 40 27 40H35C32 48 27 52 20 52Z"/></svg>');mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';const brand=element('div',null,'fp-landscape-brand');brand.append(mark,personalValue('strong','famipay.'));top.append(brand,element('small',translateText('Virtual'),'fp-card-type-label'));
+                const chip=element('span',null,'fp-realistic-chip');chip.setAttribute('aria-hidden','true');
+                const number=element('strong',card?.masked_number||'••••  ••••  ••••  ••••','fp-card-number');
+                const bottom=element('div',null,'fp-card-preview-bottom');
+                const name=element('div',null,'fp-realistic-holder');name.append(element('small',translateText('Cardholder')),element('strong',holder()||translateText('Cardholder')));
+                const numberField=element('div',null,'fp-landscape-number');numberField.append(element('small',translateText('Card number')),number);const meta=element('div',null,'fp-landscape-meta');for(const [label,value] of [['Expiry date','•• / ••'],['CVV/CVC','•••']]){const field=element('div');field.append(element('small',translateText(label)),element('strong',value));meta.append(field);}bottom.append(name,networkLogo(network));preview.append(top,numberField,meta,bottom);
+ return window.FamipayCard.applyAppearance(preview,pref);
+        }
         function showDetail(id) {
             if(id==='details'){revealOnCard();return;}
             if(id==='help'){navigate('chat-support');return;}
@@ -2281,14 +2293,14 @@
             if(id==='customize'){
                 type='virtual';content.replaceChildren();switcher.hidden=true;header.hidden=true;
                 const restore=()=>{header.hidden=false;switcher.hidden=false;draw();};
-                content.append(window.FamipayCard.editor({appearance,holder:holder(),onCancel:restore,onSave:async draft=>{
+                content.append(window.FamipayCard.editor({appearance,holder:holder(),renderPreview:pref=>renderCardFace(selectedCard(),pref),onCancel:restore,onSave:async draft=>{
                     const accountId=window.Famina?.user?.id;
                     const result=await window.FamipayCard.savePreference(window.Famina?.client,accountId,draft);
                     if(window.Famina?.user?.id!==accountId)throw new Error('Your session changed. Sign in again.');
                     profileAuthMetadata={...profileAuthMetadata,...result.user.user_metadata};
                     window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...result.user.user_metadata};
                     appearance=result.preference;restore();
-                    const feedback=element('p','Card appearance saved.','fp-card-save-status');feedback.setAttribute('role','status');content.prepend(feedback);
+                    systemPaymentFeedback('Card appearance saved.','success');
                 }}));
                 window.i18n?.updatePageTranslations();return;
             }
@@ -2380,14 +2392,7 @@
                 const rail=element('div',null,'fp-owned-card-rail');
                 const cards=networkCards(), chosen=selectedCard();
                 for(const card of cards.length?cards:[null]){
-                const preview=element('section',null,'fp-card-preview fp-realistic-card');
-                const top=element('div',null,'fp-card-preview-top');
-                const mark=document.createElement('img');mark.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 64"><path fill="white" d="M10 40C12 26 16 19 28 17L51 13C49 22 46 25 39 26L27 28C18 29 13 33 10 40ZM10 52C11 39 16 31 28 30L45 28C44 35 41 38 35 38H26C18 38 13 43 10 52Z M11 52C14 44 19 40 27 40H35C32 48 27 52 20 52Z"/></svg>');mark.alt='FAMIPAY';mark.className='fp-card-brand-mark';const brand=element('div',null,'fp-landscape-brand');brand.append(mark,personalValue('strong','famipay.'));top.append(brand,element('small',translateText('Virtual'),'fp-card-type-label'));
-                const chip=element('span',null,'fp-realistic-chip');chip.setAttribute('aria-hidden','true');
-                const number=element('strong',card?.masked_number||'••••  ••••  ••••  ••••','fp-card-number');
-                const bottom=element('div',null,'fp-card-preview-bottom');
-                const name=element('div',null,'fp-realistic-holder');name.append(element('small',translateText('Cardholder')),element('strong',holder()||translateText('Cardholder')));
-                const numberField=element('div',null,'fp-landscape-number');numberField.append(element('small',translateText('Card number')),number);const meta=element('div',null,'fp-landscape-meta');for(const [label,value] of [['Expiry date','•• / ••'],['CVV/CVC','•••']]){const field=element('div');field.append(element('small',translateText(label)),element('strong',value));meta.append(field);}bottom.append(name,networkLogo(network));preview.append(top,numberField,meta,bottom);rail.append(preview);}
+                rail.append(renderCardFace(card,appearance));}
                 content.append(rail);
                 if(cards.length>1){
                     const dots=element('div',null,'fp-owned-card-dots');
