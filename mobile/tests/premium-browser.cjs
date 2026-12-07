@@ -52,7 +52,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  assert.equal(await page.locator('.fp-card-number').textContent(),'••••  ••••  ••••  ••••');
  assert.equal(await page.locator('.fp-realistic-holder strong').textContent(),'Amina Hassan');
  assert.equal(await page.locator('.fp-card-tabs').count(),1);
- assert.equal(await page.locator('.fp-card-services .fp-card-service').count(),8);
+ assert.equal(await page.locator('.fp-card-services .fp-card-service').count(),6,'virtual card shows six production card actions');
  await page.screenshot({path:path.join(screenshots,'cards-redesign.png'),fullPage:true});
  for(const locale of ['en','fr-TD','ar-TD'])for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:900});
