@@ -697,9 +697,16 @@
             return button;
         };
         const providerLogos = {
+            'Coris Bank International Tchad':'assets/coris.png',
+            "UBA":"assets/uba.webp",
+            "Ecobank":"assets/ecobank.webp",
+            "Orabank Tchad":"assets/orabank.jpg",
+            "Vista Bank Tchad":"assets/vista.webp",
+            "Commercial Bank Tchad (CBT)":"assets/cbt.webp",
+            "Banque Commerciale du Chari (BCC)":"assets/bcc.webp",
+            "BSIC Tchad":"assets/bsic.webp",
+            "Banque de l’Habitat du Tchad (BHT)":"assets/bht.webp",
             'FAMIPAY':'assets/branding/famipay-mark.svg',
-            'UBA':'https://www.ubagroup.com/wp-content/uploads/2018/11/UBA-Logo.svg',
-            'Ecobank':'https://commons.wikimedia.org/wiki/Special:FilePath/Ecobank_logo.svg',
             'Airtel Money':'https://commons.wikimedia.org/wiki/Special:FilePath/Airtel%20Africa%20logo.svg',
             'Moov Money':'https://commons.wikimedia.org/wiki/Special:FilePath/Moov_Africa_Togo.jpg'
         };
@@ -800,7 +807,7 @@
                 header.append(close,element('strong',copy('Select bank or wallet','Choisir une banque ou un portefeuille','اختر البنك أو المحفظة')));
                 const search=document.createElement('input');search.type='search';search.placeholder=copy('Search bank name','Rechercher une banque','ابحث عن اسم البنك');search.setAttribute('aria-label',search.placeholder);search.style.cssText='margin:0 16px 12px;padding:12px;border:0;border-radius:8px;background:#f4f5f5;font-size:16px;flex-shrink:0';
                 const body=element('div');body.style.cssText='display:flex;flex:1;min-height:0';
-                const list=element('div');list.style.cssText='flex:1;overflow:auto;min-width:0;padding:0 16px 16px';
+                const list=element('div',null,'fp-bank-picker-scroll');list.style.cssText='flex:1;overflow:auto;scrollbar-width:none;min-width:0;padding:0 16px 16px';
                 const index=element('div');index.style.cssText='display:flex;flex-direction:column;justify-content:space-evenly;overflow:auto;width:24px;flex-shrink:0';
                 const select=name=>{if(state.bank!==name){state.account='';state.recipient='';state.recipientProfile=null;}state.bank=name;page.close();render();};
                 const option=(name,tile=false)=>{const btn=makeButton(name,'fp-transfer-provider-option',()=>select(name));btn.prepend(providerMark(name));btn.style.cssText=tile?'display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:10px 2px;border:0;background:transparent;color:inherit;font-size:12px;white-space:normal;text-align:center;min-width:0':'display:flex;align-items:center;gap:12px;width:100%;min-height:58px;border:0;border-bottom:1px solid #f0f1f1;background:white;color:inherit;text-align:start';return btn;};
@@ -810,7 +817,7 @@
             bankButton.prepend(providerMark(state.bank || 'FAMIPAY'));
             const bankHint=element('span', (document.documentElement.lang||'en').startsWith('fr')?'Choisir la banque':(document.documentElement.lang||'en').startsWith('ar')?'اختر البنك':'Select bank');
             bankHint.style.cssText='margin-inline-start:auto;font-size:12px;font-weight:500;color:#00865f';
-            bankButton.append(bankHint,svgIcon('chevron-down'));
+            const bankArrow=document.createElementNS('http://www.w3.org/2000/svg','svg');bankArrow.setAttribute('viewBox','0 0 24 24');bankArrow.setAttribute('aria-hidden','true');bankArrow.style.cssText='width:20px;height:20px;flex:none;color:#00865f';const arrowPath=document.createElementNS(bankArrow.namespaceURI,'path');arrowPath.setAttribute('d','m6 9 6 6 6-6');arrowPath.setAttribute('fill','none');arrowPath.setAttribute('stroke','currentColor');arrowPath.setAttribute('stroke-width','2');arrowPath.setAttribute('stroke-linecap','round');bankArrow.append(arrowPath);bankButton.append(bankHint,bankArrow);
             bankButton.style.cssText='display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 0;border:0;border-top:1px solid #eee;background:transparent;color:#00865f;text-align:start';
             entry.append(bankButton);
             const next=makeButton('Continue','fp-transfer-primary',()=>{const n=normalizeExternal(account.value);if(!n)return;state.account=n;state.recipient='';go(1);});
@@ -866,7 +873,7 @@
             search.setAttribute('aria-label', search.placeholder);
             searchWrap.append(search);
             const tabs = element('div', null, 'fp-transfer-tabs');
-            let active='Recent', recent=[], loading=true, failed=false, expanded=false;
+            const recentOwner=window.Famina?.user?.id;const recentCache=window.FamipayRecentRecipientCache||(window.FamipayRecentRecipientCache=new Map());for(const key of recentCache.keys())if(key!==recentOwner)recentCache.delete(key);let active='Recent', recent=recentOwner?(recentCache.get(recentOwner)||[]):[], loading=!recent.length, failed=false, expanded=false;
             const list=element('div');
             const normalized=v=>String(v||'').replace(/[^0-9]/g,'').replace(/^(?:00235|235)(?=\d{8}$)/,'');
             const paint=()=>{
@@ -874,15 +881,15 @@
                 list.replaceChildren();
                 const q=search.value.trim().toLowerCase(), number=normalized(account.value);
                 const rows=active==='Recent'?recent.filter(p=>(!number||p.account_number.startsWith(number))&&(!q||p.account_holder_name.toLowerCase().includes(q)||p.account_number.includes(normalized(q)||q))):[];
-                if(loading&&active==='Recent'){list.append(element('p',translateText('Loading transactions…')));return;}
+                if(loading&&!recent.length&&active==='Recent'){list.append(element('p',translateText('Loading transactions…')));return;}
                 if(failed&&active==='Recent'){list.append(element('p',translateText('Unable to load transaction history.')),makeButton('Retry','fp-transfer-secondary',loadRecent));}
                 if(!rows.length&&!failed){const empty=element('div',null,'fp-transfer-empty');empty.append(svgIcon('users'),element('span',translateText(active==='Saved'?'Saved recipients will appear here when available.':q||number?'No matching accounts.':'No transactions yet.')));list.append(empty);}
                 for(const data of rows.slice(0,expanded?50:5)){const row=makeButton('','',()=>{account.value=data.account_number;account.dispatchEvent(new Event('input'));});row.style.cssText='display:flex;align-items:center;gap:12px;width:100%;background:white;border:0;border-bottom:1px solid #edf1ef;padding:12px 4px;text-align:start;color:#17392d';const info=element('div');info.style.cssText='display:grid;gap:4px;flex:1';info.append(element('strong',data.account_holder_name),element('span',data.account_number));row.append(avatar(data),info,svgIcon('chevron-down'));list.append(row);}
             };
-            async function loadRecent(){loading=true;failed=false;paint();try{await window.Famina.ready;const rows=await window.Famina.api('/transactions',{method:'GET',background:true});if(!Array.isArray(rows))throw Error('Invalid history');const sent=rows.filter(t=>t.service==='internal_transfer'&&t.direction==='sent'&&['successful','succeeded'].includes(t.status)).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));const seen=new Map();for(let i=0;i<sent.length;i+=5){if(!list.isConnected)return;const batch=await Promise.allSettled(sent.slice(i,i+5).map(async t=>{const result=await window.Famina.api('/transfers/'+encodeURIComponent(t.id),{method:'GET',background:true});const p=result?.receipt?.recipient;const n=normalized(p?.account_number);if(!/^\d{8}$/.test(n)||!String(p?.name||'').trim())return null;return {account_number:n,account_holder_name:p.name};}));for(const item of batch){if(item.status==='rejected'){failed=true;continue;}const p=item.value;if(p&&!seen.has(p.account_number))seen.set(p.account_number,p);}recent=Array.from(seen.values());loading=false;paint();}}catch{failed=true;}finally{loading=false;paint();}}
+            async function loadRecent(){loading=!recent.length;failed=false;paint();try{await preloadRecentRecipients();if(window.Famina?.user?.id!==recentOwner)return;recent=recentCache.get(recentOwner)||[];}catch{failed=!recent.length;}finally{loading=false;paint();}}
             ['Recent','Saved'].forEach(label=>{const tab=makeButton(label,'fp-transfer-tab'+(active===label?' is-active':''),()=>{active=label;Array.from(tabs.children).forEach((b,i)=>b.classList.toggle('is-active',i===(active==='Recent'?0:1)));paint();});tabs.append(tab);});
             top.append(makeButton('View all','fp-transfer-view-all',()=>{expanded=!expanded;paint();}));
-            recipients.append(top,searchWrap,tabs,list);search.addEventListener('input',paint);account.addEventListener('input',paint);root.append(recipients);if(state.bank==='FAMIPAY')loadRecent();else{loading=false;paint();}
+            recipients.append(top,searchWrap,tabs,list);search.addEventListener('input',paint);account.addEventListener('input',paint);root.append(recipients);paint();if(state.bank==='FAMIPAY')loadRecent();else{loading=false;paint();}
             account.focus({ preventScroll: true });
         };
         const renderRecipient = () => {
@@ -1021,24 +1028,24 @@
             const pay=makeButton(payLabel,'fp-transfer-primary fp-transfer-pay',()=>{
                 if(!internal||!quote){popup('Payment unavailable','A confirmed payment quote is required.');return;}
                 if(!quote.sufficient_balance){popup('Insufficient balance','Your wallet does not have enough money.');return;}
-                state.step=4;sheet.close();root.replaceChildren();root.classList.remove('fp-transfer-review-mode');root.style.cssText='position:fixed;inset:0;z-index:1000;width:100%;max-width:none;height:100dvh;min-height:0;background:white;display:flex;flex-direction:column;overflow:auto;padding:16px 16px max(16px,env(safe-area-inset-bottom));box-sizing:border-box';
+                state.step=4;sheet.close();root.replaceChildren();root.classList.remove('fp-transfer-review-mode');root.style.cssText='position:fixed;inset:0;z-index:1000;width:100%;max-width:none;height:100dvh;min-height:0;background:white;display:flex;flex-direction:column;overflow:hidden;padding:clamp(4px,1.5dvh,16px) 16px max(8px,env(safe-area-inset-bottom));box-sizing:border-box';
                 const cancel=makeButton('‹','',()=>go(3));cancel.setAttribute('aria-label',translateText('Back'));cancel.style.cssText='align-self:flex-start;border:0;background:white;font-size:28px;min-height:0';
-                const panel=element('div');panel.style.cssText='flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px';
-                const lock=element('span');const lockSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');lockSvg.setAttribute('viewBox','0 0 24 24');lockSvg.setAttribute('width','30');lockSvg.setAttribute('height','30');const lockPath=document.createElementNS(lockSvg.namespaceURI,'path');lockPath.setAttribute('d','M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4 M12 14v3');lockPath.setAttribute('fill','none');lockPath.setAttribute('stroke','#00865f');lockPath.setAttribute('stroke-width','1.7');lockPath.setAttribute('stroke-linejoin','round');lockSvg.append(lockPath);lock.append(lockSvg);lock.style.cssText='width:68px;height:68px;border-radius:50%;background:#e0f4e9;display:grid;place-items:center;font-size:26px';
+                const panel=element('div');panel.style.cssText='flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:clamp(3px,1.2dvh,12px);min-height:0';
+                const lock=element('span');const lockSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');lockSvg.setAttribute('viewBox','0 0 24 24');lockSvg.setAttribute('width','30');lockSvg.setAttribute('height','30');const lockPath=document.createElementNS(lockSvg.namespaceURI,'path');lockPath.setAttribute('d','M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4 M12 14v3');lockPath.setAttribute('fill','none');lockPath.setAttribute('stroke','#00865f');lockPath.setAttribute('stroke-width','1.7');lockPath.setAttribute('stroke-linejoin','round');lockSvg.append(lockPath);lock.append(lockSvg);lock.style.cssText='width:clamp(36px,8dvh,68px);height:clamp(36px,8dvh,68px);flex-shrink:0;border-radius:50%;background:#e0f4e9;display:grid;place-items:center;font-size:26px';
                 const title=element('h2',translateText('Enter Payment PIN'));title.style.margin='0';const hint=element('p',translateText('Enter your six-digit payment PIN'));hint.style.cssText='color:#888;margin:0;font-size:14px';const total=element('h1',currency(quote.total_debit));total.style.cssText='font-size:30px;margin:10px 0';
-                const dots=element('div');dots.style.cssText='display:flex;gap:8px;justify-content:center';const feedback=element('p');feedback.setAttribute('aria-live','polite');feedback.style.color='#00865f';const recipient=element('p',translateText('Transfer to')+' '+state.recipient);recipient.style.cssText='font-size:13px;color:#888;margin:0';const forgot=makeButton('Forgot Payment PIN?','',()=>{pin.value='';navigate('settings-forgot-payment-pin');});forgot.style.cssText='background:white;border:0;color:#00865f;font-size:14px;min-height:0;padding:8px';panel.append(lock,title,hint,total,recipient,dots,forgot,feedback);
+                const dots=element('div');dots.style.cssText='display:flex;gap:8px;justify-content:center';const feedback=element('p');feedback.setAttribute('aria-live','polite');feedback.style.color='#00865f';const recipient=element('p',translateText('Transfer to')+' '+state.recipient);recipient.style.cssText='font-size:13px;color:#888;margin:0';const forgot=makeButton('Forgot Payment PIN?','',()=>{pin.value='';navigate('settings-forgot-payment-pin');});forgot.style.cssText='background:white;border:0;color:#00865f;font-size:14px;min-height:0;padding:8px';panel.append(lock,title,hint,total,recipient,dots,forgot);const processingDialog=document.createElement('dialog');processingDialog.className='fp-transfer-processing-dialog';processingDialog.setAttribute('aria-label',translateText('Payment processing'));processingDialog.addEventListener('cancel',e=>e.preventDefault());const ring=element('div',null,'fp-transfer-processing-ring');const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='FAMIPAY';ring.append(logo);processingDialog.append(ring,element('h2',translateText('Payment processing')),element('strong',currency(quote.total_debit)),element('p',translateText('Please wait')));const stopProcessing=()=>{if(processingDialog.open)processingDialog.close();processingDialog.remove();};
                 const keys=element('div');keys.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 12px';const pin={value:''};let processing=false;
                 const paint=()=>{dots.replaceChildren();for(let k=0;k<6;k++){const dot=element('span',k<pin.value.length?'●':'');dot.style.cssText='width:clamp(30px,10vw,40px);height:40px;border:'+(k===pin.value.length?'2px solid #00865f':'1px solid #d9e0dc')+';background:#f8faf9;color:#00865f;border-radius:8px;display:grid;place-items:center;font-size:22px';dots.append(dot);}};
                 const submit=async()=>{if(processing||!/^\d{6}$/.test(pin.value))return;
                     const fingerprint=state.account+':'+state.amount;
                     if(state.transferFingerprint!==fingerprint){state.transferKey=crypto.randomUUID();state.transferFingerprint=fingerprint;}
-                    processing=true;keys.querySelectorAll('button').forEach(b=>b.disabled=true);cancel.disabled=true;forgot.disabled=true;feedback.textContent=translateText('Processing');
+                    processing=true;keys.querySelectorAll('button').forEach(b=>b.disabled=true);cancel.disabled=true;forgot.disabled=true;document.body.append(processingDialog);processingDialog.showModal();
                     try{const result=await window.Famina.api('/transfers',{method:'POST',background:true,headers:{'Idempotency-Key':state.transferKey},body:{recipient_account_number:state.account,amount:Number(state.amount),payment_pin:pin.value}});
                         if(result?.transfer?.status!=='successful'||!result.transfer.id)throw Error('Transfer not confirmed. Check transaction history before retrying.');
-                        pin.value='';state.step=5;root.style.cssText='position:fixed;inset:0;z-index:1000;width:100%;height:100dvh;background:white;overflow:hidden;box-sizing:border-box;padding:16px';root.replaceChildren();const success=element('section');success.style.cssText='height:100%;display:flex;flex-direction:column;gap:clamp(8px,2dvh,20px);text-align:center;background:white';const done=makeButton('Done','',()=>navigate('home'));done.style.cssText='align-self:flex-end;border:0;background:white;color:#00865f;font-weight:700';const tick=element('div','✓');tick.style.cssText='margin:8px auto 0;width:48px;height:48px;border-radius:50%;background:#00865f;color:white;display:grid;place-items:center;font-size:30px';const title=element('h2',translateText('Transfer successful'));title.style.margin='0';const amount=element('h1',currency(state.amount));amount.style.margin='0';const actions=element('div');actions.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px';for(const [label,icon,fn] of [['Share Receipt','receipt',()=>{root.style.cssText='';root.replaceChildren();renderRealTransactions(root,'internal_transfer',result.transfer.id,true);}],['Add Money','plus',()=>navigate('add-money')],['View Details','receipt',()=>{root.style.cssText='';root.replaceChildren();renderRealTransactions(root,'internal_transfer',result.transfer.id,false);} ]]){const b=makeButton(label,'',fn);b.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;background:#f4f8f6;border:0;border-radius:12px;min-height:52px;color:#17392d;font-size:14px';const i=svgIcon(icon);if(i)b.prepend(i);actions.append(b);}success.append(done,tick,title,amount,actions);if(result.sandbox)success.append(element('p',translateText('SANDBOX — no real funds')));root.append(success);(async()=>{try{if(!window.PublicKeyCredential||!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()||!success.isConnected)return;const userId=window.Famina?.user?.id||window.Famina?.user?.user_id;if(!userId||localStorage.getItem('famipay-payment-biometric:'+userId))return;const offer=document.createElement('dialog');offer.style.cssText='border:0;border-radius:20px 20px 0 0;width:100%;max-width:480px;margin:auto auto 0;padding:20px;box-sizing:border-box;text-align:center;background:white;color:#222';const close=makeButton('×','',()=>offer.close());close.style.cssText='display:block;margin-inline-start:auto;border:0;background:white;font-size:24px';const icon=svgIcon('shield');offer.append(close,icon,element('h2',translateText('Enable Fingerprint Payment')),element('p',translateText('Set up device security for future payments. Payment PIN remains required.')),makeButton('Enable Fingerprint Payment','fp-transfer-primary',()=>{offer.close();navigate('settings-payment-settings');}));offer.addEventListener('close',()=>offer.remove(),{once:true});root.append(offer);offer.showModal();}catch{}})();
-                    }catch(e){pin.value='';popup('Transfer not confirmed',e?.message||'Check transaction history before retrying.');processing=false;paint();keys.querySelectorAll('button').forEach(b=>b.disabled=false);cancel.disabled=false;forgot.disabled=false;feedback.textContent='';}
+                        stopProcessing();pin.value='';state.step=5;root.style.cssText='position:fixed;inset:0;z-index:1000;width:100%;height:100dvh;background:white;overflow:hidden;box-sizing:border-box;padding:16px';root.replaceChildren();const success=element('section');success.style.cssText='height:100%;display:flex;flex-direction:column;gap:clamp(8px,2dvh,20px);text-align:center;background:white';const done=makeButton('Done','',()=>navigate('home'));done.style.cssText='align-self:flex-end;border:0;background:white;color:#00865f;font-weight:700';const tick=element('div','✓');tick.style.cssText='margin:8px auto 0;width:48px;height:48px;border-radius:50%;background:#00865f;color:white;display:grid;place-items:center;font-size:30px';const title=element('h2',translateText('Transfer successful'));title.style.margin='0';const amount=element('h1',currency(state.amount));amount.style.margin='0';const actions=element('div');actions.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px';for(const [label,icon,fn] of [['Share Receipt','receipt',()=>{root.style.cssText='';root.replaceChildren();renderRealTransactions(root,'internal_transfer',result.transfer.id,true);}],['Add Money','plus',()=>navigate('add-money')],['View Details','receipt',()=>{root.style.cssText='';root.replaceChildren();renderRealTransactions(root,'internal_transfer',result.transfer.id,false);} ]]){const b=makeButton(label,'',fn);b.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;background:#f4f8f6;border:0;border-radius:12px;min-height:52px;color:#17392d;font-size:14px';const i=svgIcon(icon);if(i)b.prepend(i);actions.append(b);}success.append(done,tick,title,amount,actions);if(result.sandbox)success.append(element('p',translateText('SANDBOX — no real funds')));root.append(success);(async()=>{try{if(!window.PublicKeyCredential||!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()||!success.isConnected)return;const userId=window.Famina?.user?.id||window.Famina?.user?.user_id;if(!userId||localStorage.getItem('famipay-payment-biometric:'+userId))return;const offer=document.createElement('dialog');offer.style.cssText='border:0;border-radius:20px 20px 0 0;width:100%;max-width:480px;margin:auto auto 0;padding:20px;box-sizing:border-box;text-align:center;background:white;color:#222';const close=makeButton('×','',()=>offer.close());close.style.cssText='display:block;margin-inline-start:auto;border:0;background:white;font-size:24px';const icon=svgIcon('shield');offer.append(close,icon,element('h2',translateText('Enable Fingerprint Payment')),element('p',translateText('Set up device security for future payments. Payment PIN remains required.')),makeButton('Enable Fingerprint Payment','fp-transfer-primary',()=>{offer.close();navigate('settings-payment-settings');}));offer.addEventListener('close',()=>offer.remove(),{once:true});root.append(offer);offer.showModal();}catch{}})();
+                    }catch(e){stopProcessing();pin.value='';popup('Transfer not confirmed',e?.message||'Check transaction history before retrying.');processing=false;paint();keys.querySelectorAll('button').forEach(b=>b.disabled=false);cancel.disabled=false;forgot.disabled=false;feedback.textContent='';}
                 };
-                for(const v of ['1','2','3','4','5','6','7','8','9','','0','⌫']){const b=makeButton(v,'',()=>{if(processing||!v)return;pin.value=v==='⌫'?pin.value.slice(0,-1):(pin.value+v).slice(0,6);paint();if(pin.value.length===6)submit();});b.style.cssText='height:clamp(40px,7dvh,55px);border:0;background:#f6f6f8;border-radius:6px;font-size:24px;color:#242424;min-height:0';if(!v)b.style.visibility='hidden';keys.append(b);}
+                for(const v of ['1','2','3','4','5','6','7','8','9','','0','⌫']){const b=makeButton(v,'',()=>{if(processing||!v)return;pin.value=v==='⌫'?pin.value.slice(0,-1):(pin.value+v).slice(0,6);paint();if(pin.value.length===6)submit();});b.style.cssText='height:clamp(30px,6.5dvh,55px);border:0;background:#f6f6f8;border-radius:6px;font-size:24px;color:#242424;min-height:0';if(!v)b.style.visibility='hidden';keys.append(b);}
                 const header=element('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px';const heading=element('strong',translateText('Payment Authorization'));const shield=svgIcon('shield');shield.style.cssText='width:24px;height:24px;color:#00865f';header.append(cancel,heading,shield);root.append(header,panel,keys);const foot=element('p',translateText('Secured by FAMIPAY'));foot.style.cssText='text-align:center;color:#999;font-size:12px';root.append(foot);paint();
             });
             pay.style.cssText='display:block;width:86%;margin:26px auto 4px;border-radius:32px;min-height:54px;font-size:18px';sheet.append(pay);
@@ -5305,6 +5312,36 @@
         window.scrollTo({top: 0, behavior: 'instant'});
     }
 
+    // Preload only authenticated, confirmed outgoing recipients; never persist financial history to disk.
+    let recentPreload=null;
+    async function preloadRecentRecipients(){
+        await window.Famina.ready;
+        const owner=window.Famina?.user?.id;if(!owner)return;
+        const cache=window.FamipayRecentRecipientCache||(window.FamipayRecentRecipientCache=new Map());
+        for(const key of cache.keys())if(key!==owner)cache.delete(key);
+        if(recentPreload?.owner===owner)return recentPreload.promise;
+        const promise=(async()=>{
+            const rows=await window.Famina.api('/transactions',{method:'GET',background:true});
+            if(!Array.isArray(rows))throw Error('Invalid history');
+            const sent=rows.filter(t=>t.service==='internal_transfer'&&t.direction==='sent'&&['successful','succeeded'].includes(t.status)).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+            const seen=new Map();let failures=0;
+            for(let i=0;i<sent.length;i+=5){
+                if(window.Famina?.user?.id!==owner)return;
+                const batch=await Promise.allSettled(sent.slice(i,i+5).map(async t=>{
+                    const result=await window.Famina.api('/transfers/'+encodeURIComponent(t.id),{method:'GET',background:true});
+                    const p=result?.receipt?.recipient,n=String(p?.account_number||'').replace(/[^0-9]/g,'').replace(/^(?:00235|235)(?=\d{8}$)/,'');
+                    return /^\d{8}$/.test(n)&&String(p?.name||'').trim()?{account_number:n,account_holder_name:p.name}:null;
+                }));
+                for(const item of batch){if(item.status==='rejected'){failures++;continue;}const p=item.value;if(p&&!seen.has(p.account_number))seen.set(p.account_number,p);}
+                if(window.Famina?.user?.id!==owner)return;
+                if(seen.size)cache.set(owner,Array.from(seen.values()));
+            }
+            if(window.Famina?.user?.id===owner&&!failures)cache.set(owner,Array.from(seen.values()));
+            if(failures&&!seen.size)throw Error('Recipient history unavailable');
+        })();
+        recentPreload={owner,promise};
+        try{await promise;}finally{if(recentPreload?.promise===promise)recentPreload=null;}
+    }
     addSideNavigation();
     addBottomNavigation();
     shell.append(side, main, bottom);
@@ -5322,4 +5359,5 @@
     hydrateProfile();
     loadUnreadNotifications();
     initWebLock();
+    preloadRecentRecipients().catch(()=>{});
 })();
