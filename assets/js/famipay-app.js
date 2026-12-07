@@ -2264,8 +2264,8 @@
                         if(!result.transactions.length)list.append(element('p',t('No card transactions have been recorded by the issuer.')));
                         for(const tx of result.transactions){
                             const item=panel(),signed=Number(tx.amount_minor);
-                            item.append(element('h3',tx.merchant_name||tx.transaction_type),row('Amount',usdMoney(Math.abs(signed))+(signed<0?' · debit':' · credit')),row('Status',t(tx.status)),row('Reference',tx.reference||tx.provider_transaction_id),row('Date',new Date(tx.occurred_at).toLocaleString()));
-                            item.append(element('small','SANDBOX · Monerails issuer history'));list.append(item);
+                            item.append(element('h3',tx.merchant_name||tx.transaction_type),row('Amount',tx.amount_unverified?t('Amount unavailable'):usdMoney(Math.abs(signed))+(tx.source==='famipay_operation'&&!['successful','succeeded'].includes(tx.status)?' · '+t('Requested amount'):(signed<0?' · debit':' · credit'))),row('Status',translateText(({reconciliation_required:'Awaiting provider confirmation',successful:'Succeeded',succeeded:'Succeeded',failed:'Failed',pending:'Pending',reversed:'Reversed'})[tx.status]||tx.status)),row('Reference',tx.reference||tx.provider_transaction_id),row('Date',new Date(tx.occurred_at).toLocaleString()));
+                            item.append(element('small',tx.source==='famipay_operation'?'SANDBOX · FAMIPAY': 'SANDBOX · Monerails issuer history'));list.append(item);
                         }
                     }catch(error){list.replaceChildren(element('p',t('Card transactions could not be loaded.')));feedback.textContent=error.message||t('Issuer history is unavailable.');list.append(button('Retry',loadTransactions,true));}finally{finish();}
                 }
@@ -2455,8 +2455,8 @@
                         if(!history.transactions.length)list.append(element('small',translateText('No card transactions have been recorded by the issuer.')));
                         for(const tx of history.transactions.slice(0,2)){
                             const row=element('div',null,'fp-card-recent-row'),info=element('div'),n=Number(tx.amount_minor);
-                            info.append(element('strong',tx.merchant_name||tx.transaction_type),element('small',translateText(tx.status)+' \u00b7 '+new Date(tx.occurred_at).toLocaleDateString()));
-                            row.append(svgIcon('cards'),info,element('strong',new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',signDisplay:'always'}).format(n/100)));list.append(row);
+                            info.append(element('strong',tx.merchant_name||tx.transaction_type),element('small',translateText(({reconciliation_required:'Awaiting provider confirmation',successful:'Succeeded',succeeded:'Succeeded',failed:'Failed',pending:'Pending',reversed:'Reversed'})[tx.status]||tx.status)+' \u00b7 '+new Date(tx.occurred_at).toLocaleDateString()));
+                            row.append(svgIcon('cards'),info,element('strong',tx.amount_unverified?translateText('Amount unavailable'):new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',signDisplay:tx.source==='famipay_operation'&&!['successful','succeeded'].includes(tx.status)?'never':'always'}).format(n/100)));list.append(row);
                         }
                     }
                 }
