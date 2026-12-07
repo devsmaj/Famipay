@@ -8,8 +8,8 @@ function client(id='alice',fail=false){
   updateUser:async({data})=>{calls++;if(fail)return{error:new Error('offline')};users[active].user_metadata={...users[active].user_metadata,...data};return{data:{user:users[active]},error:null};}
  }};
 }
-test('all eight designs normalize; invalid or executable colors are rejected',()=>{
- assert.equal(card.designs.length,8);assert.equal(new Set(card.designs.map(d=>d.id)).size,8);
+test('all twenty designs normalize; invalid or executable colors are rejected',()=>{
+ assert.equal(card.designs.length,20);assert.equal(new Set(card.designs.map(d=>d.id)).size,20);
  for(const design of card.designs)assert.equal(card.normalize({design:design.id}).color,design.color);
  assert.equal(card.normalize({design:'custom',color:'#AbC123'}).color,'#abc123');
  assert.equal(card.normalize({design:'custom',color:'url(javascript:alert(1))'}).design,'emerald');
