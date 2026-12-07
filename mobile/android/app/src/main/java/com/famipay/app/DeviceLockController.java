@@ -45,7 +45,7 @@ final class DeviceLockController {
         cover.setOrientation(LinearLayout.VERTICAL);
         cover.setGravity(Gravity.BOTTOM);
         cover.setPadding(dp(22), dp(30), dp(22), dp(24));
-        cover.setBackgroundColor(Color.rgb(245,246,245));
+        cover.setBackgroundColor(Color.WHITE);
         cover.setClickable(true);
         cover.setFocusableInTouchMode(true);
         View brand = new View(activity) {
@@ -61,7 +61,16 @@ final class DeviceLockController {
             }
         };
         brand.setContentDescription("FAMIPAY");
-        cover.addView(brand,new LinearLayout.LayoutParams(dp(58),dp(58)));
+        LinearLayout brandRow = new LinearLayout(activity);
+        brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        brandRow.addView(brand,new LinearLayout.LayoutParams(dp(46),dp(46)));
+        TextView wordmark = new TextView(activity);
+        wordmark.setText("amipay.");
+        wordmark.setTextSize(26);
+        wordmark.setTextColor(0xff007c49);
+        wordmark.setTypeface(null,android.graphics.Typeface.BOLD);
+        brandRow.addView(wordmark,new LinearLayout.LayoutParams(-2,-2));
+        cover.addView(brandRow,new LinearLayout.LayoutParams(-1,-2));
         View spacer = new View(activity);
         cover.addView(spacer,new LinearLayout.LayoutParams(-1,0,1));
         message = new TextView(activity);
@@ -73,7 +82,7 @@ final class DeviceLockController {
         fingerprintCard.setOrientation(LinearLayout.VERTICAL);
         fingerprintCard.setGravity(Gravity.CENTER);
         fingerprintCard.setPadding(dp(16),dp(22),dp(16),dp(22));
-        fingerprintCard.setBackground(round(Color.WHITE,22));
+        fingerprintCard.setBackground(round(0xfff7f7f7,22));
         unlock = new Button(activity);
         unlock.setAllCaps(false); unlock.setTextSize(21);
         unlock.setTextColor(Color.rgb(23,27,25)); unlock.setBackgroundColor(Color.TRANSPARENT);
@@ -81,16 +90,16 @@ final class DeviceLockController {
         View fingerprint = new View(activity) {
             @Override protected void onDraw(android.graphics.Canvas canvas) {
                 super.onDraw(canvas);
-                canvas.save(); canvas.scale(getWidth()/100f,getHeight()/100f);
+                canvas.save(); canvas.translate(getWidth()*.34f,getHeight()*.34f); canvas.scale(getWidth()*.32f/24f,getHeight()*.32f/24f);
                 android.graphics.Paint p = new android.graphics.Paint(3);
                 p.setColor(Color.rgb(0,134,95)); p.setStyle(android.graphics.Paint.Style.STROKE);
-                p.setStrokeWidth(4); p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-                for(int n=0;n<4;n++){float d=17+n*8;canvas.drawArc(50-d,50-d,50+d,50+d,155,235,false,p);}
-                canvas.drawArc(42,42,58,75,180,245,false,p);
+                p.setStrokeWidth(2); p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                canvas.drawPath(androidx.core.graphics.PathParser.createPathFromPathData("M2 12a10 10 0 0 1 18-6 M22 10c.5 2 .5 4 0 6 M2 16h.01 M6 20c1-3 1-6 1-10 M10 7a6 6 0 0 1 9 7 M11 16v-4a2 2 0 0 1 2-2 M15 13c0 4-.3 7-1 9 M10 20l-.5 2 M19 18l-.5 3"),p);
                 canvas.restore();
             }
         };
-        fingerprint.setBackground(round(Color.rgb(227,243,235),18));
+        fingerprint.setBackground(round(Color.rgb(223,240,232),18));
         fingerprintCard.addView(fingerprint,new LinearLayout.LayoutParams(dp(100),dp(100)));
         View.OnClickListener scan = view -> {
             if (biometricAvailable()) authenticate(null,false,0);
