@@ -3043,3 +3043,9 @@ body.fp-app:has(.fp-me-page),body.fp-app:has(.fp-me-page) .fp-app-shell,body.fp-
 .fp-operation-screen,.fp-compact-funding .fp-op-body>.fp-op-panel{animation:fpCardSlide .26s cubic-bezier(.2,.8,.2,1)}
 @media(prefers-reduced-motion:reduce){.fp-operation-screen,.fp-compact-funding .fp-op-body>.fp-op-panel{animation:none}}
 .fp-card-alert p{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+
+/* Shared card amount strip: compact single row, swipe without visible scrollbar. */
+.fp-compact-funding .fp-op-chips{display:flex!important;flex-wrap:nowrap;overflow-x:auto!important;overflow-y:hidden!important;max-width:100%;min-width:0;scrollbar-width:none;-ms-overflow-style:none}
+.fp-compact-funding .fp-op-chips::-webkit-scrollbar{display:none}
+.fp-compact-funding .fp-op-chips button{flex:0 0 auto!important;width:auto!important;white-space:nowrap}
+.fp-compact-funding .fp-card-feedback{display:none!important}
