@@ -697,6 +697,7 @@
             return button;
         };
         const providerLogos = {
+            'Coris Bank International Tchad':'assets/coris.png',
             "UBA":"assets/uba.webp",
             "Ecobank":"assets/ecobank.webp",
             "Orabank Tchad":"assets/orabank.jpg",
