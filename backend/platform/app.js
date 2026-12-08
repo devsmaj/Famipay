@@ -1730,7 +1730,7 @@ function createApp({
       if (paths.length < 2 || paths.some(path => typeof path !== "string" || !path.startsWith(prefix))) throw new ApiError(503,"Verification documents are unavailable.");
       const urls = await Promise.all(paths.map(path => identitySignedUrl(path,300)));
       const docs = Object.fromEntries(paths.map((path,i)=>[path.slice(prefix.length),urls[i]]));
-      res.set("Cache-Control","no-store").json({front:docs["front.jpg"],back:docs["back.jpg"],liveness:{face:docs["face.jpg"]}});
+      res.set("Cache-Control","no-store").json({front:docs["front.jpg"],back:docs["back.jpg"],liveness:{face:docs["face.jpg"],blink:docs["blink.jpg"],turn_left:docs["turn-left.jpg"],turn_right:docs["turn-right.jpg"]}});
     }),
   );
   app.get("/api/admin/identity-verifications/:id/details", role("admin"), run(async (req, res) => {
