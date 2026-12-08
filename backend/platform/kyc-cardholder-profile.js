@@ -136,7 +136,10 @@ function mountKycCardholderProfileRoutes(app, { env = process.env, db } = {}) {
       const history = await db.rows('identity_verifications', `user_id=eq.${encodeURIComponent(req.user.id)}&select=id,status&order=created_at.desc&limit=1`, null, true);
       if (!history?.length) throw new ApiError(404, 'Identity information is not available.');
       const rows = await db.rows('famipay_kyc_cardholder_profiles', `customer_id=eq.${encodeURIComponent(req.user.id)}&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1`, null, true);
-      if (!rows?.length) throw new ApiError(404, 'Verified cardholder information is not available.');
+      if (!rows?.length) {
+        // Legacy customers can enter missing personal details without altering approval.
+        return res.set('Cache-Control', 'no-store').json({ profile: {}, identity_verification_id: history[0].id });
+      }
       res.set('Cache-Control', 'no-store').json({ profile: decryptProfile(rows[0], env), identity_verification_id: rows[0].identity_verification_id });
     } catch (error) { next(error); }
   });
