@@ -27,3 +27,15 @@ test('notification service rejects arbitrary categories and malformed customer i
   const service = createNotificationService({ call: async () => [] });
   await assert.rejects(() => service.create({ customerId: 'bad', category: 'security', eventType: 'login', translationKey: 'login' }), TypeError);
 });
+
+
+test('KYC correction push copy includes the exact fields and administrator instructions', () => {
+  const { notificationCopy } = require('./android-push');
+  const copy = notificationCopy({
+    event_type: 'identity_update_requested',
+    params: { requested_fields: 'surname, document_number', correction_message: 'The surname does not match the identity document.' },
+  });
+  assert.equal(copy.title, 'KYC update required');
+  assert.match(copy.body, /surname, document_number/);
+  assert.match(copy.body, /surname does not match the identity document/);
+});
