@@ -75,13 +75,15 @@ function notificationCopy(notification = {}, locale = 'en') {
       ar: {surname:'اسم العائلة',given_names:'الأسماء الأولى',date_of_birth:'تاريخ الميلاد',sex:'الجنس',nationality:'الجنسية',country_of_residence:'بلد الإقامة',place_of_birth:'مكان الميلاد',document_type:'نوع الوثيقة',document_number:'رقم الوثيقة',document_issuing_country:'بلد الإصدار',document_expiry_date:'تاريخ الانتهاء',residential_address:'عنوان السكن',city:'المدينة',region:'المنطقة',postal_code:'الرمز البريدي',email:'البريد الإلكتروني',phone:'الهاتف'}
     };
     const names = fieldNames.map(field => labels[language][field] || field).join(', ');
+    const exactFields = fieldNames.join(', ');
+    const fieldSummary = names ? names + (exactFields && exactFields !== names ? ' (field keys: ' + exactFields + ')' : '') : '';
     const copy = {
       en: {title:'KYC update required',intro:'Please update your KYC information.',fields:'Correct: ',instructions:' Instructions: ',fallback:' Open FAMIPAY to view the instructions.'},
       fr: {title:'Mise à jour KYC requise',intro:'Veuillez mettre à jour vos informations KYC.',fields:'À corriger : ',instructions:' Instructions : ',fallback:' Ouvrez FAMIPAY pour consulter les instructions.'},
       ar: {title:'تحديث بيانات التحقق مطلوب',intro:'يرجى تحديث معلومات التحقق من الهوية.',fields:'المطلوب تصحيحه: ',instructions:' التعليمات: ',fallback:' افتح FAMIPAY لعرض التعليمات.'}
     }[language];
     title = copy.title;
-    body = copy.intro + (names ? ' ' + copy.fields + names + '.' : '') + (correction ? copy.instructions + correction : copy.fallback);
+    body = copy.intro + (fieldSummary ? ' ' + copy.fields + fieldSummary + '.' : '') + (correction ? copy.instructions + correction : copy.fallback);
   } else if (event === 'transfer_sent' && amount) {
     body = `Your test transfer of ${amount} ${currency}${counterparty ? ` to ${counterparty}` : ''} succeeded.${reference ? ` Reference: ${reference}.` : ''}`;
   } else if (event === 'transfer_received' && amount) {
