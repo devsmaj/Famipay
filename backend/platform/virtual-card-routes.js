@@ -136,6 +136,9 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     }
     if(!saved)return res.set('Cache-Control','no-store').json({cardholder:null,status:'not_created',profile,sandbox:true});
     let result=saved;if(enabled){try{const current=await provider.getCardholder(saved.provider_cardholder_id);result=await db.rpc('famipay_card_store_cardholder',{p_customer:req.user.id,p_provider:current.id,p_status:current.status,p_provider_status:current.status,p_consent_at:saved.identity_consent_at,p_consent_reference:saved.identity_consent_reference,p_metadata:{}},null,true);}catch(e){if(e.status!==503)throw e;}}
+    const approved=await db.rows('identity_verifications','user_id=eq.'+encodeURIComponent(req.user.id)+'&status=eq.approved&select=id&order=reviewed_at.desc&limit=1',null,true);
+    const needsIdentityUpdate=Boolean(approved?.[0]?.id&&saved.identity_consent_reference!==approved[0].id);
+    if(needsIdentityUpdate)result={...result,status:'identity_update_required',provider_status:'identity_update_required',needs_identity_update:true};
     res.set('Cache-Control','no-store').json({cardholder:result,profile,sandbox:true});
   }));
   router.post('/cardholder',run(async(req,res)=>{
@@ -144,15 +147,18 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     if(req.body?.consent!==true)throw new ApiError(400,'Consent to share identity details with the card issuer is required.');
     const user=req.user.id,existing=await ownHolder(user);
     let current=existing?await provider.getCardholder(existing.provider_cardholder_id):null;
-    if(current&&['verified','in_review'].includes(current.status))return res.set('Cache-Control','no-store').json({cardholder:current,sandbox:true});
     const stored=await db.rows('famipay_kyc_cardholder_profiles','customer_id=eq.'+encodeURIComponent(user)+'&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1',null,true);
     if(!stored?.[0])throw new ApiError(409,'Complete and save your verified personal information before cardholder registration.');
     const profile=decryptProfile(stored[0],env);
     const identityId=stored[0].identity_verification_id;
     const approved=await db.rows('identity_verifications','id=eq.'+encodeURIComponent(identityId)+'&user_id=eq.'+encodeURIComponent(user)+'&status=eq.approved&select=id,document_type,document_front_path,document_back_path&limit=1',null,true);
     const evidence=approved?.[0];if(!evidence||!['td_passport','td_national_id'].includes(evidence.document_type))throw new ApiError(409,'The saved KYC profile is not linked to approved identity documents.');
+    if(current&&['verified','in_review'].includes(current.status)){
+      if(existing.identity_consent_reference!==evidence.id)throw new ApiError(409,'Your updated FAMIPAY identity is approved, but Monerails does not currently provide an endpoint to update an existing verified cardholder. New card issuance is blocked until the issuer updates this record.');
+      return res.set('Cache-Control','no-store').json({cardholder:current,sandbox:true});
+    }
     const stable=crypto.createHash('sha256').update(user+':'+evidence.id).digest('hex');
-    const consentAt=existing?.identity_consent_at||new Date().toISOString(),consentRef=existing?.identity_consent_reference||evidence.id;
+    const consentAt=existing?.identity_consent_reference===evidence.id?existing.identity_consent_at:new Date().toISOString(),consentRef=evidence.id;
     const save=h=>db.rpc('famipay_card_store_cardholder',{p_customer:user,p_provider:h.id,p_status:h.status,p_provider_status:h.status,p_consent_at:consentAt,p_consent_reference:consentRef,p_metadata:{}},null,true);
     const first_name=profile.given_names.trim().split(/\\s+/).slice(0,5).join(' ');
     const last_name=profile.surname;
@@ -208,6 +214,8 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     stage='issuer_verification';
     const current=await provider.getCardholder(holder.provider_cardholder_id);
     if(current.status!=='verified')throw new ApiError(409,'Card issuer verification is not complete.');
+    const latestApproved=await db.rows('identity_verifications','user_id=eq.'+encodeURIComponent(req.user.id)+'&status=eq.approved&select=id&order=reviewed_at.desc&limit=1',null,true);
+    if(!latestApproved?.[0]||holder.identity_consent_reference!==latestApproved[0].id)throw new ApiError(409,'Your identity information changed after card-issuer verification. The issuer must update and reverify your cardholder record before a new card can be issued.');
     stage='request_validation';
     const network=req.body?.network;
     if(!['visa','mastercard'].includes(network))throw new ApiError(400,'Choose a supported card network.');
