@@ -261,6 +261,7 @@
 
     // Profile edits live in Supabase Auth metadata; the API's user object can omit it.
     let profileAuthMetadata = {};
+    let profileHydrationGeneration = 0;
     function profileMetadata(){
         return {...(window.Famina?.user?.user_metadata||{}),...profileAuthMetadata};
     }
@@ -277,7 +278,9 @@
             refreshAvatarCacheKey();
             const client=window.Famina?.client;
             if(!client?.auth?.getUser)return;
+            const hydrationGeneration=profileHydrationGeneration;
             const {data,error}=await client.auth.getUser();
+            if(hydrationGeneration!==profileHydrationGeneration)return;
             if(error||!data?.user||!window.Famina?.user)return;
             const metadata=data.user.user_metadata||{};
             const photo=safePhoto(metadata.avatar_url||metadata.picture||window.Famina.user.avatar_url||'');
@@ -2303,6 +2306,7 @@
                 type='virtual';content.replaceChildren();switcher.hidden=true;header.hidden=true;
                 const restore=()=>{header.hidden=false;switcher.hidden=false;draw();};
                 content.append(window.FamipayCard.editor({appearance,holder:holder(),renderPreview:pref=>renderCardFace(selectedCard(),pref),onCancel:restore,onBack:restore,onSave:async draft=>{
+                    profileHydrationGeneration++;
                     const accountId=window.Famina?.user?.id;
                     const result=await window.FamipayCard.savePreference(window.Famina?.client,accountId,draft);
                     if(window.Famina?.user?.id!==accountId)throw new Error('Your session changed. Sign in again.');

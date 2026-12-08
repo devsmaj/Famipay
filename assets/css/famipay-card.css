@@ -17,6 +17,7 @@
 @media(prefers-color-scheme:dark){.fp-card-customizer{background:#142a23;color:#effaf4}.fp-card-swatch{background:#1d382e;border-color:#486155}.fp-card-swatch[aria-pressed=true]{background:#008a2e;border-color:#62dbab}}
 [data-theme=dark] .fp-card-customizer{background:#142a23;color:#effaf4}[data-theme=dark] .fp-card-swatch{background:#1d382e;border-color:#486155}[data-theme=dark] .fp-card-swatch[aria-pressed=true]{background:#008a2e;border-color:#62dbab}
 @media(min-width:800px){.fp-card-customizer{max-width:680px;margin-inline:auto}.fp-card-palette{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:799px){.fp-card-customizer{margin-bottom:calc(72px + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:no-preference){.fp-card-swatch{transition:border-color .18s,background-color .18s}}
 
 /* Card studio: keep the design rail inside the narrow WebView while preserving touch scrolling. */
