@@ -1740,7 +1740,7 @@ function createApp({
     if (!verification) throw new ApiError(404, "Verification record not found.");
     const [audit, encrypted] = await Promise.all([
       db.rows("identity_verification_audit", `verification_id=eq.${id}&select=id,actor_id,event,detail,created_at&order=created_at.asc&limit=200`, null, true),
-      db.rows("famipay_kyc_cardholder_profiles", `customer_id=eq.${encodeURIComponent(verification.user_id)}&identity_verification_id=eq.${id}&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1`, null, true),
+      db.rows("famipay_kyc_cardholder_profiles", `customer_id=eq.${encodeURIComponent(verification.user_id)}&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1`, null, true),
     ]);
     let personalInformation = null;
     if (encrypted?.[0]) personalInformation = require("./kyc-cardholder-profile").decryptProfile(encrypted[0], env);
