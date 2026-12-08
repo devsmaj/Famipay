@@ -60,18 +60,28 @@ function createSupabase(env = process.env, request = fetch) {
       data = null;
     }
     if (!response.ok) {
-      if (["P0001", "42501", "23514", "23505", "22P02"].includes(data?.code))
+      // Preserve actionable Postgres validation errors instead of disguising
+      // them as a generic service outage (notably seasonal-icon scheduling).
+      if (["P0001", "23514", "23505", "22P02", "23P01"].includes(data?.code))
         throw new ApiError(
-          data.code === "42501" ? 403 : 409,
-          data.code === "P0001"
-            ? data.message
-            : "The requested change is not allowed.",
+          409,
+          typeof data?.message === "string" ? data.message.slice(0, 240) : "The requested change conflicts with existing data.",
+          null,
+          data?.code,
         );
+      if (data?.code === "42501")
+        throw new ApiError(403, "The requested change is not allowed.", null, data.code);
+      if (data?.code === "PGRST202")
+        throw new ApiError(503, "Seasonal scheduling is not installed in the database yet. Apply the FAMIPAY seasonal-icons migration, then retry.", null, data.code);
+      if (data?.code === "PGRST205")
+        throw new ApiError(503, "The seasonal icon database table is missing. Apply the FAMIPAY seasonal-icons migration, then retry.", null, data.code);
+      if (data?.code === "PGRST204")
+        throw new ApiError(503, "The seasonal icon database schema is out of date. Refresh the database API schema and retry.", null, data.code);
       throw new ApiError(
         response.status === 401 ? 401 : 503,
         response.status === 401
           ? "Please sign in again."
-          : "Database request unavailable.",
+          : "Database request unavailable. Check the database connection and migration status.",
       );
     }
     return data;
