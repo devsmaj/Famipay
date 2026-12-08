@@ -185,18 +185,18 @@ const passport=type==='td_passport';heading('Personal information','Enter all de
 const fields=element('div',null,'kyc-fields');
 const fieldInputs={};
 const specs=[['surname','Surname','text'],['given','Given names','text'],['number',passport?'Passport number':'National ID number','text'],['nationality','Nationality (2-letter country code)','text'],['birth','Date of birth','date'],['sex','Sex','select'],['expiry','Date of expiry','date'],['residence_country','Country of residence (2-letter code)','text'],['place_birth','Place of birth','text'],['issuer_country','Document issuing country (2-letter code)','text'],['address','Residential address','text'],['city','City','text'],['region','Region / province','text'],['postal','Postal code (optional)','text'],['email','Email address','email'],['phone','Phone number (international format)','tel']];
+const localities={"N'Djamena":["N'Djamena"],"Batha":["Ati","Oum Hadjer","Yao"],"Bahr el Gazel":["Moussoro","Chadra"],"Borkou":["Faya-Largeau","Kirdimi"],"Chari-Baguirmi":["Massenya","Bousso","Dourbali","Ba-Illi"],"Ennedi-Est":["Amdjarass","Bao"],"Ennedi-Ouest":["Fada"],"Guéra":["Mongo","Bitkine","Melfi","Mangalmé"],"Hadjer-Lamis":["Massakory","Massaguet","Bokoro"],"Kanem":["Mao","Nokou","Mondo"],"Lac":["Bol","Bagasola","Ngouri"],"Logone Occidental":["Moundou","Benoye","Beinamar"],"Logone Oriental":["Doba","Goré","Bébédjia","Baïbokoum"],"Mandoul":["Koumra","Moïssala","Bédjondo"],"Mayo-Kebbi Est":["Bongor","Fianga","Gounou Gaya"],"Mayo-Kebbi Ouest":["Pala","Léré","Mayo-Dallah"],"Moyen-Chari":["Sarh","Kyabé","Maro"],"Ouaddaï":["Abéché","Adré","Abdi"],"Salamat":["Am Timan","Haraze","Aboudeïa"],"Sila":["Goz Beïda","Koukou Angarana"],"Tandjilé":["Laï","Kélo","Béré"],"Tibesti":["Bardaï","Zouar"],"Wadi Fira":["Biltine","Guéréda","Iriba"]};
+const locked=['nationality','residence_country','issuer_country'];
+const choices=(input,values,selected)=>{input.replaceChildren();for(const v of ['',...new Set(values)]){const o=element('option',v||translate('Select'));o.value=v;input.append(o);}input.value=selected||'';};
 for(const [key,title,inputType] of specs){const l=element('label',translate(title));let input;
-if(key==='sex'){input=document.createElement('select');for(const v of ['','male','female','unspecified']){const o=element('option',translate(v||'Select sex'));o.value=v;input.append(o);}input.value=extracted[key]||'';}
-else{input=document.createElement('input');input.type=inputType;input.autocomplete='off';input.placeholder=translate('Enter '+title.toLowerCase());}
-if(key==='residence_country'||key==='issuer_country')input.value=extracted[key]||'TD';
-else if(key==='email')input.value=extracted[key]||window.Famina?.user?.email||'';
-else if(key==='phone')input.value=extracted[key]||window.Famina?.user?.phone||'';
-else input.value=extracted[key]||'';
-input.setAttribute('aria-label',translate(title));input.oninput=()=>{extracted[key]=input.value.trim();};input.onchange=()=>{extracted[key]=input.value.trim();};fieldInputs[key]=input;l.append(input);fields.append(l);}
+if(locked.includes(key)||key==='postal'){input=document.createElement('input');input.readOnly=true;input.value=key==='postal'?translate('Not applicable'):'🇹🇩 Chad (TD)';input.style.background='#f0f3f1';}
+else if(['sex','region','city','place_birth'].includes(key)){input=document.createElement('select');const values=key==='sex'?['male','female','unspecified']:key==='region'?Object.keys(localities).sort():key==='city'?(localities[extracted.region]||[]):Object.values(localities).flat().sort();choices(input,[...values,...(extracted[key]?[extracted[key]]:[])],extracted[key]);if(key==='sex')for(const o of input.options)o.textContent=translate(o.value||'Select sex');}
+else{input=document.createElement('input');input.type=inputType;input.autocomplete='off';input.placeholder=translate('Enter '+title.toLowerCase());input.value=extracted[key]||(key==='email'?window.Famina?.user?.email:key==='phone'?window.Famina?.user?.phone:'')||'';}
+input.setAttribute('aria-label',translate(title));if(!input.readOnly){input.oninput=()=>{extracted[key]=input.value.trim();};input.onchange=()=>{extracted[key]=input.value.trim();if(key==='region'){extracted.city='';choices(fieldInputs.city,localities[input.value]||[],'');}};}fieldInputs[key]=input;l.append(input);fields.append(l);}
 panel.append(fields,action('Confirm & continue',()=>{
 // Read the live controls at submit time: mobile browser autofill and date/select
 // widgets do not always dispatch input/change events, leaving extracted stale.
-for(const [key,input] of Object.entries(fieldInputs))extracted[key]=input.value.trim();
+for(const [key,input] of Object.entries(fieldInputs))extracted[key]=locked.includes(key)?'TD':key==='postal'?'':input.value.trim();
 const required=['surname','given','number','nationality','birth','sex','expiry','residence_country','place_birth','issuer_country','address','city','region','email','phone'];
 const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return false;const d=new Date(v+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;};
 const today=new Date().toISOString().slice(0,10);
