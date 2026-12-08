@@ -1,5 +1,14 @@
 begin;
 
+-- Preserve the legacy singleton and its dependent objects before creating the catalog.
+do $
+begin
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='famipay_seasonal_icon' and column_name='icon')
+     and not exists (select 1 from information_schema.columns where table_schema='public' and table_name='famipay_seasonal_icon' and column_name='icon_key') then
+    alter table public.famipay_seasonal_icon rename to famipay_seasonal_icon_legacy;
+  end if;
+end $;
+
 create table if not exists public.famipay_seasonal_icon (
   icon_key text primary key check (icon_key in ('original','christmas','new_year','ramadan','eid','chad_independence')),
   asset_path text not null check (asset_path ~ '^[A-Za-z0-9_./-]+$'),
@@ -25,15 +34,29 @@ values
  ('chad_independence','assets/seasonal-icons/chad_independence.png','assets/seasonal-icons/chad_independence.png')
 on conflict (icon_key) do nothing;
 
+-- Import the previous selection without discarding its dates.
+do $
+begin
+  if to_regclass('public.famipay_seasonal_icon_legacy') is not null then
+    update public.famipay_seasonal_icon s
+    set starts_at = l.starts_at, ends_at = l.ends_at,
+        active = (l.starts_at is null and l.ends_at is null and s.icon_key <> 'original')
+    from public.famipay_seasonal_icon_legacy l
+    where l.id=1 and s.icon_key = case l.icon when 'newyear' then 'new_year' when 'independence' then 'chad_independence' else l.icon end
+      and (l.ends_at is not null or l.starts_at is null or s.icon_key='original');
+  end if;
+end $;
+
 alter table public.famipay_seasonal_icon enable row level security;
 revoke all on public.famipay_seasonal_icon from anon, authenticated;
 grant select on public.famipay_seasonal_icon to authenticated;
+drop policy if exists famipay_seasonal_icon_admin_read on public.famipay_seasonal_icon;
 create policy famipay_seasonal_icon_admin_read on public.famipay_seasonal_icon
   for select to authenticated using (private.has_role('admin'));
 
 create or replace function public.famipay_seasonal_icon_current()
 returns table (icon_key text, asset_path text, asset_url text, resolved_at timestamptz)
-language sql stable security definer set search_path = public, private
+language sql stable security definer set search_path = pg_catalog, public, private
 as $$
   select s.icon_key, s.asset_path, s.asset_url, now()
   from public.famipay_seasonal_icon s
@@ -48,15 +71,16 @@ as $$
   limit 1;
 $$;
 
+revoke all on function public.famipay_seasonal_icon_current() from public;
 grant execute on function public.famipay_seasonal_icon_current() to anon, authenticated;
 
 create or replace function public.famipay_seasonal_icon_activate(p_icon_key text)
 returns public.famipay_seasonal_icon
-language plpgsql security definer set search_path = public, private
+language plpgsql security definer set search_path = pg_catalog, public, private
 as $$
 declare result public.famipay_seasonal_icon;
 begin
-  if not private.has_role('admin') then raise exception 'Admin access required' using errcode = '42501'; end if;
+  if private.has_role('admin') is distinct from true then raise exception 'Admin access required' using errcode = '42501'; end if;
   if p_icon_key not in ('original','christmas','new_year','ramadan','eid','chad_independence') then raise exception 'Unsupported seasonal icon'; end if;
   update public.famipay_seasonal_icon set active = false, starts_at = null, ends_at = null, updated_by = auth.uid(), updated_at = now();
   update public.famipay_seasonal_icon set active = (p_icon_key <> 'original'), updated_by = auth.uid(), updated_at = now()
@@ -70,14 +94,15 @@ $$;
 
 create or replace function public.famipay_seasonal_icon_schedule(p_icon_key text, p_starts_at timestamptz, p_ends_at timestamptz)
 returns public.famipay_seasonal_icon
-language plpgsql security definer set search_path = public, private
+language plpgsql security definer set search_path = pg_catalog, public, private
 as $$
 declare result public.famipay_seasonal_icon;
 begin
-  if not private.has_role('admin') then raise exception 'Admin access required' using errcode = '42501'; end if;
+  if private.has_role('admin') is distinct from true then raise exception 'Admin access required' using errcode = '42501'; end if;
   if p_icon_key not in ('christmas','new_year','ramadan','eid','chad_independence') then raise exception 'Only seasonal icons can be scheduled'; end if;
   if p_starts_at is null or p_ends_at is null or p_starts_at >= p_ends_at then raise exception 'Start date must be before end date'; end if;
   if p_ends_at <= now() then raise exception 'End date must be in the future'; end if;
+  lock table public.famipay_seasonal_icon in share row exclusive mode;
   if exists (select 1 from public.famipay_seasonal_icon s where s.icon_key <> p_icon_key and s.icon_key <> 'original'
     and s.starts_at is not null and s.ends_at is not null and tstzrange(s.starts_at, s.ends_at, '[)') && tstzrange(p_starts_at, p_ends_at, '[)')) then
     raise exception 'Seasonal icon dates overlap another schedule';
@@ -94,11 +119,11 @@ $$;
 
 create or replace function public.famipay_seasonal_icon_reset(p_icon_key text)
 returns public.famipay_seasonal_icon
-language plpgsql security definer set search_path = public, private
+language plpgsql security definer set search_path = pg_catalog, public, private
 as $$
 declare result public.famipay_seasonal_icon;
 begin
-  if not private.has_role('admin') then raise exception 'Admin access required' using errcode = '42501'; end if;
+  if private.has_role('admin') is distinct from true then raise exception 'Admin access required' using errcode = '42501'; end if;
   if p_icon_key not in ('original','christmas','new_year','ramadan','eid','chad_independence') then raise exception 'Unsupported seasonal icon'; end if;
   update public.famipay_seasonal_icon set active = false, starts_at = null, ends_at = null, updated_by = auth.uid(), updated_at = now()
     where icon_key = p_icon_key returning * into result;
