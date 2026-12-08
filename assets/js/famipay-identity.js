@@ -232,11 +232,11 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
             if(disposed)return;panel.replaceChildren();
             panel.append(element('h2',translate('Identity verification')),element('small',translate('Admin dashboard')));
             const stats=element('div',null,'review-stats');
-            [['Pending review',items.filter(x=>x.status==='submitted').length,'M12 8v4l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'],['Over 24 hours',items.filter(x=>x.status==='submitted'&&Date.now()-Date.parse(x.submitted_at)>86400000).length,'M12 3 2 21h20L12 3ZM12 9v4m0 4h.01'],['Approved',items.filter(x=>x.status==='approved').length,'M5 3h14v18H5zM8 8h8m-8 4h8'],['Rejected',items.filter(x=>x.status==='rejected').length,'M3 5h18v14H3zM6 15h5m3-5h4m-4 4h4']].forEach(([label,n,path])=>{const stat=element('div',null,'review-stat');stat.append(icon(path),element('small',translate(label)),element('strong',String(n)));stats.append(stat);});panel.append(stats);
-            if(selected){const back=button('Back to applications','fp-idv-secondary',()=>{selected=null;draw();});panel.append(back);if(selected.status==='submitted'){renderReviewItem(panel,selected,()=>{selected=null;load();});}else{panel.append(element('h3',translate(selected.status==='approved'?'Approved':'Rejected')),element('p',String(selected.user_id||'')),element('p',selected.reviewed_at?new Date(selected.reviewed_at).toLocaleString():''),element('p',String(selected.review_note||'')));}return;}
-            const toolbar=element('div',null,'review-toolbar'),search=document.createElement('input');search.type='search';search.placeholder=translate('Search applications');search.value=query;search.setAttribute('aria-label',search.placeholder);const reload=button('Refresh','fp-idv-secondary',load);const tabs=element('div',null,'review-toolbar');for(const [value,label] of [['submitted','Pending'],['approved','Approved'],['rejected','Rejected'],['all','All applications']]){const tab=button(label,'fp-idv-secondary',()=>{filter=value;draw();});tab.setAttribute('aria-pressed',String(filter===value));if(filter===value)tab.style.cssText='background:#087d48;color:white';tabs.append(tab);}tabs.style.flexWrap='wrap';panel.append(tabs);toolbar.append(search,reload);panel.append(element('h3',translate('Applications')),element('small',translate('Review within 24 hours')),toolbar);
+            [['Pending review',items.filter(x=>x.status==='submitted').length,'M12 8v4l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'],['Over 24 hours',items.filter(x=>x.status==='submitted'&&Date.now()-Date.parse(x.submitted_at)>86400000).length,'M12 3 2 21h20L12 3ZM12 9v4m0 4h.01'],['Approved',items.filter(x=>x.status==='approved').length,'M5 3h14v18H5zM8 8h8m-8 4h8'],['Rejected',items.filter(x=>x.status==='rejected').length,'M3 5h18v14H3zM6 15h5m3-5h4m-4 4h4'],['Updates requested',items.filter(x=>x.status==='changes_requested').length,'M12 8v4m0 4h.01M4 5h16v14H4z']].forEach(([label,n,path])=>{const stat=element('div',null,'review-stat');stat.append(icon(path),element('small',translate(label)),element('strong',String(n)));stats.append(stat);});panel.append(stats);
+            if(selected){const back=button('Back to applications','fp-idv-secondary',()=>{selected=null;draw();});panel.append(back);renderReviewItem(panel,selected,()=>{selected=null;load();});return;}
+            const toolbar=element('div',null,'review-toolbar'),search=document.createElement('input');search.type='search';search.placeholder=translate('Search applications');search.value=query;search.setAttribute('aria-label',search.placeholder);const reload=button('Refresh','fp-idv-secondary',load);const tabs=element('div',null,'review-toolbar');for(const [value,label] of [['submitted','Pending'],['changes_requested','Updates requested'],['approved','Approved'],['rejected','Rejected'],['all','All applications']]){const tab=button(label,'fp-idv-secondary',()=>{filter=value;draw();});tab.setAttribute('aria-pressed',String(filter===value));if(filter===value)tab.style.cssText='background:#087d48;color:white';tabs.append(tab);}tabs.style.flexWrap='wrap';panel.append(tabs);toolbar.append(search,reload);panel.append(element('h3',translate('Applications')),element('small',translate('Review within 24 hours')),toolbar);
             const list=element('div');panel.append(list);
-            function rows(){list.replaceChildren();const matches=items.filter(x=>(filter==='all'||x.status===filter)&&[x.id,x.user_id,x.document_type,translate(x.document_type==='td_passport'?'Chad passport':'Chad national identity card')].join(' ').toLowerCase().includes(query.toLowerCase()));if(!matches.length){statusBox(list,items.length?'No matching applications':'There are no submissions awaiting review.');return;}for(const item of matches){const row=element('article',null,'review-row'),meta=element('div',null,'review-meta');meta.append(element('strong',translate(item.document_type==='td_passport'?'Chad passport':'Chad national identity card')),element('small',String(item.user_id||'')),element('small',item.submitted_at?new Date(item.submitted_at).toLocaleString():''));row.append(icon('M3 5h18v14H3zM6 15h5m3-5h4m-4 4h4'),meta,element('span',translate(item.status==='approved'?'Approved':item.status==='rejected'?'Rejected':'Pending'),'review-pill'),button('Review','fp-idv-secondary',()=>{selected=item;draw();}));list.append(row);}}
+            function rows(){list.replaceChildren();const matches=items.filter(x=>(filter==='all'||x.status===filter)&&[x.id,x.user_id,x.document_type,translate(x.document_type==='td_passport'?'Chad passport':'Chad national identity card')].join(' ').toLowerCase().includes(query.toLowerCase()));if(!matches.length){statusBox(list,items.length?'No matching applications':'There are no submissions awaiting review.');return;}for(const item of matches){const row=element('article',null,'review-row'),meta=element('div',null,'review-meta');meta.append(element('strong',translate(item.document_type==='td_passport'?'Chad passport':'Chad national identity card')),element('small',String(item.user_id||'')),element('small',item.submitted_at?new Date(item.submitted_at).toLocaleString():''));row.append(icon('M3 5h18v14H3zM6 15h5m3-5h4m-4 4h4'),meta,element('span',translate(item.status==='approved'?'Approved':item.status==='rejected'?'Rejected':item.status==='changes_requested'?'Update required':'Pending'),'review-pill'),button('Review','fp-idv-secondary',()=>{selected=item;draw();}));list.append(row);}}
             search.oninput=()=>{query=search.value;rows();};rows();
         }
         async function load(){if(disposed)return;panel.replaceChildren();statusBox(panel,'Loading verification queue…');try{const result=await window.Famina.api('/admin/identity-verifications',{background:true});if(disposed)return;if(!Array.isArray(result))throw Error('Invalid review queue');items=result;draw();}catch(e){if(disposed)return;panel.replaceChildren();statusBox(panel,e.message||'Review queue could not be loaded.','error');panel.append(button('Try again','fp-idv-secondary',load));notify(e.message||'Review queue could not be loaded.');}}
@@ -253,12 +253,14 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
         );
 
         const images = element('div', null, 'fp-idv-review-images');
+        const personal = element('section', null, 'fp-idv-personal-details'); personal.append(element('h4', translate('Customer information')));
+        const history = element('section', null, 'fp-idv-history'); history.append(element('h4', translate('Verification history')));
         const controls = element('div', null, 'fp-idv-review-controls');
         const status = statusBox(card, 'Documents are only shown to authorized reviewers.');
         let evidenceReady = false;
         const view = button('View protected documents', 'fp-idv-secondary', async () => {
             view.disabled = true;
-            evidenceReady = false; approve.disabled = true; reject.disabled = true;
+            evidenceReady = false; approve.disabled = true; reject.disabled = true; requestUpdate.disabled = true;
             const pendingImages = [];
             try {
                 const docs = await window.Famina.api(`/admin/identity-verifications/${encodeURIComponent(item.id)}/documents`, {background: true});
@@ -285,6 +287,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 if (!evidenceReady) { images.replaceChildren(); throw Error('Documents could not be opened.'); }
                 status.remove();
                 approve.disabled = false;
+                requestUpdate.disabled = false;
                 notify('Documents loaded successfully.', 'success');
             } catch (error) {
                 view.disabled = false;
@@ -302,16 +305,26 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
         const approve = button('Approve', 'fp-idv-primary', async () => decide('approved'));
         approve.disabled = !images.children.length;
         controls.append(rejectReason, reject, approve);
-        card.append(view, images, controls);
-        parent.append(card);
+        const requestedFields = ['surname','given_names','date_of_birth','sex','nationality','country_of_residence','place_of_birth','document_type','document_number','document_issuing_country','document_expiry_date','residential_address','city','region','postal_code','email','phone'];
+        const fieldPicker = element('fieldset', null, 'fp-idv-correction-fields'); fieldPicker.append(element('legend', translate('Select exactly which information needs correction')));
+        const selectedFields = new Set(Array.isArray(item.requested_fields) ? item.requested_fields : []);
+        for (const name of requestedFields) { const label=element('label',translate(name.replaceAll('_',' '))); const check=document.createElement('input'); check.type='checkbox'; check.value=name; check.checked=selectedFields.has(name); label.prepend(check); fieldPicker.append(label); }
+        const requestUpdate = button('Request Update', 'fp-idv-secondary', async () => decide('changes_requested')); requestUpdate.disabled=true;
+        controls.append(fieldPicker,requestUpdate);
+        card.append(view, images, personal, history, controls); parent.append(card);
+        window.Famina.api('/admin/identity-verifications/'+encodeURIComponent(item.id)+'/details',{background:true}).then(details=>{
+            if(!card.isConnected)return; const p=details.personal_information||{};
+            for(const key of requestedFields){if(p[key]!==undefined&&p[key]!==null&&String(p[key])!=='')personal.append(element('p',translate(key.replaceAll('_',' '))+': '+String(p[key])));}
+            if(!personal.querySelector('p'))personal.append(element('p',translate('No saved personal profile is linked to this verification.')));
+            (details.history||[]).forEach(event=>history.append(element('p',new Date(event.created_at).toLocaleString()+' · '+translate(event.event.replaceAll('_',' '))+(event.detail?.note?' — '+event.detail.note:''))));
+            if(!(details.history||[]).length)history.append(element('p',translate('No review history available.')));
+        }).catch(error=>{if(card.isConnected)status.textContent=translate(error.message||'Customer details could not be loaded.');});
 
         async function decide(decision) {
             const note = rejectReason.value.trim();
-            if (decision === 'rejected' && !note) {
-                notify('Add a reason before rejecting this submission.');
-                rejectReason.focus();
-                return;
-            }
+            const fields=[...fieldPicker.querySelectorAll('input:checked')].map(input=>input.value);
+            if (['rejected','changes_requested'].includes(decision) && !note) { notify(decision==='changes_requested'?'Write clear correction instructions before requesting an update.':'Add a reason before rejecting this submission.'); rejectReason.focus(); return; }
+            if (decision==='changes_requested' && !fields.length) { notify('Select at least one field that needs correction.'); fieldPicker.focus(); return; }
             reject.disabled = true;
             approve.disabled = true;
             view.disabled = true;
@@ -319,13 +332,14 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 await window.Famina.api(`/admin/identity-verifications/${encodeURIComponent(item.id)}/review`, {
                     method: 'POST',
                     background: true,
-                    body: {decision, note},
+                    body: {decision, note, requested_fields: decision==='changes_requested'?fields:[]},
                 });
                 notify(decision === 'approved' ? 'Identity verification approved.' : 'Identity verification rejected.', 'success');
                 refresh();
             } catch (error) {
                 reject.disabled = false;
                 approve.disabled = !evidenceReady;
+                requestUpdate.disabled = !evidenceReady;
                 view.disabled = false;
                 notify(error.message || 'Review decision could not be saved.');
             }
