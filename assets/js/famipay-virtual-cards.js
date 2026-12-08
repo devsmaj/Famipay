@@ -52,6 +52,7 @@
       .fp-card-application-full .fp-app-loading .fp-app-spinner{width:46px;height:46px;border-width:4px;color:#087d49;margin:0 auto 20px;display:block}
       @media(prefers-reduced-motion:reduce){.fp-card-application-full .fp-app-spinner{animation-duration:2s}}
       .fp-card-application-full header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;padding:12px 16px;min-height:64px;border-bottom:1px solid #e5ebe7;background:#fff;position:sticky;top:0;z-index:1}
+      .fp-card-application-full button.fp-app-kyc-edit{display:block;width:100%;min-height:48px;padding:12px 16px;margin:10px 0 0;border:1px solid #087d49;border-radius:12px;background:transparent;color:#087d49;font:inherit;font-weight:600;cursor:pointer;box-sizing:border-box}
       .fp-card-application-full header button.fp-op-secondary{width:44px!important;min-width:0!important;max-width:44px!important;height:44px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#087d49!important;font-size:26px!important;display:grid;place-items:center}
       .fp-card-application-full header button[hidden]{visibility:hidden;pointer-events:none}
       .fp-card-application-full header strong{text-align:center;font-size:18px;line-height:1.25;letter-spacing:-.4px}
@@ -100,7 +101,7 @@
         if(missing)main.append(node('p','Some approved KYC information is missing. Update your identity verification before continuing.'));
         if(!verified()){const l=node('label',' I authorize sharing my approved identity documents with Monerails for card issuance.');const c=node('input');c.type='checkbox';c.checked=consent;c.onchange=()=>{consent=c.checked;};l.prepend(c);main.append(l);}
         const next=button('Continue',async()=>{if(busy)return;if(missing){feedback.textContent='Complete your approved KYC profile first.';return;}if(verified()){show(2);return;}if(!consent){feedback.textContent='Please confirm your consent.';return;}busy=true;const restore=loadingButton(next,'Verifying…');try{const r=await api('/cards/cardholder',{method:'POST',headers:{'Idempotency-Key':newKey()},body:{consent:true}});const fresh=await api('/cards/cardholder');holder=fresh.cardholder||r.cardholder;if(verified())show(2);else feedback.textContent='Issuer verification is pending. Refresh status before continuing.';}catch(e){feedback.textContent=e.message||'Registration could not be confirmed.';}finally{busy=false;restore();}});
-        main.append(next,button('Edit KYC Information',()=>{closeOnLogout();location.hash='settings-identity-verification';},'fp-op-secondary'),feedback);return;
+        main.append(next,button('Edit KYC Information',()=>{closeOnLogout();location.hash='settings-identity-verification';},'fp-app-kyc-edit'),feedback);return;
       }
       if(n===2){
         main.append(node('h2','Complete your application'),node('p','Choose your initial balance and review the application details.'),node('div','Cardholder information reviewed','fp-app-verified'));
