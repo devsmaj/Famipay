@@ -39,6 +39,10 @@ const correctionsMigration = fs.readFileSync(
   path.join(__dirname, "../supabase/migrations/20261208150000_famipay_kyc_corrections.sql"),
   "utf8",
 );
+const cleanupMigration = fs.readFileSync(
+  path.join(__dirname, "../supabase/migrations/20261208170000_famipay_kyc_review_rpc_cleanup.sql"),
+  "utf8",
+);
 const ownerId = "11111111-1111-4111-8111-111111111111";
 const reviewerId = "22222222-2222-4222-8222-222222222222";
 const verificationId = "33333333-3333-4333-8333-333333333333";
@@ -74,6 +78,7 @@ async function database() {
   `);
   await db.exec(migration);
   await db.exec(correctionsMigration);
+  await db.exec(cleanupMigration);
   await db.query("insert into auth.users(id) values ($1), ($2)", [ownerId, reviewerId]);
   await db.query(
     "insert into public.profiles(id, role, active) values ($1, 'customer', true), ($2, 'admin', true)",
