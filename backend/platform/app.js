@@ -1738,12 +1738,12 @@ function createApp({
     const rows = await db.rows("identity_verifications", `id=eq.${id}&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note,requested_fields,correction_note,created_at,updated_at`, null, true);
     const verification = rows[0];
     if (!verification) throw new ApiError(404, "Verification record not found.");
-    const [audit, encrypted] = await Promise.all([
+    const [audit, revisions] = await Promise.all([
       db.rows("identity_verification_audit", `verification_id=eq.${id}&select=id,actor_id,event,detail,created_at&order=created_at.asc&limit=200`, null, true),
-      db.rows("famipay_kyc_cardholder_profiles", `customer_id=eq.${encodeURIComponent(verification.user_id)}&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1`, null, true),
+      db.rows("famipay_kyc_profile_revisions", `verification_id=eq.${id}&customer_id=eq.${encodeURIComponent(verification.user_id)}&select=encrypted_profile,nonce,auth_tag,verification_id&limit=1`, null, true),
     ]);
     let personalInformation = null;
-    if (encrypted?.[0] && encrypted[0].identity_verification_id === id) personalInformation = require("./kyc-cardholder-profile").decryptProfile(encrypted[0], env);
+    if (revisions?.[0]) personalInformation = require("./kyc-cardholder-profile").decryptProfile({ ...revisions[0], identity_verification_id: revisions[0].verification_id }, env);
     res.set("Cache-Control", "no-store").json({ verification, personal_information: personalInformation, history: audit || [] });
   }));
   app.post(
