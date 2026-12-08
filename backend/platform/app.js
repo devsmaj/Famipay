@@ -1723,7 +1723,7 @@ function createApp({
         req.token,
       );
       const verification = rows[0];
-      if (!verification || !["submitted", "approved", "rejected"].includes(verification.status))
+      if (!verification || !["submitted", "approved", "rejected", "changes_requested"].includes(verification.status))
         throw new ApiError(404, "Verification documents not found.");
       const prefix = `${verification.user_id}/${verification.id}/`;
       const paths = [verification.document_front_path, verification.document_back_path, ...(verification.liveness_paths || [])].filter(Boolean);
@@ -1743,7 +1743,7 @@ function createApp({
       db.rows("famipay_kyc_cardholder_profiles", `customer_id=eq.${encodeURIComponent(verification.user_id)}&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1`, null, true),
     ]);
     let personalInformation = null;
-    if (encrypted?.[0]) personalInformation = require("./kyc-cardholder-profile").decryptProfile(encrypted[0], env);
+    if (encrypted?.[0] && encrypted[0].identity_verification_id === id) personalInformation = require("./kyc-cardholder-profile").decryptProfile(encrypted[0], env);
     res.set("Cache-Control", "no-store").json({ verification, personal_information: personalInformation, history: audit || [] });
   }));
   app.post(
