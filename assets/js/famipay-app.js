@@ -4486,7 +4486,7 @@
                         const schedule = element('div', null, 'fp-seasonal-schedule');
                         const startLabel = element('label', translateText('Start date (Chad time)')); const start = document.createElement('input'); start.type = 'datetime-local'; start.value = icon.starts_at ? new Date(icon.starts_at).toLocaleString('sv-SE', {timeZone:'Africa/Ndjamena'}).slice(0,16).replace(' ','T') : ''; startLabel.append(start);
                         const endLabel = element('label', translateText('End date (Chad time)')); const end = document.createElement('input'); end.type = 'datetime-local'; end.value = icon.ends_at ? new Date(icon.ends_at).toLocaleString('sv-SE', {timeZone:'Africa/Ndjamena'}).slice(0,16).replace(' ','T') : ''; endLabel.append(end);
-                        schedule.append(startLabel, endLabel, actionButton('Save schedule', async () => { try { await api(`/admin/seasonal-icons/${icon.icon_key}/schedule`, {method:'POST', body:JSON.stringify({starts_at:start.value, ends_at:end.value})}); setMessage('Seasonal icon schedule saved.'); await load(); } catch { setMessage('The schedule is invalid or overlaps another season.', true); } })); card.append(schedule);
+                        schedule.append(startLabel, endLabel, actionButton('Save schedule', async () => { try { await api(`/admin/seasonal-icons/${icon.icon_key}/schedule`, {method:'POST', body:{starts_at:start.value, ends_at:end.value}}); setMessage('Seasonal icon schedule saved.'); await load(); } catch { setMessage('The schedule is invalid or overlaps another season.', true); } })); card.append(schedule);
                     }
                     grid.append(card);
                 });
