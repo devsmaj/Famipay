@@ -1,7 +1,7 @@
 begin;
 
 -- Preserve the legacy singleton and its dependent objects before creating the catalog.
-do $
+do $$
 begin
   if exists (select 1 from information_schema.columns where table_schema='public' and table_name='famipay_seasonal_icon' and column_name='icon')
      and not exists (select 1 from information_schema.columns where table_schema='public' and table_name='famipay_seasonal_icon' and column_name='icon_key') then
@@ -35,7 +35,7 @@ values
 on conflict (icon_key) do nothing;
 
 -- Import the previous selection without discarding its dates.
-do $
+do $$
 begin
   if to_regclass('public.famipay_seasonal_icon_legacy') is not null then
     update public.famipay_seasonal_icon s
