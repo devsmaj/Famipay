@@ -133,8 +133,8 @@ function mountKycCardholderProfileRoutes(app, { env = process.env, db } = {}) {
   router.use('/api/identity-verifications/cardholder-profile', authenticated);
   router.get('/api/identity-verifications/cardholder-profile', async (req, res, next) => {
     try {
-      const status = await db.rpc('famipay_identity_status', { p_user: req.user.id }, null, true);
-      if (status !== 'verified') throw new ApiError(409, 'Approved identity verification is required.');
+      const history = await db.rows('identity_verifications', `user_id=eq.${encodeURIComponent(req.user.id)}&select=id,status&order=created_at.desc&limit=1`, null, true);
+      if (!history?.length) throw new ApiError(404, 'Identity information is not available.');
       const rows = await db.rows('famipay_kyc_cardholder_profiles', `customer_id=eq.${encodeURIComponent(req.user.id)}&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1`, null, true);
       if (!rows?.length) throw new ApiError(404, 'Verified cardholder information is not available.');
       res.set('Cache-Control', 'no-store').json({ profile: decryptProfile(rows[0], env), identity_verification_id: rows[0].identity_verification_id });
