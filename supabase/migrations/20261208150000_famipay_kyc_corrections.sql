@@ -164,9 +164,9 @@ begin
 end;
 $$;
 
-revoke all on function public.identity_create_draft(text) from public;
+revoke all on function public.identity_create_draft(text) from public, anon, authenticated;
 grant execute on function public.identity_create_draft(text) to authenticated, service_role;
-revoke all on function public.identity_review(uuid,text,text,text[]) from public;
+revoke all on function public.identity_review(uuid,text,text,text[]) from public, anon, authenticated;
 grant execute on function public.identity_review(uuid,text,text,text[]) to authenticated, service_role;
 
 commit;
