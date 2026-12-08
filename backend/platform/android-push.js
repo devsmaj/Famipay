@@ -70,7 +70,7 @@ function notificationCopy(notification = {}) {
   } else if (event === 'transfer_received' && amount) {
     body = `You received ${amount} ${currency}${counterparty ? ` from ${counterparty}` : ''}.${reference ? ` Reference: ${reference}.` : ''}`;
   } else if (event === 'identity_update_requested') {
-    const correction = typeof params.correction_message === 'string' ? params.correction_message.replace(/[\\r\\n\\u0000-\\u001f]/g, ' ').slice(0, 220) : '';
+    const correction = typeof params.correction_message === 'string' ? params.correction_message.replace(/[\r\n\u0000-\u001f]/g, ' ').slice(0, 220) : '';
     const fields = typeof params.requested_fields === 'string' ? params.requested_fields.replace(/[^a-zA-Z0-9_, -]/g, '').slice(0, 120) : '';
     body = 'Please update your KYC information.' + (fields ? ' Correct: ' + fields + '.' : '') + (correction ? ' Instructions: ' + correction : ' Open FAMIPAY to view the instructions.');
   } else if (event === 'identity_document_submitted') {
