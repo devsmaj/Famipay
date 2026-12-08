@@ -37,12 +37,12 @@ test('native bundle exposes Firebase Authentication, secure session storage, and
 test('package contains the website login, signup, verification and unchanged onboarding pages',()=>{
  for(const file of ['famipay-app.html','login.html','register.html','verify-email.html','famipay-onboarding.html'])
   assert(fs.existsSync(path.join(out,file)),file);
- const original=fs.readFileSync(path.resolve(root,'../famipay-onboarding.html'),'utf8');
+ const original=fs.readFileSync(path.resolve(root,'../famipay-onboarding.html'),'utf8').replace(/\r\n/g,'\n');
  const expected=original
   .replace(/    <script src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+\/firebase-app-compat\.js"><\/script>\n/g,'')
   .replace(/    <script src="https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+\/firebase-auth-compat\.js"><\/script>\n/g,'')
   .replace('    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\n','    <script src="assets/vendor/supabase.js"></script>\n');
- const packaged=fs.readFileSync(path.join(out,'famipay-onboarding.html'),'utf8')
+ const packaged=fs.readFileSync(path.join(out,'famipay-onboarding.html'),'utf8').replace(/\r\n/g,'\n')
   .replace('    <link rel="stylesheet" href="native.css">\n','')
   .replace('    <script src="native-config.js"></script>\n','')
   .replace('    <script src="native.js"></script>\n','');

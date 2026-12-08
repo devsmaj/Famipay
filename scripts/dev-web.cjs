@@ -14,6 +14,8 @@ const server = http.createServer((req,res) => {
  let url, file;
  try {url=new URL(req.url,'http://127.0.0.1:'+port);file=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));}
  catch {res.writeHead(400).end();return;}
+ const publicPreview=url.pathname==='/public-preview.html';
+ if(publicPreview)file=path.join(root,'index.html');
  if (url.pathname==='/api' || url.pathname.startsWith('/api/')) {
   const target=new URL(backend);
   target.pathname=backend.pathname.replace(/\/$/,'')+url.pathname.slice(4);
@@ -46,6 +48,14 @@ const server = http.createServer((req,res) => {
  if(!publicFile||relative.split(path.sep).some(part=>part.startsWith('.'))){res.writeHead(404).end();return;}
  fs.readFile(file,(error,body)=>{
   if(error){res.writeHead(404).end();return;}
+  if(publicPreview){
+   let html=body.toString();
+   const gate=html.indexOf('const callback =');
+   const start=html.lastIndexOf('<script>',gate),end=html.indexOf('</script>',gate);
+   if(start<0||end<0){res.writeHead(500).end();return;}
+   html=html.slice(0,start)+"<script>document.getElementById('session-restore')?.remove();document.body.style.visibility='';</script>"+html.slice(end+9);
+   body=html;
+  }
   res.writeHead(200,{'content-type':mime[path.extname(file)]||'application/octet-stream','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(body);
  });
 });

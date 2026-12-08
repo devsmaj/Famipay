@@ -49,5 +49,5 @@ test('contact picker has compatible browser path and manual entry fallback',()=>
 test('recipient selector styling supports Arabic RTL and small screens',()=>{
  assert.match(styles,/\[dir="rtl"\] \.fp-airtime-number-row/);
  assert.match(styles,/@media\(max-width:390px\)/);
- assert.match(styles,/#00865F/);
+ assert.match(styles,/#008a2e/);
 });
