@@ -713,11 +713,13 @@ function createApp({
   app.post("/api/notifications/devices", run(async (req, res) => {
     const token = req.body?.token;
     const platform = req.body?.platform;
+    const localeInput = typeof req.body?.locale === "string" ? req.body.locale.toLowerCase().split("-")[0] : "en";
+    const locale = ["en","fr","ar"].includes(localeInput) ? localeInput : "en";
     if (typeof token !== "string" || token.length < 40 || token.length > 4096 || !["android","web"].includes(platform))
       throw new ApiError(400, "Invalid push device registration.");
     await db.call("/rest/v1/notification_devices?on_conflict=fcm_token", {
       method: "POST", service: true,
-      body: { customer_id: req.user.id, fcm_token: token, platform, updated_at: new Date().toISOString(), last_seen_at: new Date().toISOString() },
+      body: { customer_id: req.user.id, fcm_token: token, platform, locale, updated_at: new Date().toISOString(), last_seen_at: new Date().toISOString() },
       extraHeaders: { Prefer: "resolution=merge-duplicates,return=minimal" },
     });
     res.status(201).json({ ok: true });
