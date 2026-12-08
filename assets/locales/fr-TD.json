@@ -2548,7 +2548,17 @@
     "rejected_toast": "Vérification d’identité rejetée.",
     "review_error": "Impossible d’enregistrer la décision.",
     "account_services": "Services du compte",
-    "unknown": "Inconnu"
+    "unknown": "Inconnu",
+    "edit_information": "Modifier les informations KYC",
+    "update_identity": "Mettre à jour vos informations d’identité",
+    "update_required": "Mise à jour requise",
+    "correction_fields": "Sélectionnez précisément les informations à corriger",
+    "customer_information": "Informations du client",
+    "verification_history": "Historique des vérifications",
+    "request_update": "Demander une correction",
+    "updates_requested": "Corrections demandées",
+    "no_profile": "Aucun profil personnel enregistré n’est associé à cette vérification.",
+    "no_history": "Aucun historique de vérification disponible."
   },
   "notifications": {
     "login": {
@@ -2563,6 +2573,9 @@
     "transfer": {
       "sent": "Votre transfert de test de {{amount}} XAF à {{counterparty_name}} a réussi. Référence : {{reference}}.",
       "received": "Vous avez reçu {{amount}} XAF dans votre portefeuille de test de la part de {{counterparty_name}}. Référence : {{reference}}."
+    },
+    "identity": {
+      "update_requested": "Vos informations d’identité doivent être corrigées. Ouvrez FAMIPAY, modifiez vos informations KYC et soumettez-les à nouveau."
     }
   },
   "See all": "Tout voir",
