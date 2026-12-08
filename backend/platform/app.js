@@ -29,6 +29,22 @@ const text = (s, max = 500) => {
     throw new ApiError(400, "Required information is missing or too long.");
   return s.trim();
 };
+const SEASONAL_ICON_KEYS = new Set(["original", "christmas", "new_year", "ramadan", "eid", "chad_independence"]);
+const seasonalIconKey = value => {
+  if (typeof value !== "string" || !SEASONAL_ICON_KEYS.has(value))
+    throw new ApiError(400, "Unsupported seasonal icon.", "icon_key");
+  return value;
+};
+const seasonalTimestamp = (value, field) => {
+  if (typeof value !== "string" || !value.trim()) throw new ApiError(400, "A start and end date are required.", field);
+  const raw = value.trim();
+  // The admin UI submits Chad local time. Africa/Ndjamena is UTC+01:00 and
+  // has no DST, so make the timezone explicit instead of using device time.
+  const candidate = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) ? raw + ":00+01:00" : raw;
+  const date = new Date(candidate);
+  if (!Number.isFinite(date.getTime())) throw new ApiError(400, "Invalid seasonal icon date.", field);
+  return date.toISOString();
+};
 const profileText = (value, field, label, max) => {
   if (typeof value !== "string" || !value.trim())
     throw new ApiError(400, `${label} is required.`, field);
@@ -428,6 +444,14 @@ function createApp({
       extraHeaders: { Prefer: "return=minimal" },
     });
     res.json({ ok: true, customer_id: legacyUser.id });
+  }));
+  // Launcher metadata is intentionally public: it contains only a safe,
+  // non-secret asset path and lets Android refresh while signed out.
+  app.get("/api/app-icon/current", run(async (req, res) => {
+    const rows = await db.rpc("famipay_seasonal_icon_current", {});
+    const current = Array.isArray(rows) ? rows[0] : rows;
+    if (!current?.icon_key) throw new ApiError(503, "Seasonal icon service is unavailable.");
+    res.set("Cache-Control", "no-store").json({ ...current, timezone: "Africa/Ndjamena" });
   }));
   app.use("/api", authenticate);
   // Receive Money endpoints. Requests are records only; they never credit a wallet.
@@ -1734,6 +1758,36 @@ function createApp({
       );
     }),
   );
+  app.get("/api/admin/seasonal-icons", role("admin"), run(async (req, res) => {
+    const [icons, currentRows] = await Promise.all([
+      db.rows("famipay_seasonal_icon", "select=icon_key,asset_path,asset_url,active,starts_at,ends_at,updated_at&order=icon_key.asc", req.token),
+      db.rpc("famipay_seasonal_icon_current", {}, req.token),
+    ]);
+    res.set("Cache-Control", "no-store").json({
+      icons, current: Array.isArray(currentRows) ? currentRows[0] : currentRows,
+      timezone: "Africa/Ndjamena",
+    });
+  }));
+  app.post("/api/admin/seasonal-icons/:key/activate", role("admin"), run(async (req, res) => {
+    const key = seasonalIconKey(req.params.key);
+    const result = await db.rpc("famipay_seasonal_icon_activate", { p_icon_key: key }, req.token);
+    res.set("Cache-Control", "no-store").json({ icon: Array.isArray(result) ? result[0] : result });
+  }));
+  app.post("/api/admin/seasonal-icons/:key/schedule", role("admin"), run(async (req, res) => {
+    const key = seasonalIconKey(req.params.key);
+    const startsAt = seasonalTimestamp(req.body?.starts_at, "starts_at");
+    const endsAt = seasonalTimestamp(req.body?.ends_at, "ends_at");
+    if (new Date(startsAt) >= new Date(endsAt)) throw new ApiError(400, "Start date must be before end date.");
+    const result = await db.rpc("famipay_seasonal_icon_schedule", {
+      p_icon_key: key, p_starts_at: startsAt, p_ends_at: endsAt,
+    }, req.token);
+    res.set("Cache-Control", "no-store").json({ icon: Array.isArray(result) ? result[0] : result, timezone: "Africa/Ndjamena" });
+  }));
+  app.post("/api/admin/seasonal-icons/:key/reset", role("admin"), run(async (req, res) => {
+    const key = seasonalIconKey(req.params.key);
+    const result = await db.rpc("famipay_seasonal_icon_reset", { p_icon_key: key }, req.token);
+    res.set("Cache-Control", "no-store").json({ icon: Array.isArray(result) ? result[0] : result });
+  }));
   const adminTables = new Set([
     "admin_audit",
     "profiles",

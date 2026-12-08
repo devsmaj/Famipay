@@ -53,6 +53,8 @@ jobs:
               raise SystemExit(f"Firebase Android clients mismatch: expected {sorted(expected)}, got {sorted(packages)}")
           print("Firebase configuration covers production and preview Android package IDs.")
           PY
+      - name: Validate seasonal Android launcher configuration
+        run: python3 mobile/scripts/check-android-icon-config.py
       - name: Install mobile dependencies
         run: npm ci --prefix mobile
       - name: Bundle the shared web application and run package tests

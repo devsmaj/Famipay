@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FamipayDeviceLockPlugin.class);
         registerPlugin(FamipayRuntimePlugin.class);
         registerPlugin(FamipayContactsPlugin.class);
+        registerPlugin(FamipayIconManagerPlugin.class);
         super.onCreate(savedInstanceState);
         trustedChrome = new TrustedWebChromeClient(getBridge());
         getBridge().getWebView().setWebChromeClient(trustedChrome);

@@ -143,6 +143,7 @@
         {group:'Admin',title:'Payment Exceptions',id:'payment-exceptions'},
         {group:'Admin',title:'Disputes and Fraud',id:'disputes-and-fraud'},
         {group:'Admin',title:'Service Configuration',id:'service-configuration'},
+        {group:'Admin',title:'Seasonal Icons',id:'seasonal-icons'},
         {group:'Admin',title:'Audit Log',id:'audit-log'},
         {group:'Getting started',title:'Language Selection',id:'language-selection'},
         {group:'Getting started',title:'Onboarding',id:'onboarding'},
@@ -4446,10 +4447,52 @@
                 'merchant-dashboard': [['Orders','merchant-orders'],['Catalog','catalog-management'],['Merchant QR','merchant-qr'],['Refunds','refunds']],
                 'agent-dashboard': [['Agent Float','agent-float'],['Find Agent','find-agent']],
                 'rider-dashboard': [['Delivery Details','delivery-details'],['Delivery Proof','delivery-proof']],
-                'admin-dashboard': [['User Management','user-management'],['KYC Review','kyc-review'],['Payment Exceptions','payment-exceptions'],['Disputes and Fraud','disputes-and-fraud'],['Service Configuration','service-configuration'],['Audit Log','audit-log']],
+                'admin-dashboard': [['User Management','user-management'],['KYC Review','kyc-review'],['Payment Exceptions','payment-exceptions'],['Disputes and Fraud','disputes-and-fraud'],['Service Configuration','service-configuration'],['Seasonal Icons','seasonal-icons'],['Audit Log','audit-log']],
             };
             info(screen.title, 'Manage your assigned operations.', destinations[id]);
             return;
+        }
+        if (id === 'seasonal-icons') {
+            const root = element('section', null, 'fp-seasonal-icons');
+            const style = element('style');
+            style.textContent = '.fp-seasonal-icons{padding:14px;background:#f4f7f5;color:#173b2d;min-height:100%;box-sizing:border-box}.fp-seasonal-icons *{box-sizing:border-box}.fp-seasonal-hero{background:linear-gradient(135deg,#087d48,#0d5f59);color:#fff;border-radius:18px;padding:18px;margin-bottom:14px}.fp-seasonal-hero h2{margin:0 0 6px;font-size:20px}.fp-seasonal-hero p{margin:0;line-height:1.5;font-size:13px;opacity:.92}.fp-seasonal-time{display:inline-block;margin-top:10px;padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.16);font-size:11px}.fp-seasonal-current{margin:12px 0;font-weight:700}.fp-seasonal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.fp-seasonal-card{background:#fff;border:1px solid #dfe9e3;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 4px 14px rgba(19,59,45,.05)}.fp-seasonal-preview{height:112px;border-radius:13px;background:linear-gradient(135deg,#e1f1e9,#f7ead1);display:grid;place-items:center;overflow:hidden;color:#087d48;font-size:34px;font-weight:800}.fp-seasonal-preview img{width:100%;height:100%;object-fit:contain}.fp-seasonal-card h3{font-size:16px;margin:0}.fp-seasonal-status{font-size:12px;color:#65766e;min-height:18px}.fp-seasonal-badge{display:inline-flex;align-self:flex-start;padding:5px 8px;border-radius:999px;background:#e1f1e9;color:#087d48;font-size:11px;font-weight:700}.fp-seasonal-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.fp-seasonal-actions button,.fp-seasonal-schedule button{border:0;border-radius:10px;padding:10px 8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;background:#087d48;color:#fff}.fp-seasonal-actions button.secondary,.fp-seasonal-schedule button.secondary{background:#e8f3ed;color:#087d48}.fp-seasonal-schedule{border-top:1px solid #e6eee9;padding-top:9px;display:grid;gap:7px}.fp-seasonal-schedule label{font-size:11px;color:#65766e;display:grid;gap:4px}.fp-seasonal-schedule input{width:100%;border:1px solid #d7e4dc;border-radius:8px;padding:8px;font:inherit;font-size:12px;background:#fff}.fp-seasonal-message{padding:10px 12px;border-radius:10px;background:#fff4d9;color:#765b1d;font-size:13px}.fp-seasonal-message[role=alert]{background:#fde7e7;color:#9e2929}';
+            const hero = element('header', null, 'fp-seasonal-hero');
+            hero.append(element('h2', translateText('Seasonal Icons')), element('p', translateText('Preview and control the FAMIPAY launcher icon without releasing a new app build.')), element('span', translateText('Scheduling timezone: Africa/Ndjamena'), 'fp-seasonal-time'));
+            const current = element('div', null, 'fp-seasonal-current');
+            const message = element('div', null, 'fp-seasonal-message');
+            message.setAttribute('role', 'status'); message.setAttribute('aria-live', 'polite');
+            const grid = element('div', null, 'fp-seasonal-grid'); root.append(style, hero, current, message, grid); container.append(root);
+            const names = {original:'Original', christmas:'Christmas', new_year:'New Year', ramadan:'Ramadan', eid:'Eid', chad_independence:'Chad Independence'};
+            const initials = {original:'F', christmas:'C', new_year:'N', ramadan:'R', eid:'E', chad_independence:'T'};
+            const state = {icons:[], current:null};
+            const setMessage = (text, error = false) => { message.textContent = translateText(text); message.setAttribute('role', error ? 'alert' : 'status'); };
+            const api = (path, options = {}) => window.Famina.api(path, {background:true, ...options});
+            const formatDate = value => value ? new Date(value).toLocaleString(document.documentElement.lang || 'en', {dateStyle:'medium', timeStyle:'short'}) : '';
+            const actionButton = (label, handler, secondary = false) => { const b = element('button', translateText(label), secondary ? 'secondary' : ''); b.type = 'button'; b.onclick = handler; return b; };
+            const paint = () => {
+                current.textContent = state.current ? `${translateText('Active icon')}: ${translateText(names[state.current.icon_key] || 'Original')}` : translateText('Current icon is unavailable.');
+                grid.replaceChildren();
+                state.icons.forEach(icon => {
+                    const card = element('article', null, 'fp-seasonal-card'); const preview = element('div', null, 'fp-seasonal-preview');
+                    const fallback = element('span', initials[icon.icon_key] || 'F'); fallback.setAttribute('aria-hidden','true'); preview.append(fallback);
+                    const image = element('img'); image.alt = translateText(names[icon.icon_key] || 'Seasonal icon'); image.src = icon.asset_url || icon.asset_path; image.onerror = () => image.remove(); preview.append(image);
+                    const status = element('div', null, 'fp-seasonal-status'); const isCurrent = state.current?.icon_key === icon.icon_key;
+                    if (isCurrent) card.append(element('span', translateText('Currently active'), 'fp-seasonal-badge'));
+                    status.textContent = icon.starts_at && icon.ends_at ? `${translateText('Scheduled')}: ${formatDate(icon.starts_at)} – ${formatDate(icon.ends_at)}` : icon.active ? translateText('Active immediately; reset to restore the original.') : translateText('Ready to activate or schedule.');
+                    const actions = element('div', null, 'fp-seasonal-actions');
+                    actions.append(actionButton('Activate now', async () => { try { await api(`/admin/seasonal-icons/${icon.icon_key}/activate`, {method:'POST'}); setMessage('Seasonal icon activated.'); await load(); } catch { setMessage('Seasonal icon could not be activated.', true); } }), actionButton('Reset', async () => { try { await api(`/admin/seasonal-icons/${icon.icon_key}/reset`, {method:'POST'}); setMessage('Seasonal icon reset.'); await load(); } catch { setMessage('Seasonal icon could not be reset.', true); } }, true));
+                    card.append(preview, element('h3', translateText(names[icon.icon_key] || icon.icon_key)), status, actions);
+                    if (icon.icon_key !== 'original') {
+                        const schedule = element('div', null, 'fp-seasonal-schedule');
+                        const startLabel = element('label', translateText('Start date (Chad time)')); const start = document.createElement('input'); start.type = 'datetime-local'; start.value = icon.starts_at ? new Date(icon.starts_at).toLocaleString('sv-SE', {timeZone:'Africa/Ndjamena'}).slice(0,16).replace(' ','T') : ''; startLabel.append(start);
+                        const endLabel = element('label', translateText('End date (Chad time)')); const end = document.createElement('input'); end.type = 'datetime-local'; end.value = icon.ends_at ? new Date(icon.ends_at).toLocaleString('sv-SE', {timeZone:'Africa/Ndjamena'}).slice(0,16).replace(' ','T') : ''; endLabel.append(end);
+                        schedule.append(startLabel, endLabel, actionButton('Save schedule', async () => { try { await api(`/admin/seasonal-icons/${icon.icon_key}/schedule`, {method:'POST', body:JSON.stringify({starts_at:start.value, ends_at:end.value})}); setMessage('Seasonal icon schedule saved.'); await load(); } catch { setMessage('The schedule is invalid or overlaps another season.', true); } })); card.append(schedule);
+                    }
+                    grid.append(card);
+                });
+            };
+            async function load() { setMessage('Loading seasonal icons…'); try { const result = await api('/admin/seasonal-icons'); if (!Array.isArray(result?.icons)) throw new Error('invalid'); state.icons = result.icons; state.current = result.current; setMessage('Seasonal icon controls are ready.'); paint(); } catch { state.icons = []; grid.replaceChildren(); setMessage('Seasonal icons could not be loaded. Administrator access is required.', true); } }
+            load(); return;
         }
         if (id === 'kyc-review') {
             activeIdentityCleanup = window.FaminaIdentityUI?.renderReview(container) || null;
