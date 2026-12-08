@@ -14,7 +14,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  await context.route('**/assets/js/platform.js*',r=>r.fulfill({contentType:'text/javascript',body:`
  const id=new URL(location.href).searchParams.get('user')||'alice';
  const user={id,role:new URL(location.href).searchParams.get('role')||'customer',name:id==='alice'?'Amina Hassan':'Bob',email:'test@example.invalid',email_verified:true,onboarding_complete:true};
- window.Famina={user,authState:'authenticated',ready:Promise.resolve(),config:{},escape:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money:v=>String(v),safeImage:v=>v||'',notify:()=>{},refreshUser:async()=>{},api:async()=>[],client:{auth:{getSession:async()=>({data:{session:null},error:null}),getUser:()=>window.testProfileGet(id),updateUser:({data})=>window.testProfileUpdate(id,data),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({error:null})}}};`}));
+ window.Famina={user,authState:'authenticated',ready:Promise.resolve(),config:{},escape:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money:v=>String(v),safeImage:v=>v||'',notify:()=>{},refreshUser:async()=>{},api:async path=>String(path)==='/cards'?{cards:[{id:'card-1',network:'visa',status:'active',masked_number:'••••  ••••  ••••  ••••',balance_minor:0}]}:[],client:{auth:{getSession:async()=>({data:{session:null},error:null}),getUser:()=>window.testProfileGet(id),updateUser:({data})=>window.testProfileUpdate(id,data),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({error:null})}}};`}));
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const screenshots=path.resolve(__dirname,'../dist/design-review');fs.mkdirSync(screenshots,{recursive:true});
  const layoutContext=await browser.newContext({javaScriptEnabled:false});
@@ -53,6 +53,16 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  assert.equal(await page.locator('.fp-realistic-holder strong').textContent(),'Amina Hassan');
  assert.equal(await page.locator('.fp-card-tabs').count(),1);
  assert.equal(await page.locator('.fp-card-services .fp-card-service').count(),6,'virtual card shows six production card actions');
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('.fp-card-service')).some(button=>button.textContent.includes('Settings')&&!button.disabled));
+ await page.getByRole('button',{name:'Settings'}).click();
+ await page.getByRole('button',{name:'Customize card'}).click();
+ await page.locator('.fp-card-customizer').waitFor();
+ await page.locator('.fp-card-swatch[data-design="gold"]').click();
+ await page.getByRole('button',{name:'Confirm appearance'}).click();
+ await page.locator('.fp-card-services').waitFor();
+ assert.equal(records.alice.user_metadata.famipay_card_appearance.design,'gold');
+ assert.match(await page.locator('.fp-card-preview').getAttribute('style'),/linear-gradient/);
+ assert.equal(await page.locator('.fp-card-customizer').count(),0,'Card page did not return after saving appearance');
  await page.screenshot({path:path.join(screenshots,'cards-redesign.png'),fullPage:true});
  await page.evaluate(()=>{
   const mount=document.createElement('div');mount.id='appearance-scroll-regression';
