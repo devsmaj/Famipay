@@ -15,4 +15,13 @@ with zipfile.ZipFile(sys.argv[1]) as original, zipfile.ZipFile(sys.argv[2]) as u
         if old_data != updated.read(name):
             raise SystemExit('Original launcher icon changed: ' + name)
         print(hashlib.sha256(old_data).hexdigest(), name)
+    seasonal_keys = ('original', 'christmas', 'new_year', 'ramadan', 'eid', 'chad_independence')
+    updated_names = set(updated.namelist())
+    for key in seasonal_keys:
+        expected = [name for name in updated_names
+                    if name.startswith('res/mipmap') and name.endswith('.png')
+                    and ('/ic_launcher_' + key + '.png') in name]
+        if not expected:
+            raise SystemExit('Seasonal launcher resources are missing: ' + key)
+        print('Verified seasonal launcher resources:', key, len(expected))
     print('Verified unchanged original launcher icons:', len(icons))

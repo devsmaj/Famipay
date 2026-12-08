@@ -20,10 +20,6 @@
             android:exported="true">
 
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -31,6 +27,26 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Only one alias is enabled at a time by FamipayIconManagerPlugin. -->
+        <activity-alias android:name=".IconOriginalAlias" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_original" android:enabled="true" android:exported="true" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconChristmasAlias" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_christmas" android:enabled="false" android:exported="true" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconNewYearAlias" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_new_year" android:enabled="false" android:exported="true" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconRamadanAlias" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_ramadan" android:enabled="false" android:exported="true" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconEidAlias" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_eid" android:enabled="false" android:exported="true" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconChadIndependenceAlias" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_chad_independence" android:enabled="false" android:exported="true" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
 
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_famipay" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/colorPrimary" />

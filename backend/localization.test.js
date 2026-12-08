@@ -113,6 +113,7 @@ test('every locale key is populated and interpolation tokens match English', () 
             'text.FCFA','text.Notification','patterns.Promotion {0}',
             'patterns.{0} x{1}','patterns.{0} min','patterns.{0} - FA-MINNA Express',
             'patterns.Question {0}','patterns.{0} · FAMIPAY','patterns.{0} - FAMIPAY',
+            'Ramadan',
         ]),
         'ar-TD': new Set([
             'text.Coca Cola','patterns.{0} x{1}','patterns.{0} - FA-MINNA Express',
