@@ -37,12 +37,13 @@ async function syncNativeIcon() {
         });
         if (!response.ok) throw new Error('icon service unavailable');
         const current = await response.json();
-        const iconKey = typeof current?.icon_key === 'string' ? current.icon_key : 'original';
+        const iconKey = current?.icon_key;
+        if (!['original', 'christmas', 'new_year', 'ramadan', 'eid', 'chad_independence'].includes(iconKey)) throw new Error('invalid icon metadata');
         await window.FaminaNativeIconManager.setIcon({iconKey});
     } catch (error) {
         // Offline startup and an unavailable backend must never interrupt auth.
         console.warn('FAMIPAY launcher icon sync deferred:', error?.message || error);
-        window.FaminaNativeIconManager.setIcon({iconKey: 'original'}).catch(() => {});
+        // Preserve the last successfully applied launcher icon until the service responds.
     }
 }
 
@@ -245,6 +246,8 @@ async function handleNativeResume() {
 async function boot() {
     if (!Capacitor.isNativePlatform()) return;
     syncNativeIcon();
+    window.addEventListener('online', syncNativeIcon);
+    window.setInterval(() => { if (!document.hidden) syncNativeIcon(); }, 60000);
     installPush(window, FirebaseMessaging).catch(() => console.warn('FAMIPAY notifications are unavailable.'));
     const syncLanguage = () => window.FaminaDeviceLock.setLanguage({language: window.i18n?.getCurrentLanguage() || 'en'})
         .catch(error => console.error('Could not update device language:', error));
