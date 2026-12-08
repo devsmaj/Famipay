@@ -1759,18 +1759,31 @@ function createApp({
         (decision === "changes_requested" && (!Array.isArray(req.body.requested_fields) || !req.body.requested_fields.length || req.body.requested_fields.length > 30 || req.body.requested_fields.some(field => typeof field !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(field))))
       )
         throw new ApiError(400, "Choose a decision and provide a reason when rejecting.");
-      res.json(
-        await db.rpc(
-          "identity_review",
-          {
-            p_verification_id: uuid(req.params.id),
-            p_decision: decision,
-            p_note: note?.trim() || null,
-            p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
-          },
-          req.token,
-        ),
+      const verificationId = uuid(req.params.id);
+      const result = await db.rpc(
+        "identity_review",
+        {
+          p_verification_id: verificationId,
+          p_decision: decision,
+          p_note: note?.trim() || null,
+          p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
+        },
+        req.token,
       );
+      if (decision === "changes_requested") {
+        try {
+          await notificationService.create({
+            customerId: result.user_id || (await db.rows("identity_verifications", `id=eq.${verificationId}&select=user_id&limit=1`, null, true))[0]?.user_id,
+            category: "account",
+            eventType: "identity_update_requested",
+            translationKey: "notifications.identity.update_requested",
+            params: { correction_message: note.trim(), requested_fields: req.body.requested_fields.join(", "), action: "edit_kyc" },
+            relatedReference: verificationId,
+            dedupeKey: "identity-update:" + verificationId + ":" + crypto.randomUUID(),
+          });
+        } catch (error) { console.warn("KYC correction notification delivery failed", { status: Number(error?.status) || 500 }); }
+      }
+      res.set("Cache-Control", "no-store").json(result);
     }),
   );
   app.get("/api/admin/seasonal-icons", role("admin"), run(async (req, res) => {
