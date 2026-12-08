@@ -7,7 +7,7 @@ begin
      and not exists (select 1 from information_schema.columns where table_schema='public' and table_name='famipay_seasonal_icon' and column_name='icon_key') then
     alter table public.famipay_seasonal_icon rename to famipay_seasonal_icon_legacy;
   end if;
-end $;
+end $$;
 
 create table if not exists public.famipay_seasonal_icon (
   icon_key text primary key check (icon_key in ('original','christmas','new_year','ramadan','eid','chad_independence')),
@@ -45,7 +45,7 @@ begin
     where l.id=1 and s.icon_key = case l.icon when 'newyear' then 'new_year' when 'independence' then 'chad_independence' else l.icon end
       and (l.ends_at is not null or l.starts_at is null or s.icon_key='original');
   end if;
-end $;
+end $$;
 
 alter table public.famipay_seasonal_icon enable row level security;
 revoke all on public.famipay_seasonal_icon from anon, authenticated;
