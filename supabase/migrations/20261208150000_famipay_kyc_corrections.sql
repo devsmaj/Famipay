@@ -79,6 +79,7 @@ as $$
 declare
   v_user uuid := (select auth.uid());
   v_row public.identity_verifications%rowtype;
+  v_latest_id uuid;
   v_fields text[] := coalesce(p_requested_fields,'{}'::text[]);
 begin
   if v_user is null or not public.identity_verification_is_admin() then
@@ -114,7 +115,18 @@ begin
       reviewed_by=v_user, reviewed_at=now(), updated_at=now()
   where id=p_verification_id;
 
-  update public.profiles set identity_verified=(p_decision='approved') where id=v_row.user_id;
+  -- A decision on an older historical submission must never override the
+  -- verification state of a newer draft, pending submission or approved revision.
+  select id into v_latest_id
+    from public.identity_verifications
+    where user_id=v_row.user_id
+    order by created_at desc, id desc
+    limit 1;
+  if v_latest_id=p_verification_id then
+    update public.profiles
+      set identity_verified=(p_decision='approved')
+      where id=v_row.user_id;
+  end if;
 
   insert into public.identity_verification_audit(verification_id,actor_id,event,detail)
   values(
