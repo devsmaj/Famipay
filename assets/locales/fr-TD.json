@@ -2642,5 +2642,6 @@
   "region": "Région",
   "postal code": "Code postal",
   "email": "E-mail",
-  "phone": "Téléphone"
+  "phone": "Téléphone",
+  "The seasonal icon service returned an invalid response.": "Le service des icônes saisonnières a renvoyé une réponse invalide."
 }
