@@ -136,6 +136,9 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     }
     if(!saved)return res.set('Cache-Control','no-store').json({cardholder:null,status:'not_created',profile,sandbox:true});
     let result=saved;if(enabled){try{const current=await provider.getCardholder(saved.provider_cardholder_id);result=await db.rpc('famipay_card_store_cardholder',{p_customer:req.user.id,p_provider:current.id,p_status:current.status,p_provider_status:current.status,p_consent_at:saved.identity_consent_at,p_consent_reference:saved.identity_consent_reference,p_metadata:{}},null,true);}catch(e){if(e.status!==503)throw e;}}
+    const approved=await db.rows('identity_verifications','user_id=eq.'+encodeURIComponent(req.user.id)+'&status=eq.approved&select=id&order=reviewed_at.desc&limit=1',null,true);
+    const needsIdentityUpdate=Boolean(approved?.[0]?.id&&saved.identity_consent_reference!==approved[0].id);
+    if(needsIdentityUpdate)result={...result,status:'identity_update_required',provider_status:'identity_update_required',needs_identity_update:true};
     res.set('Cache-Control','no-store').json({cardholder:result,profile,sandbox:true});
   }));
   router.post('/cardholder',run(async(req,res)=>{
@@ -144,15 +147,18 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     if(req.body?.consent!==true)throw new ApiError(400,'Consent to share identity details with the card issuer is required.');
     const user=req.user.id,existing=await ownHolder(user);
     let current=existing?await provider.getCardholder(existing.provider_cardholder_id):null;
-    if(current&&['verified','in_review'].includes(current.status))return res.set('Cache-Control','no-store').json({cardholder:current,sandbox:true});
     const stored=await db.rows('famipay_kyc_cardholder_profiles','customer_id=eq.'+encodeURIComponent(user)+'&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1',null,true);
     if(!stored?.[0])throw new ApiError(409,'Complete and save your verified personal information before cardholder registration.');
     const profile=decryptProfile(stored[0],env);
     const identityId=stored[0].identity_verification_id;
     const approved=await db.rows('identity_verifications','id=eq.'+encodeURIComponent(identityId)+'&user_id=eq.'+encodeURIComponent(user)+'&status=eq.approved&select=id,document_type,document_front_path,document_back_path&limit=1',null,true);
     const evidence=approved?.[0];if(!evidence||!['td_passport','td_national_id'].includes(evidence.document_type))throw new ApiError(409,'The saved KYC profile is not linked to approved identity documents.');
+    if(current&&['verified','in_review'].includes(current.status)){
+      if(existing.identity_consent_reference!==evidence.id)throw new ApiError(409,'Your updated FAMIPAY identity is approved, but Monerails does not currently provide an endpoint to update an existing verified cardholder. New card issuance is blocked until the issuer updates this record.');
+      return res.set('Cache-Control','no-store').json({cardholder:current,sandbox:true});
+    }
     const stable=crypto.createHash('sha256').update(user+':'+evidence.id).digest('hex');
-    const consentAt=existing?.identity_consent_at||new Date().toISOString(),consentRef=existing?.identity_consent_reference||evidence.id;
+    const consentAt=existing?.identity_consent_reference===evidence.id?existing.identity_consent_at:new Date().toISOString(),consentRef=evidence.id;
     const save=h=>db.rpc('famipay_card_store_cardholder',{p_customer:user,p_provider:h.id,p_status:h.status,p_provider_status:h.status,p_consent_at:consentAt,p_consent_reference:consentRef,p_metadata:{}},null,true);
     const first_name=profile.given_names.trim().split(/\\s+/).slice(0,5).join(' ');
     const last_name=profile.surname;
@@ -160,37 +166,38 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     const id_number=profile.document_number,place_of_birth=profile.place_of_birth;
     const address={line1:profile.residential_address,city:profile.city,state:profile.region};
     if(profile.postal_code)address.postal_code=profile.postal_code;
+    const read=async(path,side)=>{
+      if(path!==user+'/'+evidence.id+'/'+side+'.jpg')throw new ApiError(409,'Approved document path is invalid.');
+      const response=await fetchImpl(db.url+'/storage/v1/object/authenticated/famipay-identity-documents/'+path.split('/').map(encodeURIComponent).join('/'),{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_ROLE_KEY},signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw new ApiError(503,'Approved document could not be retrieved.');
+      const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>4*1024*1024||bytes.length<3||bytes[0]!==255||bytes[1]!==216)throw new ApiError(409,'Issuer requires a valid JPEG document under 4 MB.');
+      let dimensions=null;
+      for(let i=2;i+4<bytes.length;){
+        if(bytes[i++]!==255)break;
+        while(bytes[i]===255)i++;
+        const marker=bytes[i++];
+        if(marker===0xda||marker===0xd9)break;
+        if(marker===0x01||(marker>=0xd0&&marker<=0xd7))continue;
+        if(i+2>bytes.length)break;
+        const length=bytes.readUInt16BE(i);
+        if(length<2||i+length>bytes.length)break;
+        if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)&&length>=8){dimensions={height:bytes.readUInt16BE(i+3),width:bytes.readUInt16BE(i+5)};break;}
+        i+=length;
+      }
+      console.info('Issuer document preflight',{side,bytes:bytes.length,width:dimensions?.width||0,height:dimensions?.height||0});
+      if(!dimensions||Math.max(dimensions.width,dimensions.height)<600||Math.min(dimensions.width,dimensions.height)<400)throw new ApiError(409,'Approved '+side+' document photo is unreadable or below 600 × 400 pixels. A higher-resolution original is required.','documents.'+side);
+      return 'data:image/jpeg;base64,'+bytes.toString('base64');
+    };
+    // Always send the latest approved evidence. Monerails explicitly allows a
+    // rejected cardholder's verification submission to replace documents on file.
+    const documents={front:await read(evidence.document_front_path,'front')};
+    if(evidence.document_type==='td_national_id')documents.back=await read(evidence.document_back_path,'back');
     if(!current){
-      const read=async(path,side)=>{
-        if(path!==user+'/'+evidence.id+'/'+side+'.jpg')throw new ApiError(409,'Approved document path is invalid.');
-        const response=await fetchImpl(db.url+'/storage/v1/object/authenticated/famipay-identity-documents/'+path.split('/').map(encodeURIComponent).join('/'),{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_ROLE_KEY},signal:AbortSignal.timeout(15000)});
-        if(!response.ok)throw new ApiError(503,'Approved document could not be retrieved.');
-        const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>4*1024*1024||bytes.length<3||bytes[0]!==255||bytes[1]!==216)throw new ApiError(409,'Issuer requires a valid JPEG document under 4 MB.');
-        // Read JPEG frame dimensions without modifying approved identity evidence.
-        let dimensions=null;
-        for(let i=2;i+4<bytes.length;){
-          if(bytes[i++]!==255)break;
-          while(bytes[i]===255)i++;
-          const marker=bytes[i++];
-          if(marker===0xda||marker===0xd9)break;
-          if(marker===0x01||(marker>=0xd0&&marker<=0xd7))continue;
-          if(i+2>bytes.length)break;
-          const length=bytes.readUInt16BE(i);
-          if(length<2||i+length>bytes.length)break;
-          if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)&&length>=8){dimensions={height:bytes.readUInt16BE(i+3),width:bytes.readUInt16BE(i+5)};break;}
-          i+=length;
-        }
-        console.info('Issuer document preflight',{side,bytes:bytes.length,width:dimensions?.width||0,height:dimensions?.height||0});
-        if(!dimensions||Math.max(dimensions.width,dimensions.height)<600||Math.min(dimensions.width,dimensions.height)<400)throw new ApiError(409,'Approved '+side+' document photo is unreadable or below 600 × 400 pixels. A higher-resolution original is required.','documents.'+side);
-        return 'data:image/jpeg;base64,'+bytes.toString('base64');
-      };
-      const documents={front:await read(evidence.document_front_path,'front')};
-      if(evidence.document_type==='td_national_id')documents.back=await read(evidence.document_back_path,'back');
       current=await provider.createCardholder({first_name,last_name,email,phone,country,birth_date,id_document:evidence.document_type==='td_passport'?'passport':'national_id',documents},'holder-'+stable);
       await save(current);
     }
     const verificationKey=crypto.createHash('sha256').update(stable+':'+key(req)).digest('hex');
-    current=await provider.verifyCardholder(current.id,{id_number,birth_date,place_of_birth,address},'verify-'+verificationKey);
+    current=await provider.verifyCardholder(current.id,{id_number,birth_date,place_of_birth,address,documents},'verify-'+verificationKey);
     await save(current);
     res.status(current.status==='verified'?200:202).set('Cache-Control','no-store').json({cardholder:current,sandbox:true});
   }));
@@ -208,6 +215,8 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     stage='issuer_verification';
     const current=await provider.getCardholder(holder.provider_cardholder_id);
     if(current.status!=='verified')throw new ApiError(409,'Card issuer verification is not complete.');
+    const latestApproved=await db.rows('identity_verifications','user_id=eq.'+encodeURIComponent(req.user.id)+'&status=eq.approved&select=id&order=reviewed_at.desc&limit=1',null,true);
+    if(!latestApproved?.[0]||holder.identity_consent_reference!==latestApproved[0].id)throw new ApiError(409,'Your identity information changed after card-issuer verification. The issuer must update and reverify your cardholder record before a new card can be issued.');
     stage='request_validation';
     const network=req.body?.network;
     if(!['visa','mastercard'].includes(network))throw new ApiError(400,'Choose a supported card network.');

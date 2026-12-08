@@ -133,8 +133,8 @@ function mountKycCardholderProfileRoutes(app, { env = process.env, db } = {}) {
   router.use('/api/identity-verifications/cardholder-profile', authenticated);
   router.get('/api/identity-verifications/cardholder-profile', async (req, res, next) => {
     try {
-      const status = await db.rpc('famipay_identity_status', { p_user: req.user.id }, null, true);
-      if (status !== 'verified') throw new ApiError(409, 'Approved identity verification is required.');
+      const history = await db.rows('identity_verifications', `user_id=eq.${encodeURIComponent(req.user.id)}&select=id,status&order=created_at.desc&limit=1`, null, true);
+      if (!history?.length) throw new ApiError(404, 'Identity information is not available.');
       const rows = await db.rows('famipay_kyc_cardholder_profiles', `customer_id=eq.${encodeURIComponent(req.user.id)}&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1`, null, true);
       if (!rows?.length) throw new ApiError(404, 'Verified cardholder information is not available.');
       res.set('Cache-Control', 'no-store').json({ profile: decryptProfile(rows[0], env), identity_verification_id: rows[0].identity_verification_id });
@@ -151,6 +151,13 @@ function mountKycCardholderProfileRoutes(app, { env = process.env, db } = {}) {
       if (!verification || !['draft', 'submitted'].includes(verification.status)) throw new ApiError(409, 'The identity verification is not available for update.');
       if (verification.document_type !== profile.document_type) throw new ApiError(409, 'The document type does not match the identity application.');
       const sealed = encryptProfile(profile, env);
+      // Immutable per-verification snapshot preserves every previously reviewed profile.
+      await db.call('/rest/v1/famipay_kyc_profile_revisions?on_conflict=verification_id', {
+        method: 'POST', service: true,
+        body: { verification_id: verification.id, customer_id: req.user.id, encrypted_profile: sealed.ciphertext, nonce: sealed.nonce, auth_tag: sealed.tag, key_version: 1 },
+        extraHeaders: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      });
+      // Keep the current-profile projection for existing cardholder integration.
       await db.call('/rest/v1/famipay_kyc_cardholder_profiles?on_conflict=customer_id', {
         method: 'POST', service: true,
         body: { customer_id: req.user.id, identity_verification_id: verification.id, encrypted_profile: sealed.ciphertext, nonce: sealed.nonce, auth_tag: sealed.tag, key_version: 1, updated_at: new Date().toISOString() },

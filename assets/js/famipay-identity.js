@@ -161,7 +161,7 @@
         const error=e=>notify(e?.message||'Please try again.','error');
         const photo=(name)=>{const img=document.createElement('img');img.src=URL.createObjectURL(photos.get(name));urls.add(img.src);img.alt=translate(label(name));return img;};
         const go=n=>{if(busy||disposed)return;step=n;mode='camera';draw();panel.scrollTop=0;};
-        async function load(){statusView=true;heading('',null);const loading=element('div');loading.style.cssText='min-height:300px;display:grid;align-content:center;justify-items:center;gap:16px';const spin=element('span',null,'fp-idv-spinner');spin.style.cssText='width:40px;height:40px;color:#087d48;margin:0';spin.setAttribute('aria-hidden','true');loading.setAttribute('role','status');loading.append(spin,element('p',translate('Checking your verification status…')));panel.append(loading);footer();try{const rows=await api('/identity-verifications');if(disposed)return;const latest=rows?.[0];if(['approved','submitted','rejected'].includes(latest?.status)){step=5;heading('',null);const approved=latest.status==='approved',rejected=latest.status==='rejected';const card=element('div');card.style.cssText='border:1px solid #e0e7e3;border-radius:18px;padding:24px 18px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;margin:16px 0';const mark=element('div');mark.style.cssText='width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:'+(rejected?'#b93b35':'#087d48')+';color:white';mark.innerHTML='<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+(rejected?'M6 6l12 12M18 6L6 18':'M5 12l4 4L19 6')+'"/></svg>';const title=element('h2',translate(approved?'Identity verified':rejected?'Verification unsuccessful':'Verification submitted'));title.style.cssText='margin:0;font-size:24px;text-align:center';const desc=element('p',translate(approved?'Your identity has been successfully verified.':rejected?'Your documents could not be approved. Please review the reason and try again.':'Our team aims to review your documents within 24 hours.'));desc.style.cssText='margin:0;text-align:center';const badge=element('span',translate(approved?'Verified':rejected?'Rejected':'Pending review'));badge.style.cssText='padding:6px 12px;border-radius:20px;font-size:13px;background:'+(approved?'#e4f5ea':rejected?'#fff0ef':'#fff3df')+';color:'+(approved?'#087d48':rejected?'#b93b35':'#936016');card.append(mark,title,desc,badge);if(rejected&&latest.review_note)card.append(element('p',latest.review_note));const home=()=>{window.location.hash='home';};const primary=action(rejected?'Try again':'Back to home',rejected?()=>{statusView=false;step=0;draw();}:home);primary.style.width='100%';card.append(primary);panel.append(card,action('Refresh status',load,true));footer();return;}statusView=false;step=0;draw();}catch(e){if(!disposed){loading.remove();error(e);panel.append(action('Retry',load));}}}
+        async function load(){statusView=true;heading('',null);const loading=element('div');loading.style.cssText='min-height:300px;display:grid;align-content:center;justify-items:center;gap:16px';const spin=element('span',null,'fp-idv-spinner');spin.style.cssText='width:40px;height:40px;color:#087d48;margin:0';spin.setAttribute('aria-hidden','true');loading.setAttribute('role','status');loading.append(spin,element('p',translate('Checking your verification status…')));panel.append(loading);footer();try{const rows=await api('/identity-verifications');if(disposed)return;const latest=rows?.[0];if(['approved','submitted','rejected','changes_requested'].includes(latest?.status)){step=5;heading('',null);const approved=latest.status==='approved',rejected=latest.status==='rejected',requested=latest.status==='changes_requested';const card=element('div');card.style.cssText='border:1px solid #e0e7e3;border-radius:18px;padding:24px 18px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;margin:16px 0';const mark=element('div');mark.style.cssText='width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:'+(rejected?'#b93b35':requested?'#a66b12':'#087d48')+';color:white';mark.innerHTML='<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+(rejected?'M6 6l12 12M18 6L6 18':requested?'M12 8v4m0 4h.01':'M5 12l4 4L19 6')+'"/></svg>';const title=element('h2',translate(approved?'Identity verified':requested?'Update your identity information':rejected?'Verification unsuccessful':'Verification submitted'));title.style.cssText='margin:0;font-size:24px;text-align:center';const desc=element('p',translate(approved?'Your identity has been successfully verified. You can edit your information at any time.':requested?'Our team needs corrections before your identity can be verified again.':rejected?'Your documents could not be approved. Review the reason and update your information.':'Our team aims to review your documents within 24 hours.'));desc.style.cssText='margin:0;text-align:center';const badge=element('span',translate(approved?'Verified':requested?'Update required':rejected?'Rejected':'Pending review'));badge.style.cssText='padding:6px 12px;border-radius:20px;font-size:13px;background:'+(approved?'#e4f5ea':rejected?'#fff0ef':requested?'#fff3df':'#fff3df')+';color:'+(approved?'#087d48':rejected?'#b93b35':'#936016');card.append(mark,title,desc,badge);if((rejected||requested)&&latest.review_note)card.append(element('p',latest.review_note));if(requested&&Array.isArray(latest.requested_fields)&&latest.requested_fields.length)card.append(element('p',translate('Please correct: ')+latest.requested_fields.map(x=>translate(x.replaceAll('_',' '))).join(', ')));const home=()=>{window.location.hash='home';};const primary=action(approved?'Back to home':'Try again',approved?home:()=>{statusView=false;step=0;draw();});primary.style.width='100%';card.append(primary);if(approved||requested||rejected){const edit=action('Edit KYC Information',async()=>{try{type=latest.document_type||type;const saved=await api('/identity-verifications/cardholder-profile');const p=saved?.profile||{};extracted={surname:p.surname||'',given:p.given_names||'',number:p.document_number||'',nationality:p.nationality||'TD',birth:p.date_of_birth||'',sex:p.sex||'',expiry:p.document_expiry_date||'',residence_country:p.country_of_residence||'TD',place_birth:p.place_of_birth||'',issuer_country:p.document_issuing_country||'TD',address:p.residential_address||'',city:p.city||'',region:p.region||'',postal:p.postal_code||'',email:p.email||window.Famina?.user?.email||'',phone:p.phone||window.Famina?.user?.phone||''};statusView=false;step=0;draw();}catch(e){error(e);}});edit.style.width='100%';card.append(edit);}panel.append(card,action('Refresh status',load,true));footer();return;}statusView=false;step=0;draw();}catch(e){if(!disposed){loading.remove();error(e);panel.append(action('Retry',load));}}}
         function cropUpload(source,name,current){
           const layer=document.createElement('div');layer.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#101513;color:white;display:flex;flex-direction:column;padding:16px;gap:16px;overflow:auto';
           const header=document.createElement('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between';
@@ -232,11 +232,11 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
             if(disposed)return;panel.replaceChildren();
             panel.append(element('h2',translate('Identity verification')),element('small',translate('Admin dashboard')));
             const stats=element('div',null,'review-stats');
-            [['Pending review',items.filter(x=>x.status==='submitted').length,'M12 8v4l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'],['Over 24 hours',items.filter(x=>x.status==='submitted'&&Date.now()-Date.parse(x.submitted_at)>86400000).length,'M12 3 2 21h20L12 3ZM12 9v4m0 4h.01'],['Approved',items.filter(x=>x.status==='approved').length,'M5 3h14v18H5zM8 8h8m-8 4h8'],['Rejected',items.filter(x=>x.status==='rejected').length,'M3 5h18v14H3zM6 15h5m3-5h4m-4 4h4']].forEach(([label,n,path])=>{const stat=element('div',null,'review-stat');stat.append(icon(path),element('small',translate(label)),element('strong',String(n)));stats.append(stat);});panel.append(stats);
-            if(selected){const back=button('Back to applications','fp-idv-secondary',()=>{selected=null;draw();});panel.append(back);if(selected.status==='submitted'){renderReviewItem(panel,selected,()=>{selected=null;load();});}else{panel.append(element('h3',translate(selected.status==='approved'?'Approved':'Rejected')),element('p',String(selected.user_id||'')),element('p',selected.reviewed_at?new Date(selected.reviewed_at).toLocaleString():''),element('p',String(selected.review_note||'')));}return;}
-            const toolbar=element('div',null,'review-toolbar'),search=document.createElement('input');search.type='search';search.placeholder=translate('Search applications');search.value=query;search.setAttribute('aria-label',search.placeholder);const reload=button('Refresh','fp-idv-secondary',load);const tabs=element('div',null,'review-toolbar');for(const [value,label] of [['submitted','Pending'],['approved','Approved'],['rejected','Rejected'],['all','All applications']]){const tab=button(label,'fp-idv-secondary',()=>{filter=value;draw();});tab.setAttribute('aria-pressed',String(filter===value));if(filter===value)tab.style.cssText='background:#087d48;color:white';tabs.append(tab);}tabs.style.flexWrap='wrap';panel.append(tabs);toolbar.append(search,reload);panel.append(element('h3',translate('Applications')),element('small',translate('Review within 24 hours')),toolbar);
+            [['Pending review',items.filter(x=>x.status==='submitted').length,'M12 8v4l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'],['Over 24 hours',items.filter(x=>x.status==='submitted'&&Date.now()-Date.parse(x.submitted_at)>86400000).length,'M12 3 2 21h20L12 3ZM12 9v4m0 4h.01'],['Approved',items.filter(x=>x.status==='approved').length,'M5 3h14v18H5zM8 8h8m-8 4h8'],['Rejected',items.filter(x=>x.status==='rejected').length,'M3 5h18v14H3zM6 15h5m3-5h4m-4 4h4'],['Updates requested',items.filter(x=>x.status==='changes_requested').length,'M12 8v4m0 4h.01M4 5h16v14H4z']].forEach(([label,n,path])=>{const stat=element('div',null,'review-stat');stat.append(icon(path),element('small',translate(label)),element('strong',String(n)));stats.append(stat);});panel.append(stats);
+            if(selected){const back=button('Back to applications','fp-idv-secondary',()=>{selected=null;draw();});panel.append(back);renderReviewItem(panel,selected,()=>{selected=null;load();});return;}
+            const toolbar=element('div',null,'review-toolbar'),search=document.createElement('input');search.type='search';search.placeholder=translate('Search applications');search.value=query;search.setAttribute('aria-label',search.placeholder);const reload=button('Refresh','fp-idv-secondary',load);const tabs=element('div',null,'review-toolbar');for(const [value,label] of [['submitted','Pending'],['changes_requested','Updates requested'],['approved','Approved'],['rejected','Rejected'],['all','All applications']]){const tab=button(label,'fp-idv-secondary',()=>{filter=value;draw();});tab.setAttribute('aria-pressed',String(filter===value));if(filter===value)tab.style.cssText='background:#087d48;color:white';tabs.append(tab);}tabs.style.flexWrap='wrap';panel.append(tabs);toolbar.append(search,reload);panel.append(element('h3',translate('Applications')),element('small',translate('Review within 24 hours')),toolbar);
             const list=element('div');panel.append(list);
-            function rows(){list.replaceChildren();const matches=items.filter(x=>(filter==='all'||x.status===filter)&&[x.id,x.user_id,x.document_type,translate(x.document_type==='td_passport'?'Chad passport':'Chad national identity card')].join(' ').toLowerCase().includes(query.toLowerCase()));if(!matches.length){statusBox(list,items.length?'No matching applications':'There are no submissions awaiting review.');return;}for(const item of matches){const row=element('article',null,'review-row'),meta=element('div',null,'review-meta');meta.append(element('strong',translate(item.document_type==='td_passport'?'Chad passport':'Chad national identity card')),element('small',String(item.user_id||'')),element('small',item.submitted_at?new Date(item.submitted_at).toLocaleString():''));row.append(icon('M3 5h18v14H3zM6 15h5m3-5h4m-4 4h4'),meta,element('span',translate(item.status==='approved'?'Approved':item.status==='rejected'?'Rejected':'Pending'),'review-pill'),button('Review','fp-idv-secondary',()=>{selected=item;draw();}));list.append(row);}}
+            function rows(){list.replaceChildren();const matches=items.filter(x=>(filter==='all'||x.status===filter)&&[x.id,x.user_id,x.document_type,translate(x.document_type==='td_passport'?'Chad passport':'Chad national identity card')].join(' ').toLowerCase().includes(query.toLowerCase()));if(!matches.length){statusBox(list,items.length?'No matching applications':'There are no submissions awaiting review.');return;}for(const item of matches){const row=element('article',null,'review-row'),meta=element('div',null,'review-meta');meta.append(element('strong',translate(item.document_type==='td_passport'?'Chad passport':'Chad national identity card')),element('small',String(item.user_id||'')),element('small',item.submitted_at?new Date(item.submitted_at).toLocaleString():''));row.append(icon('M3 5h18v14H3zM6 15h5m3-5h4m-4 4h4'),meta,element('span',translate(item.status==='approved'?'Approved':item.status==='rejected'?'Rejected':item.status==='changes_requested'?'Update required':'Pending'),'review-pill'),button('Review','fp-idv-secondary',()=>{selected=item;draw();}));list.append(row);}}
             search.oninput=()=>{query=search.value;rows();};rows();
         }
         async function load(){if(disposed)return;panel.replaceChildren();statusBox(panel,'Loading verification queue…');try{const result=await window.Famina.api('/admin/identity-verifications',{background:true});if(disposed)return;if(!Array.isArray(result))throw Error('Invalid review queue');items=result;draw();}catch(e){if(disposed)return;panel.replaceChildren();statusBox(panel,e.message||'Review queue could not be loaded.','error');panel.append(button('Try again','fp-idv-secondary',load));notify(e.message||'Review queue could not be loaded.');}}
@@ -253,12 +253,14 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
         );
 
         const images = element('div', null, 'fp-idv-review-images');
+        const personal = element('section', null, 'fp-idv-personal-details'); personal.append(element('h4', translate('Customer information')));
+        const history = element('section', null, 'fp-idv-history'); history.append(element('h4', translate('Verification history')));
         const controls = element('div', null, 'fp-idv-review-controls');
         const status = statusBox(card, 'Documents are only shown to authorized reviewers.');
         let evidenceReady = false;
         const view = button('View protected documents', 'fp-idv-secondary', async () => {
             view.disabled = true;
-            evidenceReady = false; approve.disabled = true; reject.disabled = true;
+            evidenceReady = false; approve.disabled = true; reject.disabled = true; requestUpdate.disabled = true;
             const pendingImages = [];
             try {
                 const docs = await window.Famina.api(`/admin/identity-verifications/${encodeURIComponent(item.id)}/documents`, {background: true});
@@ -284,7 +286,9 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 evidenceReady = Boolean(docs.front && docs.liveness?.face && (item.document_type !== 'td_national_id' || docs.back) && loaded.length && loaded.every(Boolean));
                 if (!evidenceReady) { images.replaceChildren(); throw Error('Documents could not be opened.'); }
                 status.remove();
+                reject.disabled = false;
                 approve.disabled = false;
+                requestUpdate.disabled = false;
                 notify('Documents loaded successfully.', 'success');
             } catch (error) {
                 view.disabled = false;
@@ -292,26 +296,37 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 status.className = 'fp-idv-status error';
                 status.textContent = translate(error.message || 'Documents could not be opened.');
                 notify(error.message || 'Documents could not be opened.');
-            } finally { reject.disabled = false; }
+            } finally { if (!evidenceReady) reject.disabled = true; }
         });
         const rejectReason = document.createElement('textarea');
         rejectReason.maxLength = 1000;
-        rejectReason.placeholder = translate('Reason for rejection');
+        rejectReason.placeholder = translate('Reason for rejection or correction instructions');
         rejectReason.setAttribute('aria-label', translate('Reason for rejection'));
         const reject = button('Reject', 'fp-idv-danger', async () => decide('rejected'));
         const approve = button('Approve', 'fp-idv-primary', async () => decide('approved'));
-        approve.disabled = !images.children.length;
+        reject.disabled = true;
+        approve.disabled = true;
         controls.append(rejectReason, reject, approve);
-        card.append(view, images, controls);
-        parent.append(card);
+        const requestedFields = ['surname','given_names','date_of_birth','sex','nationality','country_of_residence','place_of_birth','document_type','document_number','document_issuing_country','document_expiry_date','residential_address','city','region','postal_code','email','phone'];
+        const fieldPicker = element('fieldset', null, 'fp-idv-correction-fields'); fieldPicker.append(element('legend', translate('Select exactly which information needs correction')));
+        const selectedFields = new Set(Array.isArray(item.requested_fields) ? item.requested_fields : []);
+        for (const name of requestedFields) { const label=element('label',translate(name.replaceAll('_',' '))); const check=document.createElement('input'); check.type='checkbox'; check.value=name; check.checked=selectedFields.has(name); label.prepend(check); fieldPicker.append(label); }
+        const requestUpdate = button('Request Update', 'fp-idv-secondary', async () => decide('changes_requested')); requestUpdate.disabled=true;
+        controls.append(fieldPicker,requestUpdate);
+        card.append(view, images, personal, history, controls); parent.append(card);
+        window.Famina.api('/admin/identity-verifications/'+encodeURIComponent(item.id)+'/details',{background:true}).then(details=>{
+            if(!card.isConnected)return; const p=details.personal_information||{};
+            for(const key of requestedFields){if(p[key]!==undefined&&p[key]!==null&&String(p[key])!=='')personal.append(element('p',translate(key.replaceAll('_',' '))+': '+String(p[key])));}
+            if(!personal.querySelector('p'))personal.append(element('p',translate('No saved personal profile is linked to this verification.')));
+            (details.history||[]).forEach(event=>history.append(element('p',new Date(event.created_at).toLocaleString()+' · '+translate(event.event.replaceAll('_',' '))+(event.detail?.note?' — '+event.detail.note:''))));
+            if(!(details.history||[]).length)history.append(element('p',translate('No review history available.')));
+        }).catch(error=>{if(card.isConnected)status.textContent=translate(error.message||'Customer details could not be loaded.');});
 
         async function decide(decision) {
             const note = rejectReason.value.trim();
-            if (decision === 'rejected' && !note) {
-                notify('Add a reason before rejecting this submission.');
-                rejectReason.focus();
-                return;
-            }
+            const fields=[...fieldPicker.querySelectorAll('input:checked')].map(input=>input.value);
+            if (['rejected','changes_requested'].includes(decision) && !note) { notify(decision==='changes_requested'?'Write clear correction instructions before requesting an update.':'Add a reason before rejecting this submission.'); rejectReason.focus(); return; }
+            if (decision==='changes_requested' && !fields.length) { notify('Select at least one field that needs correction.'); fieldPicker.focus(); return; }
             reject.disabled = true;
             approve.disabled = true;
             view.disabled = true;
@@ -319,13 +334,14 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 await window.Famina.api(`/admin/identity-verifications/${encodeURIComponent(item.id)}/review`, {
                     method: 'POST',
                     background: true,
-                    body: {decision, note},
+                    body: {decision, note, requested_fields: decision==='changes_requested'?fields:[]},
                 });
                 notify(decision === 'approved' ? 'Identity verification approved.' : 'Identity verification rejected.', 'success');
                 refresh();
             } catch (error) {
                 reject.disabled = false;
                 approve.disabled = !evidenceReady;
+                requestUpdate.disabled = !evidenceReady;
                 view.disabled = false;
                 notify(error.message || 'Review decision could not be saved.');
             }

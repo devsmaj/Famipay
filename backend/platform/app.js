@@ -713,11 +713,13 @@ function createApp({
   app.post("/api/notifications/devices", run(async (req, res) => {
     const token = req.body?.token;
     const platform = req.body?.platform;
+    const localeInput = typeof req.body?.locale === "string" ? req.body.locale.toLowerCase().split("-")[0] : "en";
+    const locale = ["en","fr","ar"].includes(localeInput) ? localeInput : "en";
     if (typeof token !== "string" || token.length < 40 || token.length > 4096 || !["android","web"].includes(platform))
       throw new ApiError(400, "Invalid push device registration.");
     await db.call("/rest/v1/notification_devices?on_conflict=fcm_token", {
       method: "POST", service: true,
-      body: { customer_id: req.user.id, fcm_token: token, platform, updated_at: new Date().toISOString(), last_seen_at: new Date().toISOString() },
+      body: { customer_id: req.user.id, fcm_token: token, platform, locale, updated_at: new Date().toISOString(), last_seen_at: new Date().toISOString() },
       extraHeaders: { Prefer: "resolution=merge-duplicates,return=minimal" },
     });
     res.status(201).json({ ok: true });
@@ -818,7 +820,7 @@ function createApp({
       res.json(
         await db.rows(
           "identity_verifications",
-          `user_id=eq.${uuid(req.user.id)}&select=id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note&order=created_at.desc&limit=10`,
+          `user_id=eq.${uuid(req.user.id)}&select=id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note,requested_fields,correction_note,created_at&order=created_at.desc&limit=100`,
           req.token,
         ),
       ),
@@ -1706,7 +1708,7 @@ function createApp({
       res.json(
         await db.rows(
           "identity_verifications",
-          "status=in.(submitted,approved,rejected)&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,review_note,reviewed_at&order=submitted_at.desc&limit=100",
+          "status=in.(submitted,approved,rejected,changes_requested)&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,review_note,reviewed_at,requested_fields,correction_note,created_at&order=created_at.desc&limit=500",
           req.token,
         ),
       ),
@@ -1719,20 +1721,33 @@ function createApp({
       const id = uuid(req.params.id);
       const rows = await db.rows(
         "identity_verifications",
-        `id=eq.${id}&select=id,user_id,document_front_path,document_back_path,liveness_paths,status`,
+        `id=eq.${id}&select=id,user_id,document_type,document_front_path,document_back_path,liveness_paths,status,submitted_at,reviewed_at,review_note,provider_status,requested_fields,correction_note`,
         req.token,
       );
       const verification = rows[0];
-      if (!verification || !["submitted", "approved", "rejected"].includes(verification.status))
+      if (!verification || !["submitted", "approved", "rejected", "changes_requested"].includes(verification.status))
         throw new ApiError(404, "Verification documents not found.");
       const prefix = `${verification.user_id}/${verification.id}/`;
       const paths = [verification.document_front_path, verification.document_back_path, ...(verification.liveness_paths || [])].filter(Boolean);
       if (paths.length < 2 || paths.some(path => typeof path !== "string" || !path.startsWith(prefix))) throw new ApiError(503,"Verification documents are unavailable.");
       const urls = await Promise.all(paths.map(path => identitySignedUrl(path,300)));
       const docs = Object.fromEntries(paths.map((path,i)=>[path.slice(prefix.length),urls[i]]));
-      res.set("Cache-Control","no-store").json({front:docs["front.jpg"],back:docs["back.jpg"],liveness:{face:docs["face.jpg"]}});
+      res.set("Cache-Control","no-store").json({front:docs["front.jpg"],back:docs["back.jpg"],liveness:{face:docs["face.jpg"],blink:docs["blink.jpg"],turn_left:docs["turn-left.jpg"],turn_right:docs["turn-right.jpg"]}});
     }),
   );
+  app.get("/api/admin/identity-verifications/:id/details", role("admin"), run(async (req, res) => {
+    const id = uuid(req.params.id);
+    const rows = await db.rows("identity_verifications", `id=eq.${id}&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note,requested_fields,correction_note,created_at,updated_at`, null, true);
+    const verification = rows[0];
+    if (!verification) throw new ApiError(404, "Verification record not found.");
+    const [audit, revisions] = await Promise.all([
+      db.rows("identity_verification_audit", `verification_id=eq.${id}&select=id,actor_id,event,detail,created_at&order=created_at.asc&limit=200`, null, true),
+      db.rows("famipay_kyc_profile_revisions", `verification_id=eq.${id}&customer_id=eq.${encodeURIComponent(verification.user_id)}&select=encrypted_profile,nonce,auth_tag,verification_id&limit=1`, null, true),
+    ]);
+    let personalInformation = null;
+    if (revisions?.[0]) personalInformation = require("./kyc-cardholder-profile").decryptProfile({ ...revisions[0], identity_verification_id: revisions[0].verification_id }, env);
+    res.set("Cache-Control", "no-store").json({ verification, personal_information: personalInformation, history: audit || [] });
+  }));
   app.post(
     "/api/admin/identity-verifications/:id/review",
     role("admin"),
@@ -1740,22 +1755,37 @@ function createApp({
       const decision = req.body.decision;
       const note = req.body.note;
       if (
-        !["approved", "rejected"].includes(decision) ||
-        (decision === "rejected" && (typeof note !== "string" || !note.trim())) ||
-        (note !== undefined && (typeof note !== "string" || note.length > 1000))
+        !["approved", "rejected", "changes_requested"].includes(decision) ||
+        (["rejected", "changes_requested"].includes(decision) && (typeof note !== "string" || !note.trim())) ||
+        (note !== undefined && (typeof note !== "string" || note.length > 1000)) ||
+        (decision === "changes_requested" && (!Array.isArray(req.body.requested_fields) || !req.body.requested_fields.length || req.body.requested_fields.length > 30 || req.body.requested_fields.some(field => typeof field !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(field))))
       )
         throw new ApiError(400, "Choose a decision and provide a reason when rejecting.");
-      res.json(
-        await db.rpc(
-          "identity_review",
-          {
-            p_verification_id: uuid(req.params.id),
-            p_decision: decision,
-            p_note: note?.trim() || null,
-          },
-          req.token,
-        ),
+      const verificationId = uuid(req.params.id);
+      const result = await db.rpc(
+        "identity_review",
+        {
+          p_verification_id: verificationId,
+          p_decision: decision,
+          p_note: note?.trim() || null,
+          p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
+        },
+        req.token,
       );
+      if (decision === "changes_requested") {
+        try {
+          await notificationService.create({
+            customerId: result.user_id || (await db.rows("identity_verifications", `id=eq.${verificationId}&select=user_id&limit=1`, null, true))[0]?.user_id,
+            category: "account",
+            eventType: "identity_update_requested",
+            translationKey: "notifications.identity.update_requested",
+            params: { correction_message: note.trim(), requested_fields: req.body.requested_fields.join(", "), action: "edit_kyc" },
+            relatedReference: verificationId,
+            dedupeKey: "identity-update:" + verificationId + ":" + crypto.randomUUID(),
+          });
+        } catch (error) { console.warn("KYC correction notification delivery failed", { status: Number(error?.status) || 500 }); }
+      }
+      res.set("Cache-Control", "no-store").json(result);
     }),
   );
   app.get("/api/admin/seasonal-icons", role("admin"), run(async (req, res) => {

@@ -42,3 +42,29 @@ test('deduplicated notifications do not send twice and provider failures do not 
     assert.equal(await service.create(event), null);
     assert.equal(attempts, 1);
 });
+
+
+test('KYC correction push copy is localized for English, French and Arabic customers', () => {
+    const notification = {event_type:'identity_update_requested',params:{requested_fields:'surname, document_number',correction_message:'Please use the exact name shown on your passport.'}};
+    const en = notificationCopy(notification, 'en');
+    const fr = notificationCopy(notification, 'fr');
+    const ar = notificationCopy(notification, 'ar');
+    assert.equal(en.title, 'KYC update required');
+    assert.match(en.body, /Correct: surname, document number/);
+    assert.equal(fr.title, 'Mise à jour KYC requise');
+    assert.match(fr.body, /nom de famille, numéro du document/);
+    assert.match(fr.body, /Please use the exact name/);
+    assert.equal(ar.title, 'تحديث بيانات التحقق مطلوب');
+    assert.match(ar.body, /اسم العائلة, رقم الوثيقة/);
+});
+
+test('Android KYC push is grouped by the saved language of each device', async () => {
+    const messages=[];
+    const db={call:async()=>[{fcm_token:'en-token',locale:'en'},{fcm_token:'fr-token',locale:'fr'},{fcm_token:'ar-token',locale:'ar'}]};
+    const messaging={sendEachForMulticast:async message=>{messages.push(message);return {responses:message.tokens.map(()=>({success:true}))};}};
+    await createAndroidPush(db,{messaging})(customerId,{id:'n',event_type:'identity_update_requested',params:{requested_fields:'surname',correction_message:'Correct the name.'}});
+    assert.equal(messages.length,3);
+    assert.equal(messages.find(x=>x.tokens[0]==='en-token').android.notification.title,'KYC update required');
+    assert.equal(messages.find(x=>x.tokens[0]==='fr-token').android.notification.title,'Mise à jour KYC requise');
+    assert.equal(messages.find(x=>x.tokens[0]==='ar-token').android.notification.title,'تحديث بيانات التحقق مطلوب');
+});

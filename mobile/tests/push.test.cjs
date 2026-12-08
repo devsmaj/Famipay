@@ -28,7 +28,7 @@ test('notification permission denial does not retrieve or register a token', asy
 });
 test('Android registers tokens under the authenticated account and removes them before sign out', async () => {
     const {window, calls, listeners} = await fixture();
-    assert.deepEqual(calls.find(call => call[0] === 'api').slice(1), ['/notifications/devices', {method:'POST', body:{token:'device-token', platform:'android'}, background:true}]);
+    assert.deepEqual(calls.find(call => call[0] === 'api').slice(1), ['/notifications/devices', {method:'POST', body:{token:'device-token', platform:'android', locale:'en'}, background:true}]);
     await listeners.tokenReceived({token:'refreshed-token'});
     await window.Famina.client.auth.signOut();
     const remove = calls.findIndex(call => call[0] === 'api' && call[2].method === 'DELETE');

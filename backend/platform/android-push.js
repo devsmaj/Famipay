@@ -9,6 +9,7 @@ const EVENT_COPY = {
   identity_submitted: ['Identity verification submitted', 'Your identity verification is awaiting review.'],
   identity_verified: ['Identity verified', 'Your identity verification was approved.'],
   identity_rejected: ['Identity verification rejected', 'Your identity verification was not approved. Open FAMIPAY to review the result.'],
+  identity_update_requested: ['KYC update required', 'Your identity information needs correction. Open FAMIPAY and use Edit KYC Information to resubmit it.'],
   payment_request_created: ['Payment request created', 'Your payment request is ready to share.'],
   payment_request_cancelled: ['Payment request cancelled', 'Your payment request was cancelled.'],
   successful_login: ['New account login', 'A new login was detected on your account.'],
@@ -55,19 +56,42 @@ function safeParam(value) {
   return '';
 }
 
-function notificationCopy(notification = {}) {
+function notificationCopy(notification = {}, locale = 'en') {
   const event = String(notification.event_type || '').slice(0, 80);
-  const [title, defaultBody] = EVENT_COPY[event] || ['FAMIPAY account update', 'Your FAMIPAY account has a new update.'];
+  const language = ['fr','ar'].includes(String(locale || 'en').toLowerCase().split('-')[0]) ? String(locale).toLowerCase().split('-')[0] : 'en';
+  let [title, defaultBody] = EVENT_COPY[event] || ['FAMIPAY account update', 'Your FAMIPAY account has a new update.'];
   const params = notification.params && typeof notification.params === 'object' ? notification.params : {};
   const amount = safeParam(params.amount);
   const currency = safeParam(params.currency || 'XAF');
   const counterparty = safeParam(params.counterparty_name);
   const reference = safeParam(params.reference || notification.related_reference);
   let body;
-  if (event === 'transfer_sent' && amount) {
+  if (event === 'identity_update_requested') {
+    const correction = typeof params.correction_message === 'string' ? params.correction_message.replace(/[\r\n\u0000-\u001f]/g, ' ').slice(0, 220) : '';
+    const fieldNames = typeof params.requested_fields === 'string' ? params.requested_fields.split(',').map(value => value.trim()).filter(Boolean) : [];
+    const labels = {
+      en: {surname:'surname',given_names:'given names',date_of_birth:'date of birth',sex:'sex',nationality:'nationality',country_of_residence:'country of residence',place_of_birth:'place of birth',document_type:'document type',document_number:'document number',document_issuing_country:'document issuing country',document_expiry_date:'document expiry date',residential_address:'residential address',city:'city',region:'region',postal_code:'postal code',email:'email',phone:'phone'},
+      fr: {surname:'nom de famille',given_names:'prénoms',date_of_birth:'date de naissance',sex:'sexe',nationality:'nationalité',country_of_residence:'pays de résidence',place_of_birth:'lieu de naissance',document_type:'type de document',document_number:'numéro du document',document_issuing_country:'pays émetteur',document_expiry_date:'date d’expiration',residential_address:'adresse',city:'ville',region:'région',postal_code:'code postal',email:'e-mail',phone:'téléphone'},
+      ar: {surname:'اسم العائلة',given_names:'الأسماء الأولى',date_of_birth:'تاريخ الميلاد',sex:'الجنس',nationality:'الجنسية',country_of_residence:'بلد الإقامة',place_of_birth:'مكان الميلاد',document_type:'نوع الوثيقة',document_number:'رقم الوثيقة',document_issuing_country:'بلد الإصدار',document_expiry_date:'تاريخ الانتهاء',residential_address:'عنوان السكن',city:'المدينة',region:'المنطقة',postal_code:'الرمز البريدي',email:'البريد الإلكتروني',phone:'الهاتف'}
+    };
+    const names = fieldNames.map(field => labels[language][field] || field).join(', ');
+    const exactFields = fieldNames.join(', ');
+    const fieldSummary = names ? names + (exactFields && exactFields !== names ? ' (field keys: ' + exactFields + ')' : '') : '';
+    const copy = {
+      en: {title:'KYC update required',intro:'Please update your KYC information.',fields:'Correct: ',instructions:' Instructions: ',fallback:' Open FAMIPAY to view the instructions.'},
+      fr: {title:'Mise à jour KYC requise',intro:'Veuillez mettre à jour vos informations KYC.',fields:'À corriger : ',instructions:' Instructions : ',fallback:' Ouvrez FAMIPAY pour consulter les instructions.'},
+      ar: {title:'تحديث بيانات التحقق مطلوب',intro:'يرجى تحديث معلومات التحقق من الهوية.',fields:'المطلوب تصحيحه: ',instructions:' التعليمات: ',fallback:' افتح FAMIPAY لعرض التعليمات.'}
+    }[language];
+    title = copy.title;
+    body = copy.intro + (fieldSummary ? ' ' + copy.fields + fieldSummary + '.' : '') + (correction ? copy.instructions + correction : copy.fallback);
+  } else if (event === 'transfer_sent' && amount) {
     body = `Your test transfer of ${amount} ${currency}${counterparty ? ` to ${counterparty}` : ''} succeeded.${reference ? ` Reference: ${reference}.` : ''}`;
   } else if (event === 'transfer_received' && amount) {
     body = `You received ${amount} ${currency}${counterparty ? ` from ${counterparty}` : ''}.${reference ? ` Reference: ${reference}.` : ''}`;
+  } else if (event === 'identity_update_requested') {
+    const correction = typeof params.correction_message === 'string' ? params.correction_message.replace(/[\r\n\u0000-\u001f]/g, ' ').slice(0, 220) : '';
+    const fields = typeof params.requested_fields === 'string' ? params.requested_fields.replace(/[^a-zA-Z0-9_, -]/g, '').slice(0, 120) : '';
+    body = 'Please update your KYC information.' + (fields ? ' Correct: ' + fields + '.' : '') + (correction ? ' Instructions: ' + correction : ' Open FAMIPAY to view the instructions.');
   } else if (event === 'identity_document_submitted') {
     body = params.document_type === 'td_passport' ? 'Your passport was submitted for identity verification.' : 'Your national identity card was submitted for verification.';
   } else if (event === 'profile_updated' && safeParam(params.changed_fields)) {
@@ -91,10 +115,17 @@ function createAndroidPush(db, { env = process.env, messaging } = {}) {
   return async (customerId, notification = {}) => {
     if (!messaging && !initFirebaseAdmin(env)) return;
     const sender = messaging || getMessaging();
-    const devices = await db.call(`/rest/v1/notification_devices?customer_id=eq.${customerId}&platform=eq.android&select=fcm_token`, { service: true });
-    const copy = notificationCopy(notification);
-    for (let offset = 0; offset < (devices || []).length; offset += 500) {
-      const tokens = devices.slice(offset, offset + 500).map(device => device.fcm_token);
+    const devices = await db.call(`/rest/v1/notification_devices?customer_id=eq.${customerId}&platform=eq.android&select=fcm_token,locale`, { service: true });
+    const groups = new Map();
+    for (const device of devices || []) {
+      const language = ['fr','ar'].includes(String(device.locale || 'en').toLowerCase().split('-')[0]) ? String(device.locale).toLowerCase().split('-')[0] : 'en';
+      if (!groups.has(language)) groups.set(language, []);
+      groups.get(language).push(device);
+    }
+    for (const [language, localizedDevices] of groups) {
+      const copy = notificationCopy(notification, language);
+      for (let offset = 0; offset < localizedDevices.length; offset += 500) {
+      const tokens = localizedDevices.slice(offset, offset + 500).map(device => device.fcm_token);
       const data = {
         screen: 'notifications', event_type: copy.event,
         notification_id: String(notification.id || ''),
@@ -116,6 +147,7 @@ function createAndroidPush(db, { env = process.env, messaging } = {}) {
         if (['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'].includes(response.error?.code)) {
           await db.call(`/rest/v1/notification_devices?customer_id=eq.${customerId}&fcm_token=eq.${encodeURIComponent(tokens[index])}`, { method: 'DELETE', service: true });
         }
+      }
       }
     }
   };
