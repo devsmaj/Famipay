@@ -53,6 +53,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  assert.equal(await page.locator('.fp-realistic-holder strong').textContent(),'Amina Hassan');
  assert.equal(await page.locator('.fp-card-tabs').count(),1);
  assert.equal(await page.locator('.fp-card-services .fp-card-service').count(),6,'virtual card shows six production card actions');
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('.fp-card-service')).some(button=>button.textContent.includes('Settings')&&!button.disabled));
  await page.getByRole('button',{name:'Settings'}).click();
  await page.getByRole('button',{name:'Customize card'}).click();
  await page.locator('.fp-card-customizer').waitFor();
