@@ -2642,5 +2642,6 @@
   "region": "المنطقة",
   "postal code": "الرمز البريدي",
   "email": "البريد الإلكتروني",
-  "phone": "الهاتف"
+  "phone": "الهاتف",
+  "The seasonal icon service returned an invalid response.": "أعادت خدمة الأيقونات الموسمية استجابة غير صالحة."
 }
