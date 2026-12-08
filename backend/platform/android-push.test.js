@@ -55,7 +55,7 @@ test('KYC correction push copy is localized for English, French and Arabic custo
     assert.match(fr.body, /nom de famille, numéro du document/);
     assert.match(fr.body, /Please use the exact name/);
     assert.equal(ar.title, 'تحديث بيانات التحقق مطلوب');
-    assert.match(ar.body, /اسم العائلة، رقم الوثيقة/);
+    assert.match(ar.body, /اسم العائلة, رقم الوثيقة/);
 });
 
 test('Android KYC push is grouped by the saved language of each device', async () => {
