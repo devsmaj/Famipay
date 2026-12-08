@@ -2548,7 +2548,17 @@
     "rejected_toast": "Identity verification rejected.",
     "review_error": "Review decision could not be saved.",
     "account_services": "Account services",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "edit_information": "Edit KYC Information",
+    "update_identity": "Update your identity information",
+    "update_required": "Update required",
+    "correction_fields": "Select exactly which information needs correction",
+    "customer_information": "Customer information",
+    "verification_history": "Verification history",
+    "request_update": "Request Update",
+    "updates_requested": "Updates requested",
+    "no_profile": "No saved personal profile is linked to this verification.",
+    "no_history": "No review history available."
   },
   "notifications": {
     "login": {
@@ -2563,6 +2573,9 @@
     "transfer": {
       "sent": "Your sandbox transfer of {{amount}} XAF to {{counterparty_name}} succeeded. Reference: {{reference}}.",
       "received": "You received {{amount}} XAF in your sandbox wallet from {{counterparty_name}}. Reference: {{reference}}."
+    },
+    "identity": {
+      "update_requested": "Your identity information needs correction. Open FAMIPAY and use Edit KYC Information to resubmit it."
     }
   },
   "See all": "See all",
