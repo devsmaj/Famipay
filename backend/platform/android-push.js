@@ -67,7 +67,7 @@ function notificationCopy(notification = {}, locale = 'en') {
   const reference = safeParam(params.reference || notification.related_reference);
   let body;
   if (event === 'identity_update_requested') {
-    const correction = typeof params.correction_message === 'string' ? params.correction_message.replace(/[\\r\\n\\u0000-\\u001f]/g, ' ').slice(0, 220) : '';
+    const correction = typeof params.correction_message === 'string' ? params.correction_message.replace(/[\r\n\u0000-\u001f]/g, ' ').slice(0, 220) : '';
     const fieldNames = typeof params.requested_fields === 'string' ? params.requested_fields.split(',').map(value => value.trim()).filter(Boolean) : [];
     const labels = {
       en: {surname:'surname',given_names:'given names',date_of_birth:'date of birth',sex:'sex',nationality:'nationality',country_of_residence:'country of residence',place_of_birth:'place of birth',document_type:'document type',document_number:'document number',document_issuing_country:'document issuing country',document_expiry_date:'document expiry date',residential_address:'residential address',city:'city',region:'region',postal_code:'postal code',email:'email',phone:'phone'},
