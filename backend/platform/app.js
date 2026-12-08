@@ -818,7 +818,7 @@ function createApp({
       res.json(
         await db.rows(
           "identity_verifications",
-          `user_id=eq.${uuid(req.user.id)}&select=id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note&order=created_at.desc&limit=10`,
+          `user_id=eq.${uuid(req.user.id)}&select=id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note,requested_fields,correction_note,created_at&order=created_at.desc&limit=100`,
           req.token,
         ),
       ),
@@ -1706,7 +1706,7 @@ function createApp({
       res.json(
         await db.rows(
           "identity_verifications",
-          "status=in.(submitted,approved,rejected)&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,review_note,reviewed_at&order=submitted_at.desc&limit=100",
+          "status=in.(submitted,approved,rejected,changes_requested)&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,review_note,reviewed_at,requested_fields,correction_note,created_at&order=created_at.desc&limit=500",
           req.token,
         ),
       ),
@@ -1719,7 +1719,7 @@ function createApp({
       const id = uuid(req.params.id);
       const rows = await db.rows(
         "identity_verifications",
-        `id=eq.${id}&select=id,user_id,document_front_path,document_back_path,liveness_paths,status`,
+        `id=eq.${id}&select=id,user_id,document_type,document_front_path,document_back_path,liveness_paths,status,submitted_at,reviewed_at,review_note,provider_status,requested_fields,correction_note`,
         req.token,
       );
       const verification = rows[0];
@@ -1733,6 +1733,19 @@ function createApp({
       res.set("Cache-Control","no-store").json({front:docs["front.jpg"],back:docs["back.jpg"],liveness:{face:docs["face.jpg"]}});
     }),
   );
+  app.get("/api/admin/identity-verifications/:id/details", role("admin"), run(async (req, res) => {
+    const id = uuid(req.params.id);
+    const rows = await db.rows("identity_verifications", `id=eq.${id}&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note,requested_fields,correction_note,created_at,updated_at`, null, true);
+    const verification = rows[0];
+    if (!verification) throw new ApiError(404, "Verification record not found.");
+    const [audit, encrypted] = await Promise.all([
+      db.rows("identity_verification_audit", `verification_id=eq.${id}&select=id,actor_id,event,detail,created_at&order=created_at.asc&limit=200`, null, true),
+      db.rows("famipay_kyc_cardholder_profiles", `customer_id=eq.${encodeURIComponent(verification.user_id)}&identity_verification_id=eq.${id}&select=encrypted_profile,nonce,auth_tag,identity_verification_id&limit=1`, null, true),
+    ]);
+    let personalInformation = null;
+    if (encrypted?.[0]) personalInformation = require("./kyc-cardholder-profile").decryptProfile(encrypted[0], env);
+    res.set("Cache-Control", "no-store").json({ verification, personal_information: personalInformation, history: audit || [] });
+  }));
   app.post(
     "/api/admin/identity-verifications/:id/review",
     role("admin"),
@@ -1740,9 +1753,10 @@ function createApp({
       const decision = req.body.decision;
       const note = req.body.note;
       if (
-        !["approved", "rejected"].includes(decision) ||
-        (decision === "rejected" && (typeof note !== "string" || !note.trim())) ||
-        (note !== undefined && (typeof note !== "string" || note.length > 1000))
+        !["approved", "rejected", "changes_requested"].includes(decision) ||
+        (["rejected", "changes_requested"].includes(decision) && (typeof note !== "string" || !note.trim())) ||
+        (note !== undefined && (typeof note !== "string" || note.length > 1000)) ||
+        (decision === "changes_requested" && (!Array.isArray(req.body.requested_fields) || !req.body.requested_fields.length || req.body.requested_fields.length > 30 || req.body.requested_fields.some(field => typeof field !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(field))))
       )
         throw new ApiError(400, "Choose a decision and provide a reason when rejecting.");
       res.json(
@@ -1752,6 +1766,7 @@ function createApp({
             p_verification_id: uuid(req.params.id),
             p_decision: decision,
             p_note: note?.trim() || null,
+            p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
           },
           req.token,
         ),
