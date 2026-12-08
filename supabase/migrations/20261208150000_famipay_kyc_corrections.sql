@@ -100,11 +100,15 @@ begin
     raise exception 'Verification is not available for review.' using errcode = 'P0001';
   end if;
   if p_decision='approved' and (
-    v_row.document_front_path is null
+    v_row.provider_status <> 'passed'
+    or v_row.document_check_passed is not true
+    or v_row.liveness_check_passed is not true
+    or v_row.face_match_passed is not true
+    or v_row.document_front_path is null
     or (v_row.document_type='td_national_id' and v_row.document_back_path is null)
     or cardinality(v_row.liveness_paths)<1
   ) then
-    raise exception 'Required evidence missing.' using errcode = 'P0001';
+    raise exception 'Approval requires successful document, liveness and face-match checks plus complete evidence.' using errcode = 'P0001';
   end if;
 
   update public.identity_verifications
