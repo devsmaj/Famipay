@@ -2599,6 +2599,7 @@
     "Seasonal icon could not be activated.": "Seasonal icon could not be activated.",
     "Seasonal icon could not be reset.": "Seasonal icon could not be reset.",
     "The schedule is invalid or overlaps another season.": "The schedule is invalid or overlaps another season.",
+    "The seasonal icon service returned an invalid response.": "The seasonal icon service returned an invalid response.",
     "Seasonal icons could not be loaded. Administrator access is required.": "Seasonal icons could not be loaded. Administrator access is required."
 
 }

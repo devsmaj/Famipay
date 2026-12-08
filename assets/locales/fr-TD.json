@@ -2599,6 +2599,7 @@
     "Seasonal icon could not be activated.": "Impossible d’activer l’icône saisonnière.",
     "Seasonal icon could not be reset.": "Impossible de réinitialiser l’icône saisonnière.",
     "The schedule is invalid or overlaps another season.": "La période est invalide ou chevauche une autre saison.",
+    "The seasonal icon service returned an invalid response.": "Le service des icônes saisonnières a renvoyé une réponse invalide.",
     "Seasonal icons could not be loaded. Administrator access is required.": "Impossible de charger les icônes. L’accès administrateur est requis."
 
 }

@@ -2599,6 +2599,7 @@
     "Seasonal icon could not be activated.": "تعذر تفعيل الأيقونة الموسمية.",
     "Seasonal icon could not be reset.": "تعذر إعادة ضبط الأيقونة الموسمية.",
     "The schedule is invalid or overlaps another season.": "الجدولة غير صالحة أو تتداخل مع موسم آخر.",
+    "The seasonal icon service returned an invalid response.": "أعادت خدمة الأيقونات الموسمية استجابة غير صالحة.",
     "Seasonal icons could not be loaded. Administrator access is required.": "تعذر تحميل الأيقونات الموسمية. يلزم وصول المسؤول."
 
 }

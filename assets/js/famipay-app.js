@@ -4496,7 +4496,7 @@
                     grid.append(card);
                 });
             };
-            async function load() { setMessage('Loading seasonal icons…'); try { const result = await api('/admin/seasonal-icons'); if (!Array.isArray(result?.icons)) throw new Error('invalid'); state.icons = result.icons; state.current = result.current; setMessage('Seasonal icon controls are ready.'); paint(); } catch { state.icons = []; grid.replaceChildren(); setMessage('Seasonal icons could not be loaded. Administrator access is required.', true); } }
+            async function load() { setMessage('Loading seasonal icons…'); try { const result = await api('/admin/seasonal-icons'); if (!Array.isArray(result?.icons)) throw new Error('The seasonal icon service returned an invalid response.'); state.icons = result.icons; state.current = result.current; setMessage('Seasonal icon controls are ready.'); paint(); } catch (error) { state.icons = []; grid.replaceChildren(); const detail = error?.message || 'Seasonal icons could not be loaded. Check administrator access and database availability.'; setMessage(detail, true); showErrorPopup(detail); } }
             load(); return;
         }
         if (id === 'kyc-review') {
