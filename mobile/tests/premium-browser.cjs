@@ -53,6 +53,15 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  assert.equal(await page.locator('.fp-realistic-holder strong').textContent(),'Amina Hassan');
  assert.equal(await page.locator('.fp-card-tabs').count(),1);
  assert.equal(await page.locator('.fp-card-services .fp-card-service').count(),6,'virtual card shows six production card actions');
+ await page.getByRole('button',{name:'Settings'}).click();
+ await page.getByRole('button',{name:'Customize card'}).click();
+ await page.locator('.fp-card-customizer').waitFor();
+ await page.locator('.fp-card-swatch[data-design="gold"]').click();
+ await page.getByRole('button',{name:'Confirm appearance'}).click();
+ await page.locator('.fp-card-services').waitFor();
+ assert.equal(records.alice.user_metadata.famipay_card_appearance.design,'gold');
+ assert.match(await page.locator('.fp-card-preview').getAttribute('style'),/linear-gradient/);
+ assert.equal(await page.locator('.fp-card-customizer').count(),0,'Card page did not return after saving appearance');
  await page.screenshot({path:path.join(screenshots,'cards-redesign.png'),fullPage:true});
  await page.evaluate(()=>{
   const mount=document.createElement('div');mount.id='appearance-scroll-regression';
