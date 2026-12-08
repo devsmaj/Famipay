@@ -1,5 +1,5 @@
 /* FAMIPAY Airtime — focused, edge-to-edge recharge experience */
-.fp-airtime-page{--airtime-green:#00865F;--airtime-ink:#183b30;--airtime-muted:#718078;display:flex;flex-direction:column;gap:22px;width:100%;max-width:760px;min-height:calc(100dvh - 58px);margin:0 auto;padding:18px clamp(16px,4vw,28px) calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;background:#fff;color:var(--airtime-ink)}
+.fp-airtime-page{--airtime-green:#008a2e;--airtime-ink:#183b30;--airtime-muted:#718078;display:flex;flex-direction:column;gap:22px;width:100%;max-width:760px;min-height:calc(100dvh - 58px);margin:0 auto;padding:18px clamp(16px,4vw,28px) calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;background:#fff;color:var(--airtime-ink)}
 .fp-airtime-heading{display:grid;gap:5px}.fp-airtime-eyebrow{margin:0;color:var(--airtime-green);font-size:11px;font-weight:800;letter-spacing:.13em}.fp-airtime-heading h2{margin:0;font-size:25px;line-height:1.15;letter-spacing:-.7px;font-weight:750}.fp-airtime-subtitle{margin:0;color:var(--airtime-muted);font-size:14px;line-height:1.5}
 .fp-airtime-section{display:grid;gap:12px}.fp-airtime-section h3{margin:0;font-size:16px;font-weight:700}.fp-airtime-providers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .fp-airtime-provider{display:flex;align-items:center;gap:11px;min-height:76px;padding:13px;border:1px solid #edf1ef;border-radius:17px;background:#fff;color:var(--airtime-ink);text-align:left;transition:border-color .15s,background .15s}
@@ -39,12 +39,12 @@
 .fp-airtime-network-trigger{gap:6px;padding:5px 2px;color:#84928a}
 .fp-airtime-network-trigger svg,.fp-airtime-saved-trigger svg{width:17px;height:17px;stroke-width:2}
 .fp-airtime-network-logo{display:block;width:44px;height:44px;object-fit:contain;border-radius:50%;background:#fff}
-.fp-airtime-country-code{flex:none;padding-left:10px;border-left:1px solid #dce5e0;color:#145d45;font-size:16px;font-weight:750;white-space:nowrap}
+.fp-airtime-country-code{flex:none;padding-left:10px;border-left:1px solid #dce5e0;color:#008a2e;font-size:16px;font-weight:750;white-space:nowrap}
 .fp-airtime-number-row>input{flex:1 1 auto;width:0;min-width:30px;height:48px;padding:0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#233c32;font:inherit;font-size:16px;letter-spacing:.15px}
 .fp-airtime-number-row>input::placeholder{color:#9aa69f}
 .fp-airtime-saved-trigger{width:27px;height:42px;color:#829189}
-.fp-airtime-contact-avatar{width:46px;height:46px;border-radius:50%;background:#00865F;color:white;transition:transform .15s,background .15s}
-.fp-airtime-contact-avatar:active{transform:scale(.94);background:#006e4d}
+.fp-airtime-contact-avatar{width:46px;height:46px;border-radius:50%;background:#008a2e;color:white;transition:transform .15s,background .15s}
+.fp-airtime-contact-avatar:active{transform:scale(.94);background:#008a2e}
 .fp-airtime-contact-avatar svg{width:29px;height:29px;stroke-width:2.3}
 .fp-airtime-popover{position:absolute;top:calc(100% + 8px);z-index:30;min-width:220px;max-width:min(330px,calc(100vw - 36px));padding:7px;border:1px solid #edf1ef;border-radius:16px;background:#fff;box-shadow:0 14px 36px #102b201c;animation:fp-airtime-pop-in .16s ease-out}
 .fp-airtime-popover[hidden]{display:none}
@@ -53,11 +53,11 @@
 .fp-airtime-menu-option:hover,.fp-airtime-menu-option.is-selected{background:#eef8f3}
 .fp-airtime-menu-option>img{width:34px;height:34px;object-fit:contain;border-radius:50%;background:white}
 .fp-airtime-menu-option>strong{flex:1;font-size:14px;font-weight:700}
-.fp-airtime-menu-option>svg{width:18px;height:18px;color:#00865F}
+.fp-airtime-menu-option>svg{width:18px;height:18px;color:#008a2e}
 .fp-airtime-number-option{display:grid;grid-template-columns:auto 1fr;column-gap:9px;row-gap:2px;justify-items:start}
 .fp-airtime-number-option>strong{font-size:14px}
 .fp-airtime-number-option>small{grid-column:2;color:#839088;font-size:11px}
-.fp-airtime-number-tag{align-self:center;grid-row:1 / span 2;padding:4px 7px;border-radius:7px;background:#e9f7f0;color:#00865F;font-size:10px;font-weight:800}
+.fp-airtime-number-tag{align-self:center;grid-row:1 / span 2;padding:4px 7px;border-radius:7px;background:#e9f7f0;color:#008a2e;font-size:10px;font-weight:800}
 .fp-airtime-menu-empty{margin:0;padding:14px 10px;color:#738078;font-size:12px;line-height:1.45}
 .fp-airtime-phone-error{min-height:0;margin:0;padding:0 12px;color:#c63b45;font-size:12px}
 .fp-airtime-phone-error:empty{display:none}
@@ -71,12 +71,12 @@
 [dir="rtl"] .fp-airtime-saved-menu{right:auto;left:48px}
 
 .fp-airtime-chevron{display:inline-flex;align-items:center;justify-content:center;width:16px;height:20px;color:#89968f;font-size:23px;line-height:1;font-weight:400}
-.fp-airtime-selected-check{margin-left:auto;color:#00865F;font-size:19px;font-weight:800}
+.fp-airtime-selected-check{margin-left:auto;color:#008a2e;font-size:19px;font-weight:800}
 .fp-airtime-contact-avatar .fp-icon{width:28px;height:28px;stroke:#fff;fill:none;stroke-width:2}
 
 
 /* Mobile Data — compact bundle browser, scoped to its own route. */
-.fp-mobile-data-page{--data-green:#00865F;--data-ink:#183b30;--data-muted:#77847d;display:flex;flex-direction:column;gap:15px;width:100%;max-width:760px;min-height:calc(100dvh - 58px);margin:0 auto;padding:0 14px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box;background:#f5f8f6;color:var(--data-ink);overflow-x:clip}
+.fp-mobile-data-page{--data-green:#008a2e;--data-ink:#183b30;--data-muted:#77847d;display:flex;flex-direction:column;gap:15px;width:100%;max-width:760px;min-height:calc(100dvh - 58px);margin:0 auto;padding:0 14px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box;background:#f5f8f6;color:var(--data-ink);overflow-x:clip}
 .fp-mobile-data-header{display:flex;align-items:center;gap:10px;min-height:58px;padding:0 4px;background:#e3f4eb}
 .fp-mobile-data-header h1{flex:1;min-width:0;margin:0;font-size:21px;line-height:1.2;font-weight:750;letter-spacing:-.35px}
 .fp-mobile-data-back,.fp-mobile-data-history{flex:none;border:0;background:transparent;color:var(--data-green);font-size:15px;font-weight:700}
@@ -88,7 +88,7 @@
 .fp-mobile-data-network{gap:3px;padding:2px}
 .fp-mobile-data-logo{width:38px;height:38px;object-fit:contain;border-radius:50%}
 .fp-mobile-data-chevron{color:#89968f;font-size:20px;line-height:1}
-.fp-mobile-data-prefix{flex:none;padding-left:8px;border-left:1px solid #dfe7e2;color:#155d46;font-size:16px;font-weight:750;white-space:nowrap}
+.fp-mobile-data-prefix{flex:none;padding-left:8px;border-left:1px solid #dfe7e2;color:#008a2e;font-size:16px;font-weight:750;white-space:nowrap}
 .fp-mobile-data-number-row>input{flex:1 1 auto;width:0;min-width:20px;height:46px;padding:0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#243c32;font:inherit;font-size:16px}
 .fp-mobile-data-number-row>input::placeholder{color:#9aa69f}
 .fp-mobile-data-saved{width:20px;height:42px}
@@ -103,7 +103,7 @@
 .fp-mobile-data-option small{color:var(--data-muted)}
 .fp-mobile-data-error,.fp-mobile-data-contact-status{margin:0;padding:0 12px;color:#b42318;font-size:11px}
 .fp-mobile-data-contact-status{color:var(--data-muted)}
-.fp-mobile-data-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:126px;padding:17px 18px;border-radius:19px;background:#00865F;color:#fff;box-sizing:border-box}
+.fp-mobile-data-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:126px;padding:17px 18px;border-radius:19px;background:#008a2e;color:#fff;box-sizing:border-box}
 .fp-mobile-data-banner-copy{display:grid;gap:6px;min-width:0}
 .fp-mobile-data-banner-copy h2{margin:0;font-size:23px;line-height:1.12;font-weight:750;letter-spacing:-.5px}
 .fp-mobile-data-banner-copy p{margin:0;font-size:13px;line-height:1.4;color:#e2f4ed}
@@ -166,7 +166,7 @@
 .fp-mobile-money-page{min-height:100%;width:100%;max-width:760px;margin:0 auto;background:#fff;color:#18392f;display:flex;flex-direction:column;box-sizing:border-box}
 .fp-mobile-money-header{min-height:76px;padding:12px 18px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;background:#e6f5ed;border-radius:0 0 22px 22px}
 .fp-mobile-money-header h1{font-size:21px;line-height:1.2;font-weight:750;margin:0;text-align:center;letter-spacing:-.35px}
-.fp-mobile-money-back,.fp-mobile-money-history{appearance:none;border:0;background:transparent;color:#00865f;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.fp-mobile-money-back,.fp-mobile-money-history{appearance:none;border:0;background:transparent;color:#008a2e;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .fp-mobile-money-back{width:42px;height:42px;border-radius:14px;color:#173b30}
 .fp-mobile-money-back svg{width:23px;height:23px}
 .fp-mobile-money-history{font-size:14px;font-weight:700;line-height:1.2;padding:10px 4px;white-space:nowrap}
@@ -180,23 +180,23 @@
 .fp-mobile-money-action{min-width:0;min-height:92px;display:grid;grid-template-columns:42px minmax(0,1fr) 18px;align-items:center;gap:10px;text-align:start;padding:14px 12px;background:#fff;border:1px solid #e7efea;border-radius:17px;box-shadow:0 5px 18px rgba(19,72,51,.045);color:#173b30;cursor:pointer;font:inherit;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
 .fp-mobile-money-action:active{transform:scale(.985)}
 .fp-mobile-money-action:focus-visible,.fp-mobile-money-back:focus-visible,.fp-mobile-money-history:focus-visible{outline:3px solid rgba(0,134,95,.28);outline-offset:3px}
-.fp-mobile-money-action-icon{width:40px;height:40px;border-radius:13px;background:#e5f5ed;color:#00865f;display:grid;place-items:center}
+.fp-mobile-money-action-icon{width:40px;height:40px;border-radius:13px;background:#e5f5ed;color:#008a2e;display:grid;place-items:center}
 .fp-mobile-money-action-icon svg{width:21px;height:21px}
 .fp-mobile-money-action-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
 .fp-mobile-money-action-copy strong{font-size:14px;line-height:1.2;font-weight:750}
 .fp-mobile-money-action-copy small{font-size:11px;line-height:1.4;color:#7b8983;font-weight:450}
-.fp-mobile-money-action-arrow{color:#00865f;display:grid;place-items:center}
+.fp-mobile-money-action-arrow{color:#008a2e;display:grid;place-items:center}
 .fp-mobile-money-action-arrow svg{width:17px;height:17px}
 .fp-mobile-money-provider{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border-radius:16px;background:#f7faf8}
 .fp-mobile-money-provider-brand{display:flex;align-items:center;gap:11px;min-width:0}
 .fp-mobile-money-logo-wrap{width:48px;height:42px;flex:0 0 48px;border-radius:12px;background:#fff;display:grid;place-items:center;overflow:hidden}
 .fp-mobile-money-logo-wrap img{width:100%;height:100%;object-fit:contain;padding:4px;box-sizing:border-box}
-.fp-mobile-money-logo-fallback{font-size:13px;color:#00865f;letter-spacing:-.5px}
+.fp-mobile-money-logo-fallback{font-size:13px;color:#008a2e;letter-spacing:-.5px}
 .fp-mobile-money-provider-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
 .fp-mobile-money-provider-copy strong{font-size:14px;font-weight:750;color:#173b30}
 .fp-mobile-money-provider-copy small{font-size:11px;color:#7b8983}
 .fp-mobile-money-availability{font-size:10px;line-height:1.3;text-align:end;color:#8b6b36;max-width:112px}
-.fp-mobile-money-availability.is-available{color:#00865f}
+.fp-mobile-money-availability.is-available{color:#008a2e}
 .fp-mobile-money-sandbox-note{margin:0;text-align:center;color:#84918b;font-size:11px;line-height:1.5}
 .app.fp-service-focused .fp-service-scroll:has(>.fp-mobile-money-page){padding:0!important;background:#fff}
 @media(max-width:380px){

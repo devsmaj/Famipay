@@ -1,0 +1,35 @@
+﻿/* Public homepage hero only. */
+.home-page .banking-hero { min-height: 0; height: auto; background: #f3fcf4; overflow: hidden; }
+.home-page .banking-hero .reference-hero-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: clamp(24px,4vw,64px); max-width: 1280px; margin: auto; padding: clamp(32px,5vw,72px) 32px; }
+.home-page .banking-hero .reference-hero-copy { max-width: 590px; min-width: 0; padding: 0; }
+.home-page .banking-hero .hero-eyebrow { margin-bottom: 20px !important; font-size: 12px !important; letter-spacing: .14em; }
+.home-page .banking-hero h1 { font-size: clamp(38px,4.4vw,66px); line-height: 1.06; letter-spacing: -.045em; margin: 0 0 24px; overflow-wrap: normal; }
+.home-page .banking-hero .reference-hero-copy > p:not(.hero-eyebrow) { font-size: clamp(16px,1.4vw,19px); line-height: 1.65; max-width: 510px; }
+.home-page .banking-hero .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.home-page .banking-hero-art { min-width: 0; display: grid; place-items: center; }
+.home-page .banking-hero-art img { display: block; width: 100%; max-width: 570px; height: auto; object-fit: contain; }
+[dir="rtl"] .banking-hero .hero-eyebrow { letter-spacing: normal; }
+@media (max-width: 760px) {
+ .home-page .banking-hero .reference-hero-layout { grid-template-columns: minmax(0,1fr); padding: 40px 24px 24px; gap: 32px; }
+ .home-page .banking-hero .reference-hero-copy { max-width: 600px; margin-inline: auto; width: 100%; }
+ .home-page .banking-hero h1 { font-size: clamp(36px,7.8vw,56px); }
+ .home-page .banking-hero-art img { max-width: 460px; }
+}
+@media (max-width: 380px) {
+ .home-page .banking-hero .reference-hero-layout { padding-inline: 18px; }
+ .home-page .banking-hero .reference-hero-link { padding: 14px 18px; }
+}
+
+/* Layered brand shapes frame the cutout and conceal its lower edge. */
+.home-page .banking-hero-art { position: relative; isolation: isolate; width: 100%; max-width: 570px; justify-self: center; }
+.home-page .banking-hero-art::before { content: ""; position: absolute; z-index: -1; inset: 9% -3% 3% 10%; border-radius: 48% 52% 43% 57%; background: radial-gradient(ellipse at 65% 25%, #d4eddf 0%, #c2e4d4 55%, #deefe5 100%); transform: rotate(-8deg); }
+.home-page .banking-hero-art::after { content: ""; position: absolute; pointer-events: none; inset: 0; z-index: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%2332bf45'/%3E%3Cstop offset='1' stop-color='%23008a2e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 1040 C330 1050 485 900 650 675 C795 535 875 505 1000 550 L1000 1000 L0 1000Z' fill='url(%23g)'/%3E%3Cpath d='M650 675 C795 535 875 505 1000 550' fill='none' stroke='%2399ec9c' stroke-opacity='.45' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+@media (max-width: 760px) { .home-page .banking-hero-art { max-width: 460px; } }
+
+.home-page .banking-hero-art::after { border-radius: 0 0 38% 38%; }
+/* City backdrop stays subtle beneath the content; foreground ribbon spans the page. */
+.home-page .banking-hero { position:relative; isolation:isolate; background-image:linear-gradient(90deg,rgba(247,253,247,.97) 0%,rgba(247,253,247,.92) 43%,rgba(238,250,239,.74) 100%),url('../images/famipay-city-hero.webp'); background-size:cover; background-position:center 55%; }
+.home-page .banking-hero .reference-hero-layout { position:relative; z-index:2; padding-bottom:110px; }
+.home-page .banking-hero::after { content:""; position:absolute; z-index:1; pointer-events:none; inset:auto 0 0; height:155px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 180' preserveAspectRatio='none'%3E%3Cpath d='M0 160C280 100 430 190 730 112S1120 30 1440 0V180H0Z' fill='%239deaa5' fill-opacity='.65'/%3E%3Cpath d='M0 168C310 126 455 180 755 130S1160 55 1440 12V180H0Z' fill='%2332bf45'/%3E%3Cpath d='M0 178C345 145 510 190 820 153S1200 88 1440 48V180H0Z' fill='%23008a2e'/%3E%3C/svg%3E") center bottom/100% 100% no-repeat; }
+.home-page .banking-hero-art::before { background:radial-gradient(ellipse at 65% 25%,#e1f8df,#c9eec7); }
+@media(max-width:760px) { .home-page .banking-hero .reference-hero-layout { padding-bottom:90px; }.home-page .banking-hero { background-image:linear-gradient(180deg,rgba(247,253,247,.96),rgba(247,253,247,.86)),url('../images/famipay-city-hero.webp'); }.home-page .banking-hero::after { height:110px; } }

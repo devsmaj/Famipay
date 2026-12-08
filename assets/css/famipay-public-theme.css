@@ -1,0 +1,58 @@
+﻿/* Shared public-page brand and navigation; never targets private app chrome. */
+.public-site-page { --primary:#008a2e; --primary-hover:#008a2e; --primary-light:#f3fcf4; --primary-lighter:#d8efe2; --primary-border:#c6e2d3; --secondary:#008a2e; --text-heading:#123d31; --text-body:#526d63; --text-muted:#607e70; --background-alt:#f3f8f5; }
+.public-site-page .header { background:#fff; border-bottom:1px solid #e0ebe4; box-shadow:none; }
+.public-site-page .header .container { max-width:1264px; min-height:76px; }
+.public-site-page .header .logo img.famina-brand-image { content:url('../branding/famipay-logo-dark.svg?v=3'); width:155px; height:auto; }
+.public-site-page .home-menu-item { position:relative; }
+.public-site-page .home-menu-toggle { display:inline-flex; align-items:center; gap:8px; padding:12px; border:0; border-radius:9px; color:#123d31; background:transparent; font:650 14px/1.3 inherit; white-space:nowrap; }
+.public-site-page .home-menu-toggle:hover,.public-site-page .home-menu-toggle[aria-expanded='true'] { background:#edf7f1; color:#008a2e; }
+.public-site-page .home-chevron { display:block; width:6px; height:6px; border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg); margin-inline-start:4px; }
+.public-site-page .home-menu-toggle[aria-expanded='true'] .home-chevron { transform:rotate(225deg); }
+.public-site-page .home-chevron::after { content:none; }
+.public-site-page .home-mega-menu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; position:absolute; top:calc(100% + 12px); inset-inline-start:0; width:520px; padding:16px; background:#fff; border:1px solid #dfebe4; border-radius:18px; box-shadow:0 20px 50px #093c3020; z-index:1100; }
+.public-site-page .home-mega-menu[hidden] { display:none; }
+.public-site-page .header .nav-list .home-menu-entry { display:flex; align-items:start; gap:12px; padding:12px; border-radius:10px; white-space:normal; text-align:start; text-decoration:none; }
+.public-site-page .header .nav-list .home-menu-entry:hover { background:#edf7f1; }
+.public-site-page .home-menu-entry strong { display:block; font-size:13px; line-height:1.4; color:#123d31; }
+.public-site-page .home-menu-entry small { display:block; font-size:11px; line-height:1.5; color:#60796d; margin-top:4px; }
+.public-site-page .home-menu-icon { width:34px; height:34px; flex-shrink:0; border:0; display:grid; place-items:center; border-radius:10px; color:#008a2e; background:#f3fcf4; }
+.public-site-page .home-menu-icon svg { width:20px; height:20px; }
+.public-site-page .header #auth-links .home-sign-up { background:#008a2e; border-color:#008a2e; }
+.public-site-page .header a:focus-visible,.public-site-page .header button:focus-visible { outline:3px solid #69b995; outline-offset:3px; }
+.public-site-page .footer { background:#f3f8f5; color:#526d63; border-top:1px solid #dfebe4; }
+@media(min-width:1280px) { .public-site-page .header .nav { display:flex; align-items:center; gap:26px; }.public-site-page .header .nav-list { display:flex; gap:16px; }.public-site-page .home-menu-item:nth-child(3) .home-mega-menu { inset-inline-start:auto; inset-inline-end:0; } }
+@media(max-width:1279px) {
+ .public-site-page .header .hamburger { display:flex; }
+ .public-site-page .header .nav { position:fixed; inset:0 0 0 auto; width:min(100%,390px); height:100dvh; max-height:100dvh; background:white; padding:28px 20px; overflow-y:auto; transform:translateX(100%); visibility:hidden; display:flex; flex-direction:column; align-items:stretch; gap:22px; z-index:1101; border:0; }
+ .public-site-page .header .nav.active { transform:translateX(0); visibility:visible; }
+ .public-site-page .header .nav-list { display:flex; flex-direction:column; width:100%; align-items:stretch; gap:5px; }
+ .public-site-page .home-menu-item { width:100%; }
+ .public-site-page .home-menu-toggle { width:100%; justify-content:space-between; font-size:16px; padding:15px 10px; }
+ .public-site-page .home-mega-menu,.public-site-page .home-menu-item:last-child .home-mega-menu { position:static; width:100%; display:grid; grid-template-columns:1fr; padding:6px; margin:0; border:0; box-shadow:none; background:#f3f8f5; }
+ .public-site-page .home-mega-menu[hidden] { display:none; }
+ .public-site-page .header .header-actions { display:flex; flex-direction:column; align-items:stretch; gap:20px; }
+ .public-site-page .header #auth-links { display:flex; flex-wrap:wrap; }
+ [dir='rtl'] .public-site-page .header .nav { inset:0 auto 0 0; transform:translateX(-100%); }
+ [dir='rtl'] .public-site-page .header .nav.active { transform:translateX(0); }
+}
+@media(prefers-reduced-motion:reduce) { .public-site-page .header * { transition:none!important; } }
+.public-site-page .footer :is(h3,h4) { color:#123d31; }
+.public-site-page .footer a,.public-site-page .footer-bottom { color:#526d63; }
+.public-site-page .footer a:hover { color:#008a2e; }
+/* Original centered dropdown chevrons, shared consistently across public pages. */
+.public-site-page .home-chevron { display:inline-flex; flex:0 0 14px; align-items:center; align-self:center; justify-content:center; width:14px; height:14px; margin:0; border:0; font-size:0; line-height:1; transform:none; }
+.public-site-page .home-chevron::after { content:""; display:block; width:6px; height:6px; border-inline-end:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); }
+.public-site-page .home-menu-toggle[aria-expanded='true'] .home-chevron { transform:none; }
+.public-site-page .home-menu-toggle[aria-expanded='true'] .home-chevron::after { transform:rotate(225deg); }
+.public-site-page .footer .footer-content { display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr; gap:36px; }
+.public-site-page .footer .footer-section li { margin-bottom:10px; }
+@media(max-width:760px) { .public-site-page .footer .footer-content { grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px; } }
+@media(max-width:380px) { .public-site-page .footer .footer-content { grid-template-columns:minmax(0,1fr); } }
+/* Bright green and white public palette. Private application styles are untouched. */
+.public-site-page { --primary:#008a2e; --primary-hover:#007a28; --primary-light:#f0fbf2; --primary-lighter:#e4f7e8; --primary-border:#d0ead6; --secondary:#24b843; --text-heading:#172a1d; --text-body:#526257; --background:#fff; --background-alt:#f6fcf7; }
+.public-site-page .header .home-menu-toggle,.public-site-page .home-menu-entry strong,.public-site-page .footer :is(h3,h4) { color:#172a1d; }
+.public-site-page .header .home-menu-toggle:hover,.public-site-page .home-menu-icon,.public-site-page .home-chevron { color:#008a2e; }
+.public-site-page .header #auth-links .home-sign-up { background:#008a2e; border-color:#008a2e; box-shadow:0 4px 14px #008a2e20; }
+.public-site-page .header .hamburger { color:#008a2e; border:1px solid #dcece0; border-radius:12px; background:#fff; }
+.public-site-page .header .hamburger .menu-ribbon { width:24px; height:24px; }
+.public-site-page .header .hamburger[aria-expanded='true'] { background:#effaf1; }
