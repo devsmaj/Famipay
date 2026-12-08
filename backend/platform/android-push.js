@@ -9,6 +9,7 @@ const EVENT_COPY = {
   identity_submitted: ['Identity verification submitted', 'Your identity verification is awaiting review.'],
   identity_verified: ['Identity verified', 'Your identity verification was approved.'],
   identity_rejected: ['Identity verification rejected', 'Your identity verification was not approved. Open FAMIPAY to review the result.'],
+  identity_update_requested: ['KYC update required', 'Your identity information needs correction. Open FAMIPAY and use Edit KYC Information to resubmit it.'],
   payment_request_created: ['Payment request created', 'Your payment request is ready to share.'],
   payment_request_cancelled: ['Payment request cancelled', 'Your payment request was cancelled.'],
   successful_login: ['New account login', 'A new login was detected on your account.'],
