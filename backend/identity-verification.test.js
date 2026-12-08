@@ -35,6 +35,10 @@ const migration = fs.readFileSync(
   path.join(__dirname, "../supabase/migrations/202611290001_identity_verification.sql"),
   "utf8",
 );
+const correctionsMigration = fs.readFileSync(
+  path.join(__dirname, "../supabase/migrations/20261208150000_famipay_kyc_corrections.sql"),
+  "utf8",
+);
 const ownerId = "11111111-1111-4111-8111-111111111111";
 const reviewerId = "22222222-2222-4222-8222-222222222222";
 const verificationId = "33333333-3333-4333-8333-333333333333";
@@ -69,6 +73,7 @@ async function database() {
     grant select on storage.buckets to authenticated, service_role;
   `);
   await db.exec(migration);
+  await db.exec(correctionsMigration);
   await db.query("insert into auth.users(id) values ($1), ($2)", [ownerId, reviewerId]);
   await db.query(
     "insert into public.profiles(id, role, active) values ($1, 'customer', true), ($2, 'admin', true)",
@@ -159,10 +164,11 @@ test("identity migration gates document, liveness and face-match approval", asyn
     );
     assert.equal(profile.rows[0].identity_verified, true);
     await setIdentity(db, ownerId);
-    await assert.rejects(
-      db.query("select public.identity_create_draft('td_passport')"),
-      /already verified/,
-    );
+    const revised = await db.query("select public.identity_create_draft('td_passport') as value");
+    assert.equal(revised.rows[0].value.status, "draft", "an approved customer can create a correction revision");
+    assert.notEqual(revised.rows[0].value.id, id, "corrections preserve the previously approved record");
+    const unverified = await db.query("select identity_verified from public.profiles where id=$1", [ownerId]);
+    assert.equal(unverified.rows[0].identity_verified, false, "editing invalidates the old approval until the new revision is reviewed");
   } finally {
     await db.close();
   }
