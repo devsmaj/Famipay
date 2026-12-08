@@ -32,7 +32,9 @@ public class FamipayIconManagerPlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             try {
                 PackageManager manager = getContext().getPackageManager();
+                manager.setComponentEnabledSetting(component(ALIASES.get(iconKey)), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
                 for (Map.Entry<String, String> entry : ALIASES.entrySet()) {
+                    if (entry.getKey().equals(iconKey)) continue;
                     int state = entry.getKey().equals(iconKey)
                         ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                         : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
@@ -62,6 +64,6 @@ public class FamipayIconManagerPlugin extends Plugin {
 
     private ComponentName component(String alias) {
         Context context = getContext();
-        return new ComponentName(context, context.getPackageName() + "." + alias);
+        return new ComponentName(context, FamipayIconManagerPlugin.class.getPackage().getName() + "." + alias);
     }
 }
