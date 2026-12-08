@@ -2548,7 +2548,17 @@
     "rejected_toast": "تم رفض التحقق من الهوية.",
     "review_error": "تعذر حفظ قرار المراجعة.",
     "account_services": "خدمات الحساب",
-    "unknown": "غير معروف"
+    "unknown": "غير معروف",
+    "edit_information": "تعديل معلومات التحقق من الهوية",
+    "update_identity": "تحديث معلومات هويتك",
+    "update_required": "التحديث مطلوب",
+    "correction_fields": "حدد المعلومات المطلوب تصحيحها بدقة",
+    "customer_information": "معلومات العميل",
+    "verification_history": "سجل التحقق",
+    "request_update": "طلب تحديث",
+    "updates_requested": "التحديثات المطلوبة",
+    "no_profile": "لا توجد معلومات شخصية محفوظة مرتبطة بعملية التحقق هذه.",
+    "no_history": "لا يتوفر سجل للمراجعة."
   },
   "notifications": {
     "login": {
@@ -2563,6 +2573,9 @@
     "transfer": {
       "sent": "نجح تحويلك التجريبي بمبلغ {{amount}} XAF إلى {{counterparty_name}}. المرجع: {{reference}}.",
       "received": "استلمت {{amount}} XAF في محفظتك التجريبية من {{counterparty_name}}. المرجع: {{reference}}."
+    },
+    "identity": {
+      "update_requested": "تحتاج معلومات هويتك إلى تصحيح. افتح FAMIPAY وعدّل معلومات التحقق ثم أعد إرسالها."
     }
   },
   "See all": "عرض الكل",
