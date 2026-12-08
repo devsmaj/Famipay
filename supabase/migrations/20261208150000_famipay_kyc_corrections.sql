@@ -84,7 +84,7 @@ begin
   if v_user is null or not public.identity_verification_is_admin() then
     raise exception 'Reviewer access required.' using errcode = '42501';
   end if;
-  if p_decision not in ('approved','rejected','changes_requested')
+  if p_decision is null or p_decision not in ('approved','rejected','changes_requested')
      or length(coalesce(p_note,'')) > 1000
      or (p_decision in ('rejected','changes_requested') and length(trim(coalesce(p_note,'')))=0)
      or (p_decision='changes_requested' and cardinality(v_fields)=0)
@@ -152,9 +152,8 @@ begin
     v_message := 'Your identity verification was rejected. Open identity verification to review the result.';
     v_event := 'identity_rejected'; v_key := 'notifications.identity.rejected';
   elsif new.status='changes_requested' then
-    v_message := coalesce(new.correction_note,'Please update your identity information and resubmit it.');
-    v_event := 'identity_update_requested'; v_key := 'notifications.identity.update_requested';
-    v_params := jsonb_build_object('correction_message',coalesce(new.correction_note,''),'requested_fields',to_jsonb(new.requested_fields),'action','edit_kyc');
+    -- The API creates the localized in-app notification and dispatches push.
+    return new;
   else return new;
   end if;
   insert into public.notifications(user_id,order_id,message,category,event_type,translation_key,params,related_reference,dedupe_key)
