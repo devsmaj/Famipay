@@ -9,6 +9,7 @@ const EVENT_COPY = {
   identity_submitted: ['Identity verification submitted', 'Your identity verification is awaiting review.'],
   identity_verified: ['Identity verified', 'Your identity verification was approved.'],
   identity_rejected: ['Identity verification rejected', 'Your identity verification was not approved. Open FAMIPAY to review the result.'],
+  identity_update_requested: ['KYC update required', 'Your identity information needs correction. Open FAMIPAY and use Edit KYC Information to resubmit it.'],
   payment_request_created: ['Payment request created', 'Your payment request is ready to share.'],
   payment_request_cancelled: ['Payment request cancelled', 'Your payment request was cancelled.'],
   successful_login: ['New account login', 'A new login was detected on your account.'],
@@ -68,6 +69,10 @@ function notificationCopy(notification = {}) {
     body = `Your test transfer of ${amount} ${currency}${counterparty ? ` to ${counterparty}` : ''} succeeded.${reference ? ` Reference: ${reference}.` : ''}`;
   } else if (event === 'transfer_received' && amount) {
     body = `You received ${amount} ${currency}${counterparty ? ` from ${counterparty}` : ''}.${reference ? ` Reference: ${reference}.` : ''}`;
+  } else if (event === 'identity_update_requested') {
+    const correction = typeof params.correction_message === 'string' ? params.correction_message.replace(/[\\r\\n\\u0000-\\u001f]/g, ' ').slice(0, 220) : '';
+    const fields = typeof params.requested_fields === 'string' ? params.requested_fields.replace(/[^a-zA-Z0-9_, -]/g, '').slice(0, 120) : '';
+    body = 'Please update your KYC information.' + (fields ? ' Correct: ' + fields + '.' : '') + (correction ? ' Instructions: ' + correction : ' Open FAMIPAY to view the instructions.');
   } else if (event === 'identity_document_submitted') {
     body = params.document_type === 'td_passport' ? 'Your passport was submitted for identity verification.' : 'Your national identity card was submitted for verification.';
   } else if (event === 'profile_updated' && safeParam(params.changed_fields)) {

@@ -16,7 +16,7 @@ function createNotificationService(db, options = {}) {
     for (const [key, value] of Object.entries(params).slice(0, 12)) {
       if (/password|secret|token|pin|credential/i.test(key)) continue;
       if (!SAFE_KEY.test(key) || !['string','number','boolean'].includes(typeof value)) continue;
-      if (typeof value === 'string' && value.length > 120) continue;
+      if (typeof value === 'string' && value.length > (key === 'correction_message' ? 1000 : key === 'requested_fields' ? 500 : 120)) continue;
       if (typeof value === 'number' && !Number.isFinite(value)) continue;
       safeParams[key] = value;
     }

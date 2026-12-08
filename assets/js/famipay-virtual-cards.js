@@ -100,7 +100,7 @@
         if(missing)main.append(node('p','Some approved KYC information is missing. Update your identity verification before continuing.'));
         if(!verified()){const l=node('label',' I authorize sharing my approved identity documents with Monerails for card issuance.');const c=node('input');c.type='checkbox';c.checked=consent;c.onchange=()=>{consent=c.checked;};l.prepend(c);main.append(l);}
         const next=button('Continue',async()=>{if(busy)return;if(missing){feedback.textContent='Complete your approved KYC profile first.';return;}if(verified()){show(2);return;}if(!consent){feedback.textContent='Please confirm your consent.';return;}busy=true;const restore=loadingButton(next,'Verifying…');try{const r=await api('/cards/cardholder',{method:'POST',headers:{'Idempotency-Key':newKey()},body:{consent:true}});const fresh=await api('/cards/cardholder');holder=fresh.cardholder||r.cardholder;if(verified())show(2);else feedback.textContent='Issuer verification is pending. Refresh status before continuing.';}catch(e){feedback.textContent=e.message||'Registration could not be confirmed.';}finally{busy=false;restore();}});
-        main.append(next,feedback);if(missing)main.append(button('Update identity verification',()=>{closeOnLogout();location.hash='settings-identity-verification';},'fp-op-secondary'));return;
+        main.append(next,button('Edit KYC Information',()=>{closeOnLogout();location.hash='settings-identity-verification';},'fp-op-secondary'),feedback);return;
       }
       if(n===2){
         main.append(node('h2','Complete your application'),node('p','Choose your initial balance and review the application details.'),node('div','Cardholder information reviewed','fp-app-verified'));
