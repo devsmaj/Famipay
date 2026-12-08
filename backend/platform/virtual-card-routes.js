@@ -166,37 +166,38 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     const id_number=profile.document_number,place_of_birth=profile.place_of_birth;
     const address={line1:profile.residential_address,city:profile.city,state:profile.region};
     if(profile.postal_code)address.postal_code=profile.postal_code;
+    const read=async(path,side)=>{
+      if(path!==user+'/'+evidence.id+'/'+side+'.jpg')throw new ApiError(409,'Approved document path is invalid.');
+      const response=await fetchImpl(db.url+'/storage/v1/object/authenticated/famipay-identity-documents/'+path.split('/').map(encodeURIComponent).join('/'),{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_ROLE_KEY},signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw new ApiError(503,'Approved document could not be retrieved.');
+      const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>4*1024*1024||bytes.length<3||bytes[0]!==255||bytes[1]!==216)throw new ApiError(409,'Issuer requires a valid JPEG document under 4 MB.');
+      let dimensions=null;
+      for(let i=2;i+4<bytes.length;){
+        if(bytes[i++]!==255)break;
+        while(bytes[i]===255)i++;
+        const marker=bytes[i++];
+        if(marker===0xda||marker===0xd9)break;
+        if(marker===0x01||(marker>=0xd0&&marker<=0xd7))continue;
+        if(i+2>bytes.length)break;
+        const length=bytes.readUInt16BE(i);
+        if(length<2||i+length>bytes.length)break;
+        if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)&&length>=8){dimensions={height:bytes.readUInt16BE(i+3),width:bytes.readUInt16BE(i+5)};break;}
+        i+=length;
+      }
+      console.info('Issuer document preflight',{side,bytes:bytes.length,width:dimensions?.width||0,height:dimensions?.height||0});
+      if(!dimensions||Math.max(dimensions.width,dimensions.height)<600||Math.min(dimensions.width,dimensions.height)<400)throw new ApiError(409,'Approved '+side+' document photo is unreadable or below 600 × 400 pixels. A higher-resolution original is required.','documents.'+side);
+      return 'data:image/jpeg;base64,'+bytes.toString('base64');
+    };
+    // Always send the latest approved evidence. Monerails explicitly allows a
+    // rejected cardholder's verification submission to replace documents on file.
+    const documents={front:await read(evidence.document_front_path,'front')};
+    if(evidence.document_type==='td_national_id')documents.back=await read(evidence.document_back_path,'back');
     if(!current){
-      const read=async(path,side)=>{
-        if(path!==user+'/'+evidence.id+'/'+side+'.jpg')throw new ApiError(409,'Approved document path is invalid.');
-        const response=await fetchImpl(db.url+'/storage/v1/object/authenticated/famipay-identity-documents/'+path.split('/').map(encodeURIComponent).join('/'),{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_ROLE_KEY},signal:AbortSignal.timeout(15000)});
-        if(!response.ok)throw new ApiError(503,'Approved document could not be retrieved.');
-        const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>4*1024*1024||bytes.length<3||bytes[0]!==255||bytes[1]!==216)throw new ApiError(409,'Issuer requires a valid JPEG document under 4 MB.');
-        // Read JPEG frame dimensions without modifying approved identity evidence.
-        let dimensions=null;
-        for(let i=2;i+4<bytes.length;){
-          if(bytes[i++]!==255)break;
-          while(bytes[i]===255)i++;
-          const marker=bytes[i++];
-          if(marker===0xda||marker===0xd9)break;
-          if(marker===0x01||(marker>=0xd0&&marker<=0xd7))continue;
-          if(i+2>bytes.length)break;
-          const length=bytes.readUInt16BE(i);
-          if(length<2||i+length>bytes.length)break;
-          if([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)&&length>=8){dimensions={height:bytes.readUInt16BE(i+3),width:bytes.readUInt16BE(i+5)};break;}
-          i+=length;
-        }
-        console.info('Issuer document preflight',{side,bytes:bytes.length,width:dimensions?.width||0,height:dimensions?.height||0});
-        if(!dimensions||Math.max(dimensions.width,dimensions.height)<600||Math.min(dimensions.width,dimensions.height)<400)throw new ApiError(409,'Approved '+side+' document photo is unreadable or below 600 × 400 pixels. A higher-resolution original is required.','documents.'+side);
-        return 'data:image/jpeg;base64,'+bytes.toString('base64');
-      };
-      const documents={front:await read(evidence.document_front_path,'front')};
-      if(evidence.document_type==='td_national_id')documents.back=await read(evidence.document_back_path,'back');
       current=await provider.createCardholder({first_name,last_name,email,phone,country,birth_date,id_document:evidence.document_type==='td_passport'?'passport':'national_id',documents},'holder-'+stable);
       await save(current);
     }
     const verificationKey=crypto.createHash('sha256').update(stable+':'+key(req)).digest('hex');
-    current=await provider.verifyCardholder(current.id,{id_number,birth_date,place_of_birth,address},'verify-'+verificationKey);
+    current=await provider.verifyCardholder(current.id,{id_number,birth_date,place_of_birth,address,documents},'verify-'+verificationKey);
     await save(current);
     res.status(current.status==='verified'?200:202).set('Cache-Control','no-store').json({cardholder:current,sandbox:true});
   }));
