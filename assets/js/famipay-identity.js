@@ -286,6 +286,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 evidenceReady = Boolean(docs.front && docs.liveness?.face && (item.document_type !== 'td_national_id' || docs.back) && loaded.length && loaded.every(Boolean));
                 if (!evidenceReady) { images.replaceChildren(); throw Error('Documents could not be opened.'); }
                 status.remove();
+                reject.disabled = false;
                 approve.disabled = false;
                 requestUpdate.disabled = false;
                 notify('Documents loaded successfully.', 'success');
@@ -295,15 +296,16 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 status.className = 'fp-idv-status error';
                 status.textContent = translate(error.message || 'Documents could not be opened.');
                 notify(error.message || 'Documents could not be opened.');
-            } finally { reject.disabled = false; }
+            } finally { if (!evidenceReady) reject.disabled = true; }
         });
         const rejectReason = document.createElement('textarea');
         rejectReason.maxLength = 1000;
-        rejectReason.placeholder = translate('Reason for rejection');
+        rejectReason.placeholder = translate('Reason for rejection or correction instructions');
         rejectReason.setAttribute('aria-label', translate('Reason for rejection'));
         const reject = button('Reject', 'fp-idv-danger', async () => decide('rejected'));
         const approve = button('Approve', 'fp-idv-primary', async () => decide('approved'));
-        approve.disabled = !images.children.length;
+        reject.disabled = true;
+        approve.disabled = true;
         controls.append(rejectReason, reject, approve);
         const requestedFields = ['surname','given_names','date_of_birth','sex','nationality','country_of_residence','place_of_birth','document_type','document_number','document_issuing_country','document_expiry_date','residential_address','city','region','postal_code','email','phone'];
         const fieldPicker = element('fieldset', null, 'fp-idv-correction-fields'); fieldPicker.append(element('legend', translate('Select exactly which information needs correction')));
