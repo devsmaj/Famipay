@@ -32,7 +32,16 @@
     <link rel="stylesheet" href="assets/css/discovery-sections.css?v=20261127">
     <link rel="stylesheet" href="assets/css/famipay-home.css">
     <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
-    <script>document.documentElement.classList.add('page-loading', 'header-loading');</script>
+    <script>
+    // A local session hint controls presentation only; it never authorizes access.
+    try {
+        const u = new URL(location.href), h = new URLSearchParams(u.hash.slice(1));
+        if (localStorage.getItem('currentUser') && (localStorage.getItem('token') || localStorage.getItem('faminaAuthProvider') === 'firebase') ||
+            u.searchParams.has('code') || u.searchParams.has('error_code') || h.has('access_token') || h.has('error_code')) {
+            document.documentElement.classList.add('restore-session');
+        }
+    } catch (_) {}
+    </script>
     <link rel="stylesheet" href="assets/css/loading.css?v=20261127">
     <link rel="stylesheet" href="assets/css/famipay-home.css?v=2">
     <link rel="stylesheet" href="assets/css/famipay-public.css?v=3">
@@ -43,9 +52,10 @@
 <link rel="stylesheet" href="assets/css/famipay-banking-home.css?v=4">
 <link rel="stylesheet" href="assets/css/famipay-public-theme.css?v=3">
 </head>
-<body class="public-site-page home-page" style="visibility:hidden">
-    <style>@keyframes fpRestoreSpin{to{transform:rotate(360deg)}}#session-restore{visibility:visible;position:fixed;inset:0;z-index:2147483647;background:#055542;color:white;overflow:hidden;text-align:center;font-family:Arial,sans-serif}#session-restore .restore-brand{position:absolute;top:29%;width:100%;display:grid;justify-items:center;gap:16px}#session-restore .restore-progress{position:absolute;top:67%;width:100%;display:grid;justify-items:center;gap:13px}#session-restore .restore-spinner{width:28px;height:28px;border:3px solid #ffffff35;border-top-color:white;border-right-color:#a1e9c7;border-radius:50%;animation:fpRestoreSpin .85s linear infinite}#session-restore .restore-wave{position:absolute;bottom:-65px;left:-10%;width:125%;height:150px;background:#07834b;border-radius:65% 0 0 0;transform:rotate(-12deg);pointer-events:none}</style>
+<body class="public-site-page home-page">
+    <style>@keyframes fpRestoreSpin{to{transform:rotate(360deg)}}#session-restore{display:none;visibility:visible;position:fixed;inset:0;z-index:2147483647;background:#055542;color:white;overflow:hidden;text-align:center;font-family:Arial,sans-serif}.restore-session #session-restore{display:block}#session-restore .restore-brand{position:absolute;top:29%;width:100%;display:grid;justify-items:center;gap:16px}#session-restore .restore-progress{position:absolute;top:67%;width:100%;display:grid;justify-items:center;gap:13px}#session-restore .restore-spinner{width:28px;height:28px;border:3px solid #ffffff35;border-top-color:white;border-right-color:#a1e9c7;border-radius:50%;animation:fpRestoreSpin .85s linear infinite}#session-restore .restore-wave{position:absolute;bottom:-65px;left:-10%;width:125%;height:150px;background:#07834b;border-radius:65% 0 0 0;transform:rotate(-12deg);pointer-events:none}</style>
     <div id="session-restore" role="status"><div class="restore-brand"><img src="assets/branding/famipay-mark.svg" alt="" width="116" height="116"><strong style="font-size:32px;color:white">FAMIPAY</strong></div><div class="restore-progress"><span class="restore-spinner" aria-hidden="true"></span><span id="session-restore-message">Loading...</span><button id="session-restore-retry" hidden type="button" style="padding:10px 24px;border:0;border-radius:8px">Retry</button></div><div class="restore-wave"></div></div>
+    <script>setTimeout(function(){const g=document.getElementById("session-restore"),r=document.getElementById("session-restore-retry"),m=document.getElementById("session-restore-message");if(g && r && m && document.documentElement.classList.contains("restore-session")){m.textContent="Unable to restore session. Please retry.";r.hidden=false;r.onclick=function(){location.reload()};}},15000);</script>
     <div id="header"></div>
 
     <main class="reference-home bank-home">
@@ -85,8 +95,16 @@
             const retry = document.getElementById('session-restore-retry');
             const message = document.getElementById('session-restore-message');
             const lang = (document.documentElement.lang || navigator.language || 'en').slice(0,2);
-            const reveal = () => { gate.remove(); document.body.style.visibility = ''; };
+            const reveal = () => { document.documentElement.classList.remove('restore-session'); gate.remove(); };
+            const privateRestore = document.documentElement.classList.contains('restore-session');
+            const bounded = promise => {
+                let timer;
+                return Promise.race([promise, new Promise((_, reject) => {
+                    timer = setTimeout(() => reject(new Error('Session restore timed out')), 10000);
+                })]).finally(() => clearTimeout(timer));
+            };
             const failed = () => {
+                if (!privateRestore) { reveal(); return; }
                 message.textContent = lang === 'fr' ? 'Connexion indisponible. Réessayez.' : lang === 'ar' ? 'تعذر الاتصال. حاول مجدداً.' : 'Unable to restore session. Please retry.';
                 retry.textContent = lang === 'fr' ? 'Réessayer' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry';
                 retry.hidden = false;
@@ -95,11 +113,11 @@
             window.addEventListener('online', () => { if (!retry.hidden) location.reload(); });
             try {
                 if (!window.Famina?.ready) throw new Error('Authentication unavailable');
-                await window.Famina.ready;
-                if (!callback && !window.Famina.user && window.Famina.authState !== 'unauthenticated') {
+                await bounded(window.Famina.ready);
+                if (privateRestore && !callback && !window.Famina.user && window.Famina.authState !== 'unauthenticated') {
                     for (let attempt=0; attempt<3 && !window.Famina.user && window.Famina.authState !== 'unauthenticated'; attempt++) {
                         await new Promise(resolve => setTimeout(resolve, 1000 * (attempt+1)));
-                        await window.Famina.retryAuth();
+                        await bounded(window.Famina.retryAuth());
                     }
                     if (!window.Famina.user && window.Famina.authState !== 'unauthenticated') { failed(); return; }
                 }
@@ -137,13 +155,13 @@
             const code = url.searchParams.get('code');
             if (code && window.Famina.client) {
                 try {
-                    const exchanged = await window.Famina.client.auth.exchangeCodeForSession(code);
+                    const exchanged = await bounded(window.Famina.client.auth.exchangeCodeForSession(code));
                     session = exchanged?.data?.session || null;
                 } catch (_) {}
             }
             if (!session) {
                 try {
-                    const restored = await window.Famina.client.auth.getSession();
+                    const restored = await bounded(window.Famina.client.auth.getSession());
                     session = restored?.data?.session || null;
                 } catch (_) {}
             }
@@ -157,7 +175,7 @@
                     try { sessionStorage.setItem('famina-pending-email-verification', email); } catch (_) {}
                 }
                 try { sessionStorage.setItem('famina-registration-success', '1'); } catch (_) {}
-                await window.Famina.refreshUser(session).catch(() => {});
+                await bounded(window.Famina.refreshUser(session)).catch(() => {});
                 if (rawUser.app_metadata?.provider === 'google') {
                     const profile = window.Famina.user;
                     location.replace(profile && !profile.onboarding_complete
