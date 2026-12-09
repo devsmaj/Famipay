@@ -22,9 +22,9 @@
     `;
     document.head.appendChild(serviceCardTheme);
     function applySolidServiceCard(card) {
-        card.style.setProperty('background', '#00865f', 'important');
-        card.style.setProperty('background-color', '#00865f', 'important');
-        card.style.setProperty('border-color', '#00865f', 'important');
+        card.style.setProperty('background', '#50a58e', 'important');
+        card.style.setProperty('background-color', '#50a58e', 'important');
+        card.style.setProperty('border-color', '#50a58e', 'important');
         card.style.setProperty('color', '#ffffff', 'important');
         card.querySelectorAll('span, strong, svg').forEach(child => {
             child.style.setProperty('color', '#ffffff', 'important');
