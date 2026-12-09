@@ -80,6 +80,7 @@ function createMonerailsCardsAdapter({env=process.env,request=fetch}={}){
   async fund(cardId,cents,key){return card(await call('/cards/'+id(cardId)+'/fund','POST',{amount:amount(cents)},key),cardId);},
   async withdraw(cardId,cents,key){return card(await call('/cards/'+id(cardId)+'/withdraw','POST',{amount:amount(cents)},key),cardId);},
   async freeze(cardId,key){return card(await call('/cards/'+id(cardId)+'/freeze','POST',{},key),cardId);},
+  async terminate(cardId,key){return card(await call('/cards/'+id(cardId)+'/terminate','POST',{},key),cardId);},
   async unfreeze(cardId,key){return card(await call('/cards/'+id(cardId)+'/unfreeze','POST',{},key),cardId);}
  });
 }
