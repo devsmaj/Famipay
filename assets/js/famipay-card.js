@@ -96,7 +96,7 @@
     function applyAppearance(card,value){
         const pref=normalize(value),index=designs.findIndex(d=>d.id===pref.design);
         card.classList.add('fp-premium-surface');
-        card.style.setProperty('--card-color',pref.color); card.style.setProperty('background','linear-gradient(120deg,transparent 15%,#ffffff20 42%,transparent 65%),'+(textures[index]||textures[0])+','+pref.color,'important');
+        card.style.setProperty('--card-color',pref.color); card.style.setProperty('background','linear-gradient(120deg,transparent 15%,#ffffff20 42%,transparent 65%),'+(textures[index]||textures[0])+',linear-gradient(145deg,'+pref.color+','+pref.color+')','important');
         if(card.matches('.fp-realistic-card')&&typeof matchMedia==='function'&&matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches){
             card.onpointermove=e=>{const r=card.getBoundingClientRect();card.style.transform='perspective(900px) rotateX('+((.5-(e.clientY-r.top)/r.height)*7)+'deg) rotateY('+(((e.clientX-r.left)/r.width-.5)*7)+'deg)';};
             card.onpointerleave=()=>{card.style.transform='';};
@@ -114,7 +114,7 @@
         options.append(node('legend','Card appearance'));const rail=node('div',null,'fp-card-style-rail');options.append(rail);
         const buttons=[];
         const update=()=>{
-            preview.replaceChildren(renderPreview?renderPreview(draft):applyAppearance(render({appearance:draft,holder}),draft));
+            color.value=draft.color;preview.replaceChildren(renderPreview?renderPreview(draft):applyAppearance(render({appearance:draft,holder}),draft));
             buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.design===draft.design)));
             root.i18n?.updatePageTranslations();
         };
@@ -145,7 +145,7 @@
                 section.removeAttribute('aria-busy');root.i18n?.updatePageTranslations();
             }
         };
-        actions.append(cancel,save);section.append(back,preview,options,custom,status,actions);update();
+        actions.append(cancel,save);section.append(back,preview,actions,status,options,custom);update();
         return section;
     }
     const root = typeof window === 'undefined' ? globalThis : window;
