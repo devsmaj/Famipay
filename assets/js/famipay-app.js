@@ -2094,7 +2094,7 @@
         }
         function operationScreen(id){
             if(clearSensitiveDetails)clearSensitiveDetails();
-            clearInterval(promoTimer);header.hidden=true;content.replaceChildren();
+            clearInterval(promoTimer);shell.classList.add('fp-card-subscreen');header.hidden=true;content.replaceChildren();
             const detail=element('section',null,'fp-card-detail fp-operation-screen');
             if(id==='fund'||id==='withdraw'){const style=element('style', '.fp-funding-hero{text-align:center;background:#eff8f3;border-radius:16px;padding:20px!important;display:grid;justify-items:center;gap:9px}.fp-funding-hero h2{font-size:28px;color:#075c40}.fp-funding-dots{text-align:center;letter-spacing:12px;color:#008653;font-size:24px;padding:16px 0}.fp-funding-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.fp-funding-keys button{min-height:48px;font-size:22px;background:#f3f7f5;border:0;border-radius:12px}.fp-operation-screen .fp-op-progress small{font-size:10px}');detail.append(style);}
             const t=s=>translateText(s);
@@ -2303,7 +2303,7 @@
             if(id==='help'){navigate('chat-support');return;}
             if(['fund','withdraw','freeze','details','transactions','apply','settings'].includes(id)){operationScreen(id);return;}
             if(id==='customize'){
-                type='virtual';content.replaceChildren();switcher.hidden=true;header.hidden=true;
+                type='virtual';shell.classList.add('fp-card-subscreen');content.replaceChildren();switcher.hidden=true;header.hidden=true;
                 const restore=()=>{header.hidden=false;switcher.hidden=false;draw();};
                 content.append(window.FamipayCard.editor({appearance,holder:holder(),renderPreview:pref=>renderCardFace(selectedCard(),pref),onCancel:restore,onBack:restore,onSave:async draft=>{
                     profileHydrationGeneration++;
@@ -2332,7 +2332,7 @@
             };
             const [title,description]=definitions[id];
             content.replaceChildren();
-            switcher.hidden=true;header.hidden=true;
+            shell.classList.add('fp-card-subscreen');switcher.hidden=true;header.hidden=true;
             const detail=element('section',null,'fp-card-detail');
             const back=element('button',translateText('‹  Back'),'fp-card-back');
             back.type='button';back.onclick=()=>{header.hidden=false;switcher.hidden=false;draw();};
@@ -2390,6 +2390,7 @@
         }
         function networkLogo(value){ const logo=element('span',null,'fp-network-logo fp-network-'+value); if(value==='mastercard'){logo.innerHTML='<svg viewBox="0 0 48 30" aria-hidden="true"><circle cx="17" cy="15" r="14" fill="#eb001b"/><circle cx="31" cy="15" r="14" fill="#f79e1b"/><path d="M24 2.88a14 14 0 0 1 0 24.24 14 14 0 0 1 0-24.24" fill="#ff5f00"/></svg>'; }else{logo.innerHTML='<svg viewBox="0 0 100 32" aria-hidden="true"><path fill="currentColor" d="M38 1 25 31H16L9 7 0 3V1h14l5 20L29 1zm12 0-7 30h-8l7-30zm22 1-2 7c-7-4-13 0-8 3 9 4 12 8 7 15-4 6-15 6-23 3l2-7c8 4 15 1 11-2-8-4-12-8-8-15 4-6 13-7 21-4zm20-1 8 30h-8l-1-5H80l-2 5h-9L82 1zm-9 19h6l-3-11z"/></svg>'; } return logo; }
         function draw(){
+            shell.classList.remove('fp-card-subscreen');
             clearSensitiveDetails?.();
             clearInterval(promoTimer);
             switcher.replaceChildren();
@@ -5117,10 +5118,12 @@
         }
         document.body.classList.remove('fp-add-money-open');
         if (shell.parentNode !== app) app.replaceChildren(shell);
-        const isPrimary = screenId === 'home' || tabRoutes.includes(screenId);
+        const isPrimary = role === 'customer' ? ['home','my-cards','my-orders','my-profile'].includes(screenId) : screenId === 'home' || tabRoutes.includes(screenId);
+        shell.dataset.privateRoute = screenId;
         shell.classList.toggle('fp-service-focused', !isPrimary);
         shell.classList.toggle('fp-dashboard-home', screenId === 'home' && role === 'customer');
         bottom.hidden = !isPrimary;
+        shell.classList.remove('fp-card-subscreen');
         main.replaceChildren();
 
         if (screenId === 'my-cards') {
