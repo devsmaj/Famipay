@@ -58,7 +58,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  await page.getByRole('button',{name:'Customize card'}).click();
  await page.locator('.fp-card-customizer').waitFor();
  await page.locator('.fp-card-swatch[data-design="gold"]').click();
- await page.getByRole('button',{name:'Confirm appearance'}).click();
+ await page.getByRole('button',{name:'Save'}).click();
  await page.locator('.fp-card-services').waitFor();
  assert.equal(records.alice.user_metadata.famipay_card_appearance.design,'gold');
  assert.match(await page.locator('.fp-card-preview').getAttribute('style'),/linear-gradient/);
