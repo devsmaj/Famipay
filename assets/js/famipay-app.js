@@ -5118,7 +5118,7 @@
         }
         document.body.classList.remove('fp-add-money-open');
         if (shell.parentNode !== app) app.replaceChildren(shell);
-        const isPrimary = role === 'customer' ? ['home','my-cards','qr-payment','my-orders','my-profile'].includes(screenId) : screenId === 'home' || tabRoutes.includes(screenId);
+        const isPrimary = role === 'customer' ? ['home','my-cards','my-orders','my-profile'].includes(screenId) : screenId === 'home' || tabRoutes.includes(screenId);
         shell.dataset.privateRoute = screenId;
         shell.classList.toggle('fp-service-focused', !isPrimary);
         shell.classList.toggle('fp-dashboard-home', screenId === 'home' && role === 'customer');
