@@ -29,3 +29,6 @@
 .fp-card-style-rail::-webkit-scrollbar{display:none}
 .fp-card-style-rail .fp-card-swatch{display:flex;align-items:center;flex:0 0 min(78vw,250px);width:min(78vw,250px);min-width:0;box-sizing:border-box;touch-action:pan-x}
 @media(min-width:800px){.fp-card-style-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.fp-card-style-rail .fp-card-swatch{width:auto;flex:0 1 auto}}
+
+/* Card studio controls remain in normal flow above the design rail. */
+.fp-card-customizer .fp-card-editor-back{display:grid;place-items:center;width:44px;height:44px;border:1px solid #dce8e2;border-radius:14px;background:#fff;color:#008a2e;font-size:26px;cursor:pointer}.fp-card-customizer .fp-card-custom-actions{display:flex;gap:12px;margin:12px 0}.fp-card-customizer .fp-card-submit{background:#008a2e;color:white;min-height:48px;border-radius:14px}.fp-card-customizer{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}.fp-card-customizer .fp-card-save-status:empty{display:none}.fp-card-customizer .fp-card-live-preview{margin:12px 0}
