@@ -768,7 +768,7 @@ function createApp({
       if (!allowed.has(key)) throw new ApiError(400, "This profile field cannot be changed.", key);
       if (key === "famipay_card_appearance") {
         if (!value || typeof value !== "object" || Array.isArray(value) || value.version !== 1 ||
-            !/^(emerald|black|mint|midnight|gold|silver|purple|rose|custom)$/.test(value.design || "") ||
+            !/^(emerald|black|mint|midnight|gold|silver|purple|rose|carbon|ocean|ruby|aurora|copper|sapphire|forest|cosmic|titanium|sunset|onyx|holo|custom)$/.test(value.design || "") ||
             typeof value.color !== "string" || !/^#[0-9a-f]{6}$/i.test(value.color))
           throw new ApiError(400, "Invalid card appearance.", key);
         patch[key] = { version: 1, design: value.design, color: value.color.toLowerCase() };
