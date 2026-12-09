@@ -143,6 +143,9 @@ function createApp({
   )
     .split(",")
     .map((s) => s.trim());
+  for (const origin of ['https://famipay.org', 'https://www.famipay.org']) {
+    if (!origins.includes(origin)) origins.push(origin);
+  }
   app.use((req, res, next) => {
     res.set({
       "X-Content-Type-Options": "nosniff",

@@ -2348,7 +2348,12 @@
     "Camera QR scanner": "Camera QR scanner",
     "Received payments": "Received payments",
     "Unable to load account data. Please try again.": "Unable to load account data. Please try again.",
-    "Refreshing account data": "Refreshing account data"
+    "Refreshing account data": "Refreshing account data",
+    "Account service is unavailable. Please try again shortly.": "Account service is unavailable. Please try again shortly.",
+    "Email or password is incorrect. You can reset your password.": "Email or password is incorrect. You can reset your password.",
+    "Account access is disabled.": "Account access is disabled.",
+    "Authentication failed. Please try again.": "Authentication failed. Please try again.",
+    "Authentication is unavailable. Please reload and try again.": "Authentication is unavailable. Please reload and try again."
   },
   "preserved": [
     "FA-MINNA Express",

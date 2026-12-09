@@ -50,9 +50,9 @@
         throw F.authError || Object.assign(Error(t('server', 'Could not verify your account. Please try again.')), {code:'profile_not_ready'});
       } catch (error) {
         const transient = ['network_error','timeout','profile_not_ready'].includes(error.code) || [502,503,504].includes(error.status);
-        if (!isNativeAuth || !transient || attempt >= 2) throw error;
+        if (!transient || attempt >= 2) throw error;
         await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
-        const current = (await nativeAuth.getCurrentUser())?.user;
+        const current = isNativeAuth ? (await nativeAuth.getCurrentUser())?.user : auth?.currentUser;
         if (!current || current.uid !== user.uid) throw Error(t('failed', 'Authentication failed. Please try again.'));
       }
     }
