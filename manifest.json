@@ -1,0 +1,18 @@
+{
+  "name": "FAMIPAY",
+  "short_name": "FAMIPAY",
+  "description": "Digital wallet, virtual cards and everyday payments in Chad.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#055542",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/assets/branding/famipay-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
