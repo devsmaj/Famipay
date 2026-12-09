@@ -2348,7 +2348,12 @@
     "Camera QR scanner": "ماسح رمز الاستجابة السريعة بالكاميرا",
     "Received payments": "الدفعات المستلمة",
     "Unable to load account data. Please try again.": "تعذر تحميل بيانات الحساب. يُرجى المحاولة مرة أخرى.",
-    "Refreshing account data": "جارٍ تحديث بيانات الحساب"
+    "Refreshing account data": "جارٍ تحديث بيانات الحساب",
+    "Account service is unavailable. Please try again shortly.": "خدمة الحساب غير متاحة. يرجى المحاولة مرة أخرى بعد قليل.",
+    "Email or password is incorrect. You can reset your password.": "البريد الإلكتروني أو كلمة المرور غير صحيحة. يمكنك إعادة تعيين كلمة المرور.",
+    "Account access is disabled.": "تم تعطيل الوصول إلى الحساب.",
+    "Authentication failed. Please try again.": "فشلت المصادقة. يرجى المحاولة مرة أخرى.",
+    "Authentication is unavailable. Please reload and try again.": "المصادقة غير متاحة. يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى."
   },
   "preserved": [
     "FA-MINNA Express",
