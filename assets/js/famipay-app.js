@@ -2308,7 +2308,13 @@
                 content.append(window.FamipayCard.editor({appearance,holder:holder(),renderPreview:pref=>renderCardFace(selectedCard(),pref),onCancel:restore,onBack:restore,onSave:async draft=>{
                     profileHydrationGeneration++;
                     const accountId=window.Famina?.user?.id;
-                    const result=await window.FamipayCard.savePreference(window.Famina?.client,accountId,draft);
+                    if(!accountId)throw new Error('Sign in to save your card appearance.');
+                    const pref=window.FamipayCard.normalize(draft);
+                    const key=window.FamipayCard.preferenceKey;
+                    const saved=await window.Famina.api('/profile/metadata',{method:'PATCH',body:{metadata:{[key]:pref}}});
+                    const confirmed=saved?.user_metadata?.[key];
+                    if(confirmed?.version!==1||confirmed.design!==pref.design||confirmed.color!==pref.color)throw new Error('Card appearance could not be confirmed. Please retry.');
+                    const result={preference:pref,user:{user_metadata:saved.user_metadata}};
                     if(window.Famina?.user?.id!==accountId)throw new Error('Your session changed. Sign in again.');
                     profileAuthMetadata={...profileAuthMetadata,...result.user.user_metadata};
                     window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...result.user.user_metadata};
