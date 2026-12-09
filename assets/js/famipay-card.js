@@ -7,7 +7,7 @@
     'use strict';
     const preferenceKey = 'famipay_card_appearance';
     const designs = Object.freeze([
-        {id:'emerald', name:'Emerald Green — Signature', color:'#005a46'},
+        {id:'emerald', name:'Emerald Green — Signature', color:'#008a2e'},
         {id:'black', name:'Matte Black — Premium', color:'#151918'},
         {id:'mint', name:'Mint Green — Lifestyle', color:'#b9efd7'},
         {id:'midnight', name:'Midnight Blue', color:'#142a49'},
