@@ -96,7 +96,7 @@
     function applyAppearance(card,value){
         const pref=normalize(value),index=designs.findIndex(d=>d.id===pref.design);
         card.classList.add('fp-premium-surface');
-        if(pref.design!=='emerald')card.style.setProperty('background','linear-gradient(120deg,transparent 15%,#ffffff20 42%,transparent 65%),'+(textures[index]||textures[0])+',linear-gradient(145deg,#17252b,'+pref.color+' 45%,#101820 100%)','important');
+        card.style.setProperty('--card-color',pref.color); card.style.setProperty('background','linear-gradient(120deg,transparent 15%,#ffffff20 42%,transparent 65%),'+(textures[index]||textures[0])+','+pref.color,'important');
         if(card.matches('.fp-realistic-card')&&typeof matchMedia==='function'&&matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches){
             card.onpointermove=e=>{const r=card.getBoundingClientRect();card.style.transform='perspective(900px) rotateX('+((.5-(e.clientY-r.top)/r.height)*7)+'deg) rotateY('+(((e.clientX-r.left)/r.width-.5)*7)+'deg)';};
             card.onpointerleave=()=>{card.style.transform='';};
@@ -107,9 +107,9 @@
         let draft = normalize(appearance), busy = false;
         const section=node('section',null,'fp-card-customizer');
         const preview=node('div',null,'fp-card-live-preview');
-        const heading=node('h2','Customize Card');
-        const back=node('button','‹  Back','fp-card-editor-back');back.type='button';back.onclick=()=>{if(!busy)(onBack||onCancel)();};
-        const hint=node('p','Choose an appearance. This does not issue or activate a card.');
+        
+        const back=node('button',null,'fp-card-editor-back');back.setAttribute('aria-label','Back');back.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 5-7 7 7 7M5 12h14"/></svg>';back.type='button';back.onclick=()=>{if(!busy)(onBack||onCancel)();};
+        
         const options=node('fieldset',null,'fp-card-palette');
         options.append(node('legend','Card appearance'));const rail=node('div',null,'fp-card-style-rail');options.append(rail);
         const buttons=[];
@@ -134,18 +134,18 @@
         const status=node('p',null,'fp-card-save-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
         const actions=node('div',null,'fp-card-custom-actions');
         const cancel=node('button','Cancel','fp-card-cancel');cancel.type='button';cancel.onclick=()=>{if(!busy)onCancel();};
-        const save=node('button','Confirm appearance','fp-card-submit');save.type='button';
+        const save=node('button','Save','fp-card-submit');save.type='button';
         save.onclick=async()=>{
             if(busy)return;busy=true;save.disabled=cancel.disabled=color.disabled=true;options.disabled=true;
             section.setAttribute('aria-busy','true');status.textContent='Saving appearance…';
             try{await onSave(draft);}catch(error){
-                status.textContent='Unable to save card appearance. Please try again.';
+                status.textContent=error?.message || 'Unable to save card appearance. Please try again.';
             }finally{
                 busy=false;save.disabled=cancel.disabled=color.disabled=false;options.disabled=false;
                 section.removeAttribute('aria-busy');root.i18n?.updatePageTranslations();
             }
         };
-        actions.append(cancel,save);section.append(back,heading,hint,preview,options,custom,actions,status);update();
+        actions.append(cancel,save);section.append(back,preview,options,custom,status,actions);update();
         return section;
     }
     const root = typeof window === 'undefined' ? globalThis : window;
