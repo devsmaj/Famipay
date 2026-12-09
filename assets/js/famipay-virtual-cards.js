@@ -44,19 +44,19 @@
       .fp-card-application-full *{box-sizing:border-box}
       .fp-card-application-full .fp-app-networks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 16px}
       .fp-card-application-full .fp-app-networks button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-width:0;min-height:0;height:44px;padding:6px 10px;margin:0;border:1px solid #dce4df;border-radius:8px;background:#fff;color:#19372e;font-size:13px;box-shadow:none}
-      .fp-card-application-full .fp-app-networks button[aria-pressed=true]{border:2px solid #087d49;background:#f3faf5}
+      .fp-card-application-full .fp-app-networks button[aria-pressed=true]{border:2px solid #008a2e;background:#f3faf5}
       .fp-card-application-full .fp-app-networks svg{width:34px;height:22px;flex:none}
       @keyframes fpApplicationSpin{to{transform:rotate(360deg)}}
       .fp-card-application-full .fp-app-spinner{display:inline-block;width:20px;height:20px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fpApplicationSpin .75s linear infinite;vertical-align:middle;margin-inline-end:10px}
       .fp-card-application-full .fp-app-loading{text-align:center;padding:65px 0 30px}
-      .fp-card-application-full .fp-app-loading .fp-app-spinner{width:46px;height:46px;border-width:4px;color:#087d49;margin:0 auto 20px;display:block}
+      .fp-card-application-full .fp-app-loading .fp-app-spinner{width:46px;height:46px;border-width:4px;color:#008a2e;margin:0 auto 20px;display:block}
       @media(prefers-reduced-motion:reduce){.fp-card-application-full .fp-app-spinner{animation-duration:2s}}
       .fp-card-application-full header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;padding:12px 16px;min-height:64px;border-bottom:1px solid #e5ebe7;background:#fff;position:sticky;top:0;z-index:1}
-      .fp-card-application-full button.fp-app-kyc-edit{display:block;width:100%;min-height:48px;padding:12px 16px;margin:10px 0 0;border:1px solid #087d49;border-radius:12px;background:transparent;color:#087d49;font:inherit;font-weight:600;cursor:pointer;box-sizing:border-box}
-      .fp-card-application-full header button.fp-op-secondary{width:44px!important;min-width:0!important;max-width:44px!important;height:44px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#087d49!important;font-size:26px!important;display:grid;place-items:center}
+      .fp-card-application-full button.fp-app-kyc-edit{display:block;width:100%;min-height:48px;padding:12px 16px;margin:10px 0 0;border:1px solid #008a2e;border-radius:12px;background:transparent;color:#008a2e;font:inherit;font-weight:600;cursor:pointer;box-sizing:border-box}
+      .fp-card-application-full header button.fp-op-secondary{width:44px!important;min-width:0!important;max-width:44px!important;height:44px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#008a2e!important;font-size:26px!important;display:grid;place-items:center}
       .fp-card-application-full header button[hidden]{visibility:hidden;pointer-events:none}
       .fp-card-application-full header strong{text-align:center;font-size:18px;line-height:1.25;letter-spacing:-.4px}
-      .fp-card-application-full header>span{display:grid;place-items:center;color:#087d49;font-size:23px}
+      .fp-card-application-full header>span{display:grid;place-items:center;color:#008a2e;font-size:23px}
       .fp-card-application-full .fp-app-result{text-align:center;padding:40px 0 24px}
       .fp-card-application-full .fp-app-result-summary{border:1px solid #e1e9e4;border-radius:12px;padding:4px 16px;margin:12px 0 32px}
       .fp-card-application-full main{padding:20px 16px;max-width:680px;margin:auto;background:#fff}
@@ -65,10 +65,10 @@
       .fp-card-application-full label{display:block;font-size:13px;color:#65766c;margin:12px 0}
       .fp-card-application-full input:not([type=checkbox]){display:block;width:100%;height:44px;padding:10px 12px;border:1px solid #dce4df;border-radius:8px;background:#fff;color:#19372e;font-size:16px;margin-top:6px}
       .fp-card-application-full input[readonly]{background:#f6f9f7}
-      .fp-card-application-full .fp-card-submit{width:100%;min-height:49px;background:#087d49;color:white;border:0;border-radius:9px;margin-top:16px;font-weight:700}
+      .fp-card-application-full .fp-card-submit{width:100%;min-height:49px;background:#008a2e;color:white;border:0;border-radius:9px;margin-top:16px;font-weight:700}
       .fp-card-application-full button:disabled{opacity:.5}
       .fp-card-application-full .fp-app-row{display:flex;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px solid #e6ece8}
-      .fp-card-application-full .fp-app-verified{background:#eaf6ee;color:#087d49;padding:12px;border-radius:8px;margin:16px 0}
+      .fp-card-application-full .fp-app-verified{background:#eaf6ee;color:#008a2e;padding:12px;border-radius:8px;margin:16px 0}
       .fp-card-application-full .fp-app-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:340px;margin:24px auto}
       .fp-card-application-full .fp-app-keys button{height:58px;border:0;background:#f4f8f5;border-radius:12px;font-size:24px;color:#19372e}
       .fp-card-application-full footer{text-align:center;padding:20px;color:#687b71;font-size:12px}
@@ -92,7 +92,7 @@
     const verified=()=>holder?.status==='verified'||holder?.provider_status==='verified';
     function show(n){
       if(!active())return;step=n;main.replaceChildren();overlay.scrollTop=0;title.textContent=n===3?'Payment authorization':'Virtual card application';
-      const progress=node('div');progress.style.cssText='display:flex;gap:6px;margin-bottom:12px';for(let j=1;j<=3;j++){const bar=node('span');bar.style.cssText='height:4px;flex:1;border-radius:4px;background:'+(j<=n?'#087d49':'#e4ebe6');progress.append(bar);}main.append(progress,node('small','STEP '+n+' OF 3'));feedback.textContent='';
+      const progress=node('div');progress.style.cssText='display:flex;gap:6px;margin-bottom:12px';for(let j=1;j<=3;j++){const bar=node('span');bar.style.cssText='height:4px;flex:1;border-radius:4px;background:'+(j<=n?'#008a2e':'#e4ebe6');progress.append(bar);}main.append(progress,node('small','STEP '+n+' OF 3'));feedback.textContent='';
       if(n===1){
         main.append(node('h2','Personal information'),node('p','Confirm the information retrieved from your KYC profile.'),node('div','Identity verification approved','fp-app-verified'));
         const fields=[['First name',profile.given_names||profile.first_name],['Last name',profile.surname||profile.last_name],['Date of birth',profile.date_of_birth,'date'],['Email address',profile.email],['Phone number',profile.phone],['Country of residence',profile.country_of_residence],['Street address',profile.residential_address||profile.street],['City',profile.city],['Region / Province',profile.region],['Postal code (optional)',profile.postal_code]];
@@ -121,10 +121,10 @@
         main.append(button('Confirm & continue',()=>{const cents=Math.round(Number(amount)*100);if(!input.checkValidity()||!Number.isSafeInteger(cents)||cents<100){feedback.textContent='Enter at least USD 1.00.';return;}if(!issueAttempted)issueKey=newKey();show(3);}),feedback);return;
       }
       main.append(node('h2','Enter payment PIN'),node('p','Enter your six-digit payment PIN to authorize your virtual card application.'),row('Initial balance',money(Math.round(Number(amount)*100))));
-      const dots=node('div');dots.style.cssText='text-align:center;letter-spacing:15px;font-size:26px;color:#087d49;margin:32px 0';dots.setAttribute('aria-live','polite');main.append(dots);
+      const dots=node('div');dots.style.cssText='text-align:center;letter-spacing:15px;font-size:26px;color:#008a2e;margin:32px 0';dots.setAttribute('aria-live','polite');main.append(dots);
       const keys=node('div',null,'fp-app-keys');const authorize=button('Authorize & issue card',async()=>{if(busy)return;if(!/^[0-9]{6}$/.test(pin)){feedback.textContent='Enter your six-digit payment PIN.';return;}if(!verified()){feedback.textContent='Cardholder verification is required before issuing a card.';return;}feedback.textContent='';busy=true;const restore=loadingButton(authorize,'Processing…');issueAttempted=true;const secret=pin;pin='';update();try{let result=await api('/cards',{method:'POST',headers:{'Idempotency-Key':issueKey},body:{network,initial_deposit_cents:Math.round(Number(amount)*100),payment_pin:secret}});if(!active())return;const card=result.card||{};const state=String(card.status||'pending').toLowerCase();const issued=state==='active';const pending=['pending','processing','submitted','issuing'].includes(state);title.textContent='Card application';back.hidden=true;main.replaceChildren();overlay.scrollTop=0;
-        const hero=node('div',null,'fp-app-result');const mark=node('div',issued?'✓':pending?'…':'!');mark.style.cssText='display:grid;place-items:center;width:112px;height:112px;margin:0 auto 24px;border:14px solid #edf8f1;border-radius:50%;background:'+(issued?'#087d49':'#65766c')+';color:white;font-size:48px;font-weight:600';
-        const heading=node('h2',issued?'Virtual card created!':pending?'Card issuance pending':'Card application status');heading.style.color=issued?'#087d49':'#19372e';
+        const hero=node('div',null,'fp-app-result');const mark=node('div',issued?'✓':pending?'…':'!');mark.style.cssText='display:grid;place-items:center;width:112px;height:112px;margin:0 auto 24px;border:14px solid #edf8f1;border-radius:50%;background:'+(issued?'#008a2e':'#65766c')+';color:white;font-size:48px;font-weight:600';
+        const heading=node('h2',issued?'Virtual card created!':pending?'Card issuance pending':'Card application status');heading.style.color=issued?'#008a2e':'#19372e';
         hero.append(mark,heading,node('p',issued?'Your virtual card is ready. You can now manage your card and make online payments.':pending?'Your application is awaiting issuer confirmation. Check your Cards dashboard for updates.':'The issuer has not confirmed an active card. Check your application status before trying again.'));
         const summary=node('section',null,'fp-app-result-summary');const confirmedBalance=card.balance_minor;
         summary.append(row('Card type','Virtual card'),row('Card balance',confirmedBalance==null?'Awaiting confirmation':money(confirmedBalance)),row('Card status',issued?'Active':state));
