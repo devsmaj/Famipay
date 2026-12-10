@@ -270,6 +270,9 @@
     "filter": "Filter"
   },
   "text": {
+    "Profile updated": "Profile updated",
+    "Your account profile was updated.": "Your account profile was updated.",
+    "Profile updated: Your account profile was updated.": "Profile updated: Your account profile was updated.",
     "App Lock": "App Lock",
     "Fingerprint or phone PIN": "Fingerprint or phone PIN",
     "Lock after leaving the app": "Lock after leaving the app",
