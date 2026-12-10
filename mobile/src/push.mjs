@@ -26,7 +26,7 @@ export async function installPush(window, messaging) {
     const register = async value => {
         const app = window.Famina;
         if (!value || !app?.user?.id) return;
-        const locale = String(window.i18n?.language || window.document?.documentElement?.lang || 'en').toLowerCase().split('-')[0];
+        const locale = (window.navigator?.languages || [window.navigator?.language]).map(value => String(value || '').toLowerCase().split(/[-_]/)[0]).find(value => ['en','fr','ar'].includes(value)) || 'en';
         await app.api('/notifications/devices', {method: 'POST', body: {token: value, platform: 'android', locale: ['en','fr','ar'].includes(locale) ? locale : 'en'}, background: true});
         token = value;
         registeredUser = app.user.id;
@@ -78,6 +78,7 @@ export async function installPush(window, messaging) {
         return pending;
     };
     window.FaminaPushNotifications = {enable, getToken: () => enable(false), deleteToken: unregister};
+    window.addEventListener('languagechange', sync);
     window.addEventListener('famina-auth-updated', sync);
     window.addEventListener('famina-signed-out', sync);
     window.document.addEventListener('visibilitychange', () => {
