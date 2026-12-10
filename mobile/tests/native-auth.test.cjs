@@ -30,7 +30,7 @@ function fixture(page = 'login', verified = true) {
     const context = {window,location:{href:'https://localhost/'+page+'.html',pathname:'/'+page+'.html',search:'',replace:value=>redirects.push(value)},
         document:{body:{dataset:{authPage:page}},documentElement:{lang:'en'},getElementById:get,querySelectorAll:()=>[],querySelector:()=>element(),addEventListener(){}},
         sessionStorage:{setItem(){},getItem(){return null;},removeItem(){}},URL,URLSearchParams,console,
-        setInterval:()=>1,clearInterval(){},setTimeout:callback=>{calls.push(['timer',callback]);},history:{replaceState(){}}};
+        setInterval:()=>1,clearInterval(){},setTimeout:callback=>{calls.push(['timer',callback]);},MutationObserver:class{constructor(callback){this.callback=callback;}observe(){}disconnect(){}},history:{replaceState(){}}};
     return {get,calls,redirects,nativeAuth,F,context,setUser:value=>{user=value;},identity};
 }
 async function submit(app) {
