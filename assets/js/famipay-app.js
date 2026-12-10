@@ -2104,7 +2104,7 @@
             const usdMoney=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(cents)/100);
             const button=(label,fn,secondary=false)=>{const b=element('button',t(label),secondary?'fp-op-secondary':'fp-card-submit');b.type='button';b.onclick=async()=>{if(b.disabled)return;const result=fn();if(!result||typeof result.then!=='function')return;b.setAttribute('aria-busy','true');try{await result;}catch(error){popup(error.message||t('Operation failed'));}finally{b.removeAttribute('aria-busy');}};return b;};
             const home=()=>{if(clearSensitiveDetails)clearSensitiveDetails();if(id==='settings'){operationScreen('details');return;}header.hidden=false;draw();};
-            const titles={fund:'Fund card',withdraw:'Withdraw funds',freeze:'Freeze card',details:'Card details',transactions:'Card transactions',apply:'Virtual card application',settings:'Card Settings'};
+            const titles={fund:'Fund card',withdraw:'Withdraw funds',freeze:'Freeze card',details:'Card details',transactions:'Card transactions',apply:'Virtual card application',settings:'Card Settings',close:'Close virtual card'};
             const icon=(name)=>{const e=element('span',null,'fp-op-icon');const paths={wallet:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6v5h6"/>',card:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/>',receipt:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',shield:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM9 12l2 2 4-4"/>',back:'<path d="m12 5-7 7 7 7M5 12h15"/>',user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',check:'<path d="m5 12 4 4L19 6"/>'};e.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';return e;};
             const route=(name,label,value,sub)=>{const e=element('div',null,'fp-op-route');const info=element('div');info.append(element('small',t(label)),element('strong',value));if(sub)info.append(element('small',sub));e.append(icon(name),info);return e;};
             const head=element('div',null,'fp-op-header');const back=button('‹',home,true);back.replaceChildren(icon('back').firstElementChild);back.setAttribute('aria-label',t('Back'));head.append(back,element('h2',t(titles[id])),icon('shield').firstElementChild);detail.append(head);
@@ -2236,6 +2236,21 @@
                     body.append(p,pinLabel,submit);
                 }else{popup(t('An active issued card is required.'));body.append(p);}
                 body.append(notice(unavailable),button('Back to cards',home,true));
+            }else if(id==='close'){
+                const current=selectedCard();
+                body.append(notice('Closing your card is permanent. Transaction records are retained. Cards with remaining funds require support to reconcile the balance before closure.'));
+                if(current&&['active','frozen'].includes(current.status)){
+                    const label=element('label',t('Six-digit payment PIN'),'fp-card-field'),pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.maxLength=6;label.append(pin);
+                    let idem=null;
+                    const submit=button('Permanently close card',async()=>{
+                        if(!/^\d{6}$/.test(pin.value)){popup(t('Enter your six-digit payment PIN.'));return;}
+                        if(!window.confirm(t('Permanently close this card? This cannot be undone.')))return;
+                        submit.disabled=pin.disabled=true;idem ||= crypto.randomUUID();
+                        try{const result=await window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/terminate',{method:'POST',background:true,headers:{'Idempotency-Key':idem},body:{payment_pin:pin.value}});if(result?.card?.status==='terminated'){popup(t('Your virtual card has been closed.'),'success');await refreshCards();home();}else{popup(t('Waiting for provider confirmation.'),'info');await refreshCards();home();}}
+                        catch(error){popup(error.message||t('Card status could not be updated.'));}finally{pin.value='';submit.disabled=pin.disabled=false;}
+                    });body.append(label,submit);
+                }
+                body.append(button('Back to cards',home,true));
             }else if(id==='details'){
                 const current=selectedCard(),p=panel(),feedback=element('p',null,'fp-card-feedback');
                 p.append(row('Cardholder',holder()||t('Unavailable')),row('Card number',current?.masked_number||'•••• •••• •••• ••••'),row('Expiry date','•• / ••'),row('CVV','•••'),row('Currency','USD'),row('Card status',t(current?.status||'Unconfirmed')));
@@ -2267,7 +2282,7 @@
  const group=(title,items)=>{const g=element('section',null,'fp-settings-group');g.append(element('h3',t(title)));items.forEach(([key,label,desc,action])=>{const b=element('button',null,'fp-settings-row'+(key==='close'?' danger':''));b.type='button';const mark=element('span',null,'fp-settings-icon');mark.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[key]+'</svg>';const copy=element('span',null,'fp-settings-copy');copy.append(element('strong',t(label)),element('small',t(desc)));const arrow=element('span',null,'fp-settings-arrow');arrow.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m9 6 6 6-6 6"/></svg>';b.append(mark,copy,arrow);if(action)b.onclick=action;else{b.disabled=true;b.title=t('Available after card issuance');}g.append(b);});body.append(g);};
  group('Security & controls',[['freeze','Freeze card','Temporarily block card payments',()=>showDetail('freeze')],['limits','Spending limits','Manage your card spending'],['online','Online payments','Control online card purchases'],['bell','Card notifications','Manage transaction alerts']]);
  group('Personalization',[['settings','Customize card','20 free card designs',()=>showDetail('customize')]]);
- group('Card management',[['close','Close virtual card','Permanently terminate your card']]);
+ group('Card management',[['close','Close virtual card','Permanently terminate your card', ['active','frozen'].includes(selectedCard()?.status)?()=>showDetail('close'):null]]);
  body.append(notice('Card controls become available after issuance and provider confirmation.'));
  }else if(id==='apply'){
                 const target=element('section',null,'fp-card-detail');body.append(target);

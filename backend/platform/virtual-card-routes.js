@@ -350,9 +350,9 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
       if(['fund','withdraw'].includes(operation.operation)){
         const transactions=await issuerTransactions(req.user.id,card);
         await reconcileCardOperations(req.user.id,card,transactions);
-      }else if(['freeze','unfreeze'].includes(operation.operation)){
+      }else if(['freeze','unfreeze','terminate'].includes(operation.operation)){
         const current=await provider.getCard(card.provider_card_id);
-        const target=operation.operation==='freeze'?'frozen':'active';
+        const target=operation.operation==='terminate'?'terminated':operation.operation==='freeze'?'frozen':'active';
         await storeCard(req.user.id,await ownHolder(req.user.id),current);
         if(current.status===target){
           await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:operation.operation,p_idempotency:operation.idempotency_key,p_provider:null,p_status:'successful',p_amount:0,p_currency:'USD',p_payload:{}},null,true);
@@ -365,19 +365,20 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
   }));
   router.post('/:id/fund',run(async(req,res)=>{requireEnabled();const card=await ownCard(req);const cents=Number(req.body?.usd_cents);if(!Number.isSafeInteger(cents)||cents<1)throw new ApiError(400,'Enter a positive USD cent amount.');const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:'fund',p_xaf_amount:Number(req.body?.xaf_amount),...rateConfigArgs(await rateConfig()),p_idempotency_key:key(req)},null,true);res.status(201).set('Cache-Control','no-store').json({quote,sandbox:true});}));
   router.post('/:id/withdraw',run(async(req,res)=>{requireEnabled();const card=await ownCard(req);const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:'withdraw',p_xaf_amount:Number(req.body?.xaf_amount),...rateConfigArgs(await rateConfig(),'withdraw'),p_idempotency_key:key(req)},null,true);res.status(201).set('Cache-Control','no-store').json({quote,sandbox:true});}));
-  for(const action of ['freeze','unfreeze'])router.post('/:id/'+action,run(async(req,res)=>{
+  for(const action of ['freeze','unfreeze','terminate'])router.post('/:id/'+action,run(async(req,res)=>{
     requireEnabled();
     const card=await ownCard(req);
     await verifyPaymentPin({db,env,userId:req.user.id,pin:req.body?.payment_pin});
-    const idem=key(req),target=action==='freeze'?'frozen':'active';
+    const idem=key(req),target=action==='terminate'?'terminated':action==='freeze'?'frozen':'active';
     const current=await provider.getCard(card.provider_card_id);
     if(current.status===target)return res.set('Cache-Control','no-store').json({card:current,unchanged:true,sandbox:true});
-    if(current.status!==(action==='freeze'?'active':'frozen'))throw new ApiError(409,'Card is not in a state that can be changed.');
+    if(action==='terminate'&&(current.balance!==0||card.balance_minor!==0))throw new ApiError(409,'Card closure requires a zero balance. Contact support to reconcile remaining funds.');
+    if(action==='terminate'?!['active','frozen'].includes(current.status):current.status!==(action==='freeze'?'active':'frozen'))throw new ApiError(409,'Card is not in a state that can be changed.');
     const operation=await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:action,p_idempotency:idem,p_provider:null,p_status:'pending',p_amount:0,p_currency:'USD',p_payload:{}},null,true);
     if(!operation?.id)throw new ApiError(503,'Card status change could not be recorded.');
     let providerResponseComplete=false;
     try{
-      const changed=action==='freeze'?await provider.freeze(card.provider_card_id,idem):await provider.unfreeze(card.provider_card_id,idem);
+      const changed=action==='terminate'?await provider.terminate(card.provider_card_id,idem):action==='freeze'?await provider.freeze(card.provider_card_id,idem):await provider.unfreeze(card.provider_card_id,idem);
       providerResponseComplete=true;
       if(changed.pending||changed.status!==target){
         res.status(202).set('Cache-Control','no-store').json({operation:{...operation,status:'pending'},card,sandbox:true});
@@ -393,7 +394,7 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
         throw error;
       }
       await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:action,p_idempotency:idem,p_provider:null,p_status:'reconciliation_required',p_amount:0,p_currency:'USD',p_payload:{}},null,true);
-      await notify(req.user.id,action==='freeze'?'card_freeze_pending':'card_unfreeze_pending',card.provider_card_id,{},idem,true);
+      if(action!=='terminate')await notify(req.user.id,action==='freeze'?'card_freeze_pending':'card_unfreeze_pending',card.provider_card_id,{},idem,true);
       res.status(202).set('Cache-Control','no-store').json({operation:{...operation,status:'reconciliation_required'},message:'Provider outcome is being reconciled.',sandbox:true});
     }
   }));
