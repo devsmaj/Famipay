@@ -24,6 +24,7 @@ const pending='famina-pending-email-verification';
 const confirmationText=(key,fallback)=>window.i18n?.t?.('auth.'+key,fallback)||fallback;
 const url=new URL('verify-email.html',location.href).href;
 function controls(){
+ if(!busy&&!finished)check.textContent=tr('Check verification','Vérifier la confirmation','التحقق من التأكيد');
  const remaining=Math.max(0,Math.ceil((until-Date.now())/1000));
  check.disabled=busy||finished;resend.disabled=busy||finished||remaining>0;
  const template=window.i18n?.t?.('auth.confirmation_countdown','Resend in {seconds} seconds.')||'Resend in {seconds} seconds.';
@@ -83,7 +84,7 @@ resend.addEventListener('click',()=>run(async()=>{
  msg('Verification email sent again.','E-mail de vérification renvoyé.','تم إرسال رسالة التحقق مجدداً.');
 },resend));
 (async()=>{
- check.textContent=tr("I've Verified My Email","J’ai vérifié mon e-mail","لقد تحققت من بريدي الإلكتروني");
+ controls();
  try{ $('verification-destination').textContent=sessionStorage.getItem(pending)||'';}catch(_){}
  await run(async()=>{
  if(nativeAuth){
@@ -104,7 +105,8 @@ resend.addEventListener('click',()=>run(async()=>{
  });
  if(!finished)timer=setInterval(()=>{controls();if(auth?.currentUser&&!document.hidden)silentCheck();},5000);
 })();
-window.addEventListener('focus',()=>{silentCheck();});
+new MutationObserver(()=>controls()).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+window.addEventListener('focus',()=>{controls();silentCheck();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)silentCheck();});
 window.addEventListener('pagehide',()=>clearInterval(timer));
 })();
