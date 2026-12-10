@@ -2359,7 +2359,13 @@
     "Email or password is incorrect. You can reset your password.": "L’adresse e-mail ou le mot de passe est incorrect. Vous pouvez réinitialiser votre mot de passe.",
     "Account access is disabled.": "L’accès au compte est désactivé.",
     "Authentication failed. Please try again.": "Échec de l’authentification. Veuillez réessayer.",
-    "Authentication is unavailable. Please reload and try again.": "L’authentification est indisponible. Veuillez actualiser la page et réessayer."
+    "Authentication is unavailable. Please reload and try again.": "L’authentification est indisponible. Veuillez actualiser la page et réessayer.",
+    "Identity document submitted": "Pièce d’identité envoyée",
+    "Your national identity card was submitted for verification.": "Votre carte nationale d’identité a été envoyée pour vérification.",
+    "Your passport was submitted for verification.": "Votre passeport a été envoyé pour vérification.",
+    "Our team aims to review your documents within 24 hours.": "Notre équipe s’efforce d’examiner vos documents dans un délai de 24 heures.",
+    "Identity document submitted: Your national identity card was submitted for verification.": "Pièce d’identité envoyée : Votre carte nationale d’identité a été envoyée pour vérification.",
+    "Identity document submitted: Your passport was submitted for verification.": "Pièce d’identité envoyée : Votre passeport a été envoyé pour vérification."
   },
   "preserved": [
     "FA-MINNA Express",
