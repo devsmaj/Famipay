@@ -287,7 +287,8 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 if (!evidenceReady) { images.replaceChildren(); throw Error('Documents could not be opened.'); }
                 status.remove();
                 reject.disabled = false;
-                approve.disabled = false;
+                approve.disabled = !(item.provider_status === 'passed' && item.document_check_passed === true && item.liveness_check_passed === true && item.face_match_passed === true);
+                if(approve.disabled) controls.prepend(element('p',translate('Approval requires successful document, liveness and face-match checks plus complete evidence.')));
                 requestUpdate.disabled = false;
                 notify('Documents loaded successfully.', 'success');
             } catch (error) {
@@ -330,6 +331,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
             reject.disabled = true;
             approve.disabled = true;
             view.disabled = true;
+            requestUpdate.disabled = true;
             try {
                 await window.Famina.api(`/admin/identity-verifications/${encodeURIComponent(item.id)}/review`, {
                     method: 'POST',
@@ -340,7 +342,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 refresh();
             } catch (error) {
                 reject.disabled = false;
-                approve.disabled = !evidenceReady;
+                approve.disabled = !evidenceReady || !(item.provider_status === 'passed' && item.document_check_passed === true && item.liveness_check_passed === true && item.face_match_passed === true);
                 requestUpdate.disabled = !evidenceReady;
                 view.disabled = false;
                 notify(error.message || 'Review decision could not be saved.');
