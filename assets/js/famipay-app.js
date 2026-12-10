@@ -1,5 +1,30 @@
 (() => {
     'use strict';
+    // Session-memory only: never use a cached balance for payment authorization.
+    let walletSnapshot = null, walletRequest = null;
+    const walletAccount = () => window.Famina?.user?.id || null;
+    function cachedWalletBalance() {
+        const account = walletAccount();
+        if (!account || walletSnapshot?.account !== account) return null;
+        return walletSnapshot.wallet.available;
+    }
+    function refreshWalletSnapshot() {
+        const account = walletAccount();
+        if (!account) return Promise.reject(new Error('Sign in required.'));
+        if (walletRequest?.account === account) return walletRequest.promise;
+        const request = {account};
+        request.promise = Promise.resolve().then(() => window.Famina.api('/wallet',{method:'GET',background:true})).then(wallet => {
+            if (walletAccount() !== account) throw new Error('Account changed.');
+            if (wallet?.sandbox !== true || wallet.available == null || !Number.isSafeInteger(Number(wallet.available))) throw new Error('Invalid wallet response.');
+            const confirmed = {...wallet,available:Number(wallet.available)};
+            walletSnapshot = {account,wallet:confirmed};
+            return confirmed;
+        }).finally(() => {if(walletRequest === request) walletRequest = null;});
+        walletRequest = request;
+        return request.promise;
+    }
+    window.addEventListener('pagehide',()=>{walletSnapshot=null;walletRequest=null;});
+
 
     // Solid green cards, scoped to services and the two reward tiles.
     const serviceCardTheme = document.createElement('style');
@@ -2583,10 +2608,10 @@
         const eye = element('button',null,'fp-me-eye'); eye.type='button';
         eye.append(svgIcon('eye-off')); eye.setAttribute('aria-label','Show wallet status');
         
-        let availableBalance=null;
+        let availableBalance=cachedWalletBalance();
         const paintBalance=()=>{const masked=isBalanceHidden();hidden.textContent=masked?'****':availableBalance===null?'—':(window.i18n?.formatCurrency(availableBalance,'XAF')||`${availableBalance.toLocaleString()} FCFA`);eye.replaceChildren(svgIcon(masked?'eye-off':'eye'));};
         eye.onclick=()=>{toggleBalancePreference();paintBalance();};paintBalance();
-        window.Famina?.api?.('/wallet',{method:'GET',background:true}).then(wallet=>{if(wallet?.sandbox===true&&Number.isSafeInteger(Number(wallet.available))){availableBalance=Number(wallet.available);paintBalance();}}).catch(()=>{});
+        refreshWalletSnapshot().then(wallet=>{if(hidden.isConnected){availableBalance=wallet.available;paintBalance();}}).catch(()=>{});
         balanceLine.append(eye,hidden);
         balance.append(balanceLine);
         page.append(balance);
@@ -5213,7 +5238,7 @@
             const balanceValue = element('strong', null, 'fp-classic-balance-value');
             const visibility = element('button', null, 'fp-balance-visibility');
             visibility.type = 'button';
-            let availableBalance = null;
+            let availableBalance = cachedWalletBalance();
             const updateBalance = () => {
                 const balanceHidden=isBalanceHidden();
                 balanceValue.textContent = balanceHidden ? '******' :
@@ -5270,7 +5295,7 @@
                     refreshBanner.classList.remove('is-visible');
                 }
                 refreshInFlight = Promise.resolve().then(() => Promise.all([
-                    window.Famina.api('/wallet', {method:'GET', background:true}),
+                    refreshWalletSnapshot().then(wallet=>{if(balance.isConnected){availableBalance=wallet.available;updateBalance();}return wallet;}),
                     window.Famina.api('/transactions', {method:'GET', background:true}),
                 ])).then(([wallet, rows]) => {
                     if (!balance.isConnected) return;
@@ -5283,7 +5308,7 @@
                     renderRecentTransactions(rows);
                 }).catch(() => {
                     if (!balance.isConnected) return;
-                    balanceStatus.textContent = translateText('Sandbox balance is unavailable. Try again.');
+                    balanceStatus.textContent = translateText(availableBalance===null?'Sandbox balance is unavailable. Try again.':'Last confirmed balance');
                     refreshBanner.classList.add('is-visible');
                 }).finally(() => {
                     refreshSpinner.classList.remove('is-visible');
