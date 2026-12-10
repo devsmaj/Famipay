@@ -2359,7 +2359,13 @@
     "Email or password is incorrect. You can reset your password.": "البريد الإلكتروني أو كلمة المرور غير صحيحة. يمكنك إعادة تعيين كلمة المرور.",
     "Account access is disabled.": "تم تعطيل الوصول إلى الحساب.",
     "Authentication failed. Please try again.": "فشلت المصادقة. يرجى المحاولة مرة أخرى.",
-    "Authentication is unavailable. Please reload and try again.": "المصادقة غير متاحة. يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى."
+    "Authentication is unavailable. Please reload and try again.": "المصادقة غير متاحة. يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى.",
+    "Identity document submitted": "تم إرسال وثيقة الهوية",
+    "Your national identity card was submitted for verification.": "تم إرسال بطاقة هويتك الوطنية للتحقق.",
+    "Your passport was submitted for verification.": "تم إرسال جواز سفرك للتحقق.",
+    "Our team aims to review your documents within 24 hours.": "يسعى فريقنا إلى مراجعة وثائقك خلال 24 ساعة.",
+    "Identity document submitted: Your national identity card was submitted for verification.": "تم إرسال وثيقة الهوية: تم إرسال بطاقة هويتك الوطنية للتحقق.",
+    "Identity document submitted: Your passport was submitted for verification.": "تم إرسال وثيقة الهوية: تم إرسال جواز سفرك للتحقق."
   },
   "preserved": [
     "FA-MINNA Express",
