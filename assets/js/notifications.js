@@ -20,7 +20,7 @@
         const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         icon.setAttribute('viewBox', '0 0 24 24');
         icon.setAttribute('aria-hidden', 'true');
-        icon.innerHTML = '<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3h.01"/>';
+        icon.innerHTML = type === 'success' ? '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>' : '<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3h.01"/>';
         const text = document.createElement('p');
         text.textContent = translate(message);
         const dismiss = document.createElement('button');
