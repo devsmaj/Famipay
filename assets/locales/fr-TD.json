@@ -196,13 +196,15 @@
     "last_name_required": "Saisissez un nom valide.",
     "phone_invalid": "Saisissez un numéro international valide avec son indicatif.",
     "continue": "Enregistrer et continuer",
-    "pin_title": "Créer votre code PIN sécurisé",
+    "pin_title": "Créez votre code PIN sécurisé",
     "pin_note": "Votre code PIN est haché de manière sécurisée sur le serveur et n’est jamais enregistré dans votre navigateur.",
     "confirm_pin": "Confirmer le code PIN",
-    "save_pin": "Enregistrer le code PIN en toute sécurité",
+    "save_pin": "Enregistrer le code PIN",
     "ready_title": "Votre compte est prêt",
     "ready_message": "Votre profil vérifié est complet. Vous pouvez maintenant ouvrir l’accueil FAMIPAY.",
-    "home": "Ouvrir FAMIPAY"
+    "home": "Ouvrir FAMIPAY",
+    "pin_guidance": "Définissez un code PIN à 6 chiffres pour vos paiements, transactions et le verrouillage de l’application.",
+    "pin_warning": "Ne partagez jamais votre code PIN."
   },
   "cart": {
     "title": "Votre panier",
