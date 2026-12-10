@@ -17,7 +17,7 @@ function nativeUser(user) {
    this.emailVerified=Boolean(latest?.emailVerified);
   },
   async getIdToken(forceRefresh){return (await nativeAuth.getIdToken({forceRefresh:Boolean(forceRefresh)})).token;},
-  async sendEmailVerification(){await nativeAuth.sendEmailVerification({});}
+  async sendEmailVerification(){await nativeAuth.setLanguageCode({languageCode:lang()});await nativeAuth.sendEmailVerification({});}
  };
 }
 const pending='famina-pending-email-verification';
@@ -80,6 +80,7 @@ async function silentCheck(){
 check.addEventListener('click',()=>{if(!auth)return;run(()=>inspect(true),check);});
 resend.addEventListener('click',()=>run(async()=>{
  if(!auth.currentUser){location.replace('login.html');return;}
+ if(!nativeAuth)auth.languageCode=lang();
  await auth.currentUser.sendEmailVerification({url});until=Date.now()+60000;
  msg('Verification email sent again.','E-mail de vérification renvoyé.','تم إرسال رسالة التحقق مجدداً.');
 },resend));
