@@ -2105,7 +2105,7 @@
         const content=element('div',null,'fp-card-body');
         let type='virtual';
         let network='visa';
-        let cardPolicy={concurrent:1,monthly:1};
+        let cardPolicy={concurrent:5,monthly:5};
         const cardLimitReached=()=>{const month=new Date();month.setUTCDate(1);month.setUTCHours(0,0,0,0);return issuedCards.filter(c=>['active','pending','frozen'].includes(c.status)).length>=cardPolicy.concurrent||issuedCards.filter(c=>Date.parse(c.created_at)>=month.getTime()).length>=cardPolicy.monthly;};
         let issuedCards=[],cardLoadState='loading',cardTransactions=new Map(),cardRefreshVersion=0;
         const selectedIds={};
@@ -2294,7 +2294,8 @@
                 const current=selectedCard();
                 body.append(notice('Closing your card is permanent. Transaction records are retained. Cards with remaining funds require support to reconcile the balance before closure.'));
                 if(current&&['active','frozen'].includes(current.status)){
-                    const label=element('label',t('Six-digit payment PIN'),'fp-card-field'),pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.maxLength=6;label.append(pin);
+                    if(Number(current.balance_minor)>0){body.append(button('Withdraw funds',()=>showDetail('withdraw')),button('Back to cards',home,true));return;}
+                    const label=element('label',t('Six-digit payment PIN'),'fp-card-field'),pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';pin.maxLength=6;label.append(pin);
                     let idem=null;
                     const submit=button('Permanently close card',async()=>{
                         if(!/^\d{6}$/.test(pin.value)){popup(t('Enter your six-digit payment PIN.'));return;}
