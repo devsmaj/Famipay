@@ -615,6 +615,21 @@
         return value;
     }
 
+    function openPaymentProcessing(amountLabel) {
+        const dialog=document.createElement('dialog');
+        dialog.className='fp-transfer-processing-dialog';
+        const lang=(document.documentElement.lang||'en').slice(0,2);
+        const title=lang==='ar'?'جارٍ معالجة الدفع':lang==='fr'?'Traitement du paiement':'Payment processing';
+        const wait=lang==='ar'?'يرجى الانتظار':lang==='fr'?'Veuillez patienter':'Please wait';
+        dialog.setAttribute('aria-label',title);
+        dialog.addEventListener('cancel',e=>e.preventDefault());
+        const ring=element('div',null,'fp-transfer-processing-ring');
+        const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='FAMIPAY';ring.append(logo);
+        dialog.append(ring,element('h2',title),element('strong',amountLabel),element('p',wait));
+        document.body.append(dialog);dialog.showModal();
+        return ()=>{if(dialog.open)dialog.close();dialog.remove();};
+    }
+
     function backIcon() {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 24 24');
@@ -1069,13 +1084,13 @@
                 const panel=element('div');panel.style.cssText='flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:clamp(3px,1.2dvh,12px);min-height:0';
                 const lock=element('span');const lockSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');lockSvg.setAttribute('viewBox','0 0 24 24');lockSvg.setAttribute('width','30');lockSvg.setAttribute('height','30');const lockPath=document.createElementNS(lockSvg.namespaceURI,'path');lockPath.setAttribute('d','M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4 M12 14v3');lockPath.setAttribute('fill','none');lockPath.setAttribute('stroke','#008a2e');lockPath.setAttribute('stroke-width','1.7');lockPath.setAttribute('stroke-linejoin','round');lockSvg.append(lockPath);lock.append(lockSvg);lock.style.cssText='width:clamp(36px,8dvh,68px);height:clamp(36px,8dvh,68px);flex-shrink:0;border-radius:50%;background:#e0f4e9;display:grid;place-items:center;font-size:26px';
                 const title=element('h2',translateText('Enter Payment PIN'));title.style.margin='0';const hint=element('p',translateText('Enter your six-digit payment PIN'));hint.style.cssText='color:#888;margin:0;font-size:14px';const total=element('h1',currency(quote.total_debit));total.style.cssText='font-size:30px;margin:10px 0';
-                const dots=element('div');dots.style.cssText='direction:ltr;display:flex;gap:8px;justify-content:center';const feedback=element('p');feedback.setAttribute('aria-live','polite');feedback.style.color='#008a2e';const recipient=element('p',translateText('Transfer to')+' '+state.recipient);recipient.style.cssText='font-size:13px;color:#888;margin:0';const forgot=makeButton('Forgot Payment PIN?','',()=>{pin.value='';navigate('settings-forgot-payment-pin');});forgot.style.cssText='background:white;border:0;color:#008a2e;font-size:14px;min-height:0;padding:8px';panel.append(lock,title,hint,total,recipient,dots,forgot);const processingDialog=document.createElement('dialog');processingDialog.className='fp-transfer-processing-dialog';processingDialog.setAttribute('aria-label',translateText('Payment processing'));processingDialog.addEventListener('cancel',e=>e.preventDefault());const ring=element('div',null,'fp-transfer-processing-ring');const logo=document.createElement('img');logo.src='assets/branding/famipay-mark.svg';logo.alt='FAMIPAY';ring.append(logo);processingDialog.append(ring,element('h2',translateText('Payment processing')),element('strong',currency(quote.total_debit)),element('p',translateText('Please wait')));const stopProcessing=()=>{if(processingDialog.open)processingDialog.close();processingDialog.remove();};
+                const dots=element('div');dots.style.cssText='direction:ltr;display:flex;gap:8px;justify-content:center';const feedback=element('p');feedback.setAttribute('aria-live','polite');feedback.style.color='#008a2e';const recipient=element('p',translateText('Transfer to')+' '+state.recipient);recipient.style.cssText='font-size:13px;color:#888;margin:0';const forgot=makeButton('Forgot Payment PIN?','',()=>{pin.value='';navigate('settings-forgot-payment-pin');});forgot.style.cssText='background:white;border:0;color:#008a2e;font-size:14px;min-height:0;padding:8px';panel.append(lock,title,hint,total,recipient,dots,forgot);let stopProcessing=()=>{};
                 const keys=element('div');keys.style.cssText='direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 12px';const pin={value:''};let processing=false;
                 const paint=()=>{dots.replaceChildren();for(let k=0;k<6;k++){const dot=element('span',k<pin.value.length?'●':'');dot.style.cssText='width:clamp(30px,10vw,40px);height:40px;border:'+(k===pin.value.length?'2px solid #008a2e':'1px solid #d9e0dc')+';background:#f8faf9;color:#008a2e;border-radius:8px;display:grid;place-items:center;font-size:22px';dots.append(dot);}};
                 const submit=async()=>{if(processing||!/^\d{6}$/.test(pin.value))return;
                     const fingerprint=state.account+':'+state.amount;
                     if(state.transferFingerprint!==fingerprint){state.transferKey=crypto.randomUUID();state.transferFingerprint=fingerprint;}
-                    processing=true;keys.querySelectorAll('button').forEach(b=>b.disabled=true);cancel.disabled=true;forgot.disabled=true;document.body.append(processingDialog);processingDialog.showModal();
+                    processing=true;keys.querySelectorAll('button').forEach(b=>b.disabled=true);cancel.disabled=true;forgot.disabled=true;stopProcessing=openPaymentProcessing(currency(quote.total_debit));
                     try{const result=await window.Famina.api('/transfers',{method:'POST',background:true,headers:{'Idempotency-Key':state.transferKey},body:{recipient_account_number:state.account,amount:Number(state.amount),payment_pin:pin.value}});
                         if(result?.transfer?.status!=='successful'||!result.transfer.id)throw Error('Transfer not confirmed. Check transaction history before retrying.');
                         stopProcessing();pin.value='';state.step=5;root.style.cssText='position:fixed;inset:0;z-index:1000;width:100%;height:100dvh;background:white;overflow:hidden;box-sizing:border-box;padding:16px';root.replaceChildren();const success=element('section');success.style.cssText='height:100%;display:flex;flex-direction:column;gap:clamp(8px,2dvh,20px);text-align:center;background:white';const done=makeButton('Done','',()=>navigate('home'));done.style.cssText='align-self:flex-end;border:0;background:white;color:#008a2e;font-weight:700';const tick=element('div','✓');tick.style.cssText='margin:8px auto 0;width:48px;height:48px;border-radius:50%;background:#008a2e;color:white;display:grid;place-items:center;font-size:30px';const title=element('h2',translateText('Transfer successful'));title.style.margin='0';const amount=element('h1',currency(state.amount));amount.style.margin='0';const actions=element('div');actions.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px';for(const [label,icon,fn] of [['Share Receipt','receipt',()=>{root.style.cssText='';root.replaceChildren();renderRealTransactions(root,'internal_transfer',result.transfer.id,true);}],['Add Money','plus',()=>navigate('add-money')],['View Details','receipt',()=>{root.style.cssText='';root.replaceChildren();renderRealTransactions(root,'internal_transfer',result.transfer.id,false);} ]]){const b=makeButton(label,'',fn);b.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;background:#f4f8f6;border:0;border-radius:12px;min-height:52px;color:#17392d;font-size:14px';const i=svgIcon(icon);if(i)b.prepend(i);actions.append(b);}success.append(done,tick,title,amount,actions);if(result.sandbox)success.append(element('p',translateText('SANDBOX — no real funds')));root.append(success);(async()=>{try{if(!window.PublicKeyCredential||!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()||!success.isConnected)return;const userId=window.Famina?.user?.id||window.Famina?.user?.user_id;if(!userId||localStorage.getItem('famipay-payment-biometric:'+userId))return;const offer=document.createElement('dialog');offer.style.cssText='border:0;border-radius:20px 20px 0 0;width:100%;max-width:480px;margin:auto auto 0;padding:20px;box-sizing:border-box;text-align:center;background:white;color:#222';const close=makeButton('×','',()=>offer.close());close.style.cssText='display:block;margin-inline-start:auto;border:0;background:white;font-size:24px';const icon=svgIcon('shield');offer.append(close,icon,element('h2',translateText('Enable Fingerprint Payment')),element('p',translateText('Set up device security for future payments. Payment PIN remains required.')),makeButton('Enable Fingerprint Payment','fp-transfer-primary',()=>{offer.close();navigate('settings-payment-settings');}));offer.addEventListener('close',()=>offer.remove(),{once:true});root.append(offer);offer.showModal();}catch{}})();
@@ -1568,6 +1583,7 @@
                 setStatus('Authorizing payment…');
                 const paymentPin = pin.value;
                 pin.value = '';
+                const closeProcessing=openPaymentProcessing(money(quote.amount));
                 try {
                     const result = await window.Famina.api(`/payments/${encodeURIComponent(quote.id)}/authorize`, {
                         method: 'POST',
@@ -1597,6 +1613,7 @@
                         pollCount=0; pollTimer=setTimeout(poll,3000);
                     }
                 } finally {
+                    closeProcessing();
                     busy = false;
                 }
             };
@@ -2208,12 +2225,12 @@
                     const authorize=button('Authorize sandbox operation',async()=>{
                         if(busy||!/^\d{6}$/.test(pin))return;
                         if(Date.parse(quote.expires_at)<=Date.now()){pin='';entry();popup(t('Quote expired.'));return;}
-                        busy=true;const secret=pin;pin='';update();back.disabled=true;showProcessing('Processing your request…');
+                        busy=true;const secret=pin;pin='';update();back.disabled=true;closeProcessing();const closePaymentProcessing=openPaymentProcessing(String(fund?quote.xaf_amount:quote.wallet_credit_xaf)+' XAF');
                         try{
                             const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(quote.id)+'/authorize',{method:'POST',background:true,headers:{'Idempotency-Key':operationKey},body:{payment_pin:secret}});
                             if(result?.sandbox!==true||!result.operation)throw Error('Provider operation status could not be verified.');
-                            closeProcessing();await showOperationStatus(result.operation);
-                        }catch(error){popup(t('Card operation could not be confirmed. Do not start another operation.'));body.replaceChildren(actions(button('Back to cards',home,true),button('View transaction history',()=>navigate('transaction-history'),true)));}finally{closeProcessing();}
+                            closePaymentProcessing();await showOperationStatus(result.operation);
+                        }catch(error){popup(t('Card operation could not be confirmed. Do not start another operation.'));body.replaceChildren(actions(button('Back to cards',home,true),button('View transaction history',()=>navigate('transaction-history'),true)));}finally{closePaymentProcessing();}
                     });
                     const update=()=>{dots.textContent='●'.repeat(pin.length)+'○'.repeat(6-pin.length);dots.setAttribute('aria-label',pin.length+' / 6');authorize.disabled=busy||pin.length!==6;Array.from(keys.children).forEach(k=>k.disabled=busy);};
                     ['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k=>{if(!k){keys.append(element('span'));return;}keys.append(button(k,()=>{if(busy)return;pin=k==='⌫'?pin.slice(0,-1):(pin+k).slice(0,6);update();},true));});
@@ -5028,6 +5045,7 @@
                     enteredPin = '';
                     updatePin();
                     showPinFeedback('Authorizing payment…');
+                    const closeProcessing=openPaymentProcessing(money(addMoneyFlow.quote?.amount ?? addMoneyFlow.amount));
                     try {
                         const result = await window.Famina.api(`/payments/${encodeURIComponent(addMoneyFlow.intent.id)}/authorize`, {
                             method: 'POST',
@@ -5055,6 +5073,7 @@
                             navigate('process-deposit');
                         }
                     } finally {
+                        closeProcessing();
                         busy = false;
                         updatePin();
                     }
