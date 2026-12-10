@@ -263,6 +263,9 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
         const controls = element('div', null, 'fp-idv-review-controls');
         const status = statusBox(card, 'Documents are only shown to authorized reviewers.');
         let evidenceReady = false;
+        const approvalBlockers = () => [!evidenceReady && 'Open protected documents first', item.status !== 'submitted' && 'Application is not pending review', item.provider_status !== 'passed' && 'Provider verification has not passed', item.document_check_passed !== true && 'Document check has not passed', item.liveness_check_passed !== true && 'Liveness check has not passed', item.face_match_passed !== true && 'Face match has not passed'].filter(Boolean);
+        const approvalStatus = element('p', approvalBlockers().map(translate).join(' · ')); approvalStatus.setAttribute('role','status');
+        function updateApproval(){ const blockers=approvalBlockers(); approve.disabled=blockers.length>0; approvalStatus.textContent=blockers.map(translate).join(' · '); approvalStatus.hidden=!blockers.length; }
         const view = button('View protected documents', 'fp-idv-secondary', async () => {
             view.disabled = true;
             evidenceReady = false; approve.disabled = true; reject.disabled = true; requestUpdate.disabled = true;
@@ -293,7 +296,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 status.remove();
                 reject.disabled = false;
                 approve.disabled = !(item.provider_status === 'passed' && item.document_check_passed === true && item.liveness_check_passed === true && item.face_match_passed === true);
-                if(approve.disabled) controls.prepend(element('p',translate('Approval requires successful document, liveness and face-match checks plus complete evidence.')));
+                updateApproval();
                 requestUpdate.disabled = false;
                 notify('Documents loaded successfully.', 'success');
             } catch (error) {
@@ -302,7 +305,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 status.className = 'fp-idv-status error';
                 status.textContent = translate(error.message || 'Documents could not be opened.');
                 notify(error.message || 'Documents could not be opened.');
-            } finally { if (!evidenceReady) reject.disabled = true; }
+            } finally { if (!evidenceReady) reject.disabled = true; updateApproval(); }
         });
         const rejectReason = document.createElement('textarea');
         rejectReason.maxLength = 1000;
@@ -312,7 +315,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
         const approve = button('Approve', 'fp-idv-primary', async () => decide('approved'));
         reject.disabled = true;
         approve.disabled = true;
-        controls.append(rejectReason, reject, approve);
+        controls.append(approvalStatus, rejectReason, reject, approve);
         const requestedFields = ['surname','given_names','date_of_birth','sex','nationality','country_of_residence','place_of_birth','document_type','document_number','document_issuing_country','document_expiry_date','residential_address','city','region','postal_code','email','phone'];
         const fieldPicker = element('fieldset', null, 'fp-idv-correction-fields'); fieldPicker.append(element('legend', translate('Select exactly which information needs correction')));
         const selectedFields = new Set(Array.isArray(item.requested_fields) ? item.requested_fields : []);
@@ -329,6 +332,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
         }).catch(error=>{if(card.isConnected)status.textContent=translate(error.message||'Customer details could not be loaded.');});
 
         async function decide(decision) {
+            if (decision === 'approved' && approvalBlockers().length) { updateApproval(); return; }
             const note = rejectReason.value.trim();
             const fields=[...fieldPicker.querySelectorAll('input:checked')].map(input=>input.value);
             if (['rejected','changes_requested'].includes(decision) && !note) { notify(decision==='changes_requested'?'Write clear correction instructions before requesting an update.':'Add a reason before rejecting this submission.'); rejectReason.focus(); return; }
@@ -347,7 +351,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 refresh();
             } catch (error) {
                 reject.disabled = false;
-                approve.disabled = !evidenceReady || !(item.provider_status === 'passed' && item.document_check_passed === true && item.liveness_check_passed === true && item.face_match_passed === true);
+                updateApproval();
                 requestUpdate.disabled = !evidenceReady;
                 view.disabled = false;
                 notify(error.message || 'Review decision could not be saved.');
