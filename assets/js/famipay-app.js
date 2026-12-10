@@ -2294,7 +2294,6 @@
                 const current=selectedCard();
                 body.append(notice('Closing your card is permanent. Transaction records are retained. Cards with remaining funds require support to reconcile the balance before closure.'));
                 if(current&&['active','frozen'].includes(current.status)){
-                    if(Number(current.balance_minor)>0){body.append(button('Withdraw funds',()=>showDetail('withdraw')),button('Back to cards',home,true));return;}
                     const label=element('label',t('Six-digit payment PIN'),'fp-card-field'),pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';pin.maxLength=6;label.append(pin);
                     let idem=null;
                     const submit=button('Permanently close card',async()=>{
