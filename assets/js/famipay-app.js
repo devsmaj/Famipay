@@ -2128,7 +2128,7 @@
             const statusLabel=value=>t(({reconciliation_required:'Awaiting provider confirmation',pending:'Pending',successful:'Operation confirmed',failed:'Operation failed'})[value]||value||'Pending');
             const usdMoney=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(cents)/100);
             const button=(label,fn,secondary=false)=>{const b=element('button',t(label),secondary?'fp-op-secondary':'fp-card-submit');b.type='button';b.onclick=async()=>{if(b.disabled)return;const result=fn();if(!result||typeof result.then!=='function')return;b.setAttribute('aria-busy','true');try{await result;}catch(error){popup(error.message||t('Operation failed'));}finally{b.removeAttribute('aria-busy');}};return b;};
-            const home=()=>{if(clearSensitiveDetails)clearSensitiveDetails();if(id==='settings'){operationScreen('details');return;}header.hidden=false;draw();};
+            const home=()=>{if(clearSensitiveDetails)clearSensitiveDetails();if(['limits','online','bell','close'].includes(id)){operationScreen('settings');return;}if(id==='settings'){operationScreen('details');return;}header.hidden=false;draw();};
             const titles={fund:'Fund card',withdraw:'Withdraw funds',freeze:'Freeze card',details:'Card details',transactions:'Card transactions',apply:'Virtual card application',settings:'Card Settings',close:'Close virtual card',limits:'Spending limits',online:'Online payments',bell:'Card notifications'};
             const icon=(name)=>{const e=element('span',null,'fp-op-icon');const paths={wallet:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6v5h6"/>',card:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/>',receipt:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',shield:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM9 12l2 2 4-4"/>',back:'<path d="m12 5-7 7 7 7M5 12h15"/>',user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',check:'<path d="m5 12 4 4L19 6"/>'};e.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';return e;};
             const route=(name,label,value,sub)=>{const e=element('div',null,'fp-op-route');const info=element('div');info.append(element('small',t(label)),element('strong',value));if(sub)info.append(element('small',sub));e.append(icon(name),info);return e;};
@@ -2354,7 +2354,7 @@
         function showDetail(id) {
             if(id==='details'){revealOnCard();return;}
             if(id==='help'){navigate('chat-support');return;}
-            if(['fund','withdraw','freeze','details','transactions','apply','settings'].includes(id)){operationScreen(id);return;}
+            if(['fund','withdraw','freeze','details','transactions','apply','settings','limits','online','bell','close'].includes(id)){operationScreen(id);return;}
             if(id==='customize'){
                 type='virtual';shell.classList.add('fp-card-subscreen');content.replaceChildren();switcher.hidden=true;header.hidden=true;
                 const restore=()=>{header.hidden=false;switcher.hidden=false;draw();};
