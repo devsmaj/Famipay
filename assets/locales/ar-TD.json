@@ -203,8 +203,12 @@
     "ready_title": "حسابك جاهز",
     "ready_message": "اكتمل ملفك الشخصي المؤكد. يمكنك الآن فتح الصفحة الرئيسية لفاميبَي.",
     "home": "فتح فاميبَي",
+<<<<<<< HEAD
     "pin_guidance": "عيّن رمز PIN من 6 أرقام للمدفوعات والمعاملات وقفل التطبيق.",
     "pin_warning": "لا تشارك رمز PIN مع أي شخص."
+=======
+    "pin_saved": "تم حفظ رمز PIN الآمن."
+>>>>>>> d82fde3 (Localize onboarding completion and PIN saved feedback)
   },
   "cart": {
     "title": "سلة التسوق",
@@ -2653,5 +2657,9 @@
   "postal code": "الرمز البريدي",
   "email": "البريد الإلكتروني",
   "phone": "الهاتف",
-  "The seasonal icon service returned an invalid response.": "أعادت خدمة الأيقونات الموسمية استجابة غير صالحة."
+  "The seasonal icon service returned an invalid response.": "أعادت خدمة الأيقونات الموسمية استجابة غير صالحة.",
+  "Welcome to FAMIPAY": "مرحبًا بك في FAMIPAY",
+  "Your account setup is complete and your payment PIN is ready.": "اكتمل إعداد حسابك وأصبح رمز الدفع جاهزًا.",
+  "Welcome to FAMIPAY: Your account setup is complete and your payment PIN is ready.": "مرحبًا بك في FAMIPAY: اكتمل إعداد حسابك وأصبح رمز الدفع جاهزًا.",
+  "Secure PIN saved.": "تم حفظ رمز PIN الآمن."
 }
