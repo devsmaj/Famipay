@@ -196,13 +196,15 @@
     "last_name_required": "Enter a valid last name.",
     "phone_invalid": "Enter a valid international phone number, including its country code.",
     "continue": "Save & Continue",
-    "pin_title": "Set your secure PIN",
+    "pin_title": "Create your secure PIN",
     "pin_note": "Your PIN is securely hashed by the server and is never saved in your browser.",
     "confirm_pin": "Confirm PIN",
-    "save_pin": "Save PIN securely",
+    "save_pin": "Save PIN",
     "ready_title": "Your account is ready",
     "ready_message": "Your verified profile is complete. You can now open FAMIPAY Home.",
-    "home": "Open FAMIPAY"
+    "home": "Open FAMIPAY",
+    "pin_guidance": "Set a 6-digit PIN for payments, transactions and app lock.",
+    "pin_warning": "Never share your PIN."
   },
   "cart": {
     "title": "Your Cart",
