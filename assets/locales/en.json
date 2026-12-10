@@ -2359,7 +2359,13 @@
     "Email or password is incorrect. You can reset your password.": "Email or password is incorrect. You can reset your password.",
     "Account access is disabled.": "Account access is disabled.",
     "Authentication failed. Please try again.": "Authentication failed. Please try again.",
-    "Authentication is unavailable. Please reload and try again.": "Authentication is unavailable. Please reload and try again."
+    "Authentication is unavailable. Please reload and try again.": "Authentication is unavailable. Please reload and try again.",
+    "Identity document submitted": "Identity document submitted",
+    "Your national identity card was submitted for verification.": "Your national identity card was submitted for verification.",
+    "Your passport was submitted for verification.": "Your passport was submitted for verification.",
+    "Our team aims to review your documents within 24 hours.": "Our team aims to review your documents within 24 hours.",
+    "Identity document submitted: Your national identity card was submitted for verification.": "Identity document submitted: Your national identity card was submitted for verification.",
+    "Identity document submitted: Your passport was submitted for verification.": "Identity document submitted: Your passport was submitted for verification."
   },
   "preserved": [
     "FA-MINNA Express",
