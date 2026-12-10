@@ -2,7 +2,14 @@
     const duration = 4000;
     const active = new Map();
     let stack;
-    const translate = text => window.i18n ? window.i18n.translateText(String(text)) : String(text);
+    const translate = text => {
+        const source=String(text);
+        const lang=(window.i18n?.getCurrentLanguage() || document.documentElement.lang || 'en').slice(0,2);
+        const match=source.match(/^Mobile money failed: Withdrawal to (Moov Money|Airtel Money): ([\d.,\s]+) XAF\. Your mobile money payment failed\.?$/i);
+        if(match && lang==='fr') return 'Échec du retrait vers '+match[1]+' : '+match[2]+' XAF. Votre paiement mobile a échoué.';
+        if(match && lang==='ar') return 'فشل السحب إلى '+(match[1].toLowerCase()==='moov money'?'موف موني':'إيرتل موني')+' : '+match[2]+' XAF. فشل الدفع عبر الهاتف المحمول.';
+        return window.i18n ? window.i18n.translateText(source) : source;
+    };
     function show(message, type = 'info') {
         type = ['error', 'success', 'warning', 'info'].includes(type) ? type : 'info';
         const key = type + ':' + String(message);
