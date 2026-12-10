@@ -1765,6 +1765,11 @@ function createApp({
       )
         throw new ApiError(400, "Choose a decision and provide a reason when rejecting.");
       const verificationId = uuid(req.params.id);
+      const record = (await db.rows("identity_verifications", `id=eq.${verificationId}&select=id,user_id,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,document_front_path,document_back_path,document_type,liveness_paths&limit=1`, null, true))[0];
+      if (!record) throw new ApiError(404, "Verification record not found.");
+      if (record.user_id === req.user.id) throw new ApiError(403, "Another administrator must review your own identity verification.");
+      if (record.status === "draft") throw new ApiError(409, "The customer must submit the verification before review.");
+      if (decision === "approved" && (record.provider_status !== "passed" || record.document_check_passed !== true || record.liveness_check_passed !== true || record.face_match_passed !== true || !record.document_front_path || (record.document_type === "td_national_id" && !record.document_back_path) || !record.liveness_paths?.length)) throw new ApiError(409, "Approval requires successful document, liveness and face-match checks plus complete evidence.");
       const result = await db.rpc(
         "identity_review",
         {
