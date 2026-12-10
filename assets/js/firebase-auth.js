@@ -14,6 +14,11 @@
   const notify = (message, type = 'error') => F.notify(message, type);
   const nativeAuth = window.FaminaNativeFirebaseAuth;
   const isNativeAuth = Boolean(nativeAuth && window.Capacitor?.isNativePlatform?.());
+  async function syncEmailLanguage() {
+    const languageCode = ['fr','ar'].includes(document.documentElement.lang.slice(0,2)) ? document.documentElement.lang.slice(0,2) : 'en';
+    if (isNativeAuth) await nativeAuth.setLanguageCode({languageCode});
+    else auth.languageCode = languageCode;
+  }
   const normalisePhone = value => {
     const compact = String(value || '').trim().replace(/[\s().-]/g, '');
     if (/^\d{8}$/.test(compact)) return `+235${compact}`;
@@ -143,6 +148,7 @@
             ? await nativeAuth.createUserWithEmailAndPassword({email: value, password: password.value})
             : await auth.createUserWithEmailAndPassword(value, password.value);
           try { sessionStorage.setItem('famina-pending-email-verification', value); } catch (_) {}
+          await syncEmailLanguage();
           if (isNativeAuth) await nativeAuth.sendEmailVerification({});
           else await result.user.sendEmailVerification({ url: new URL('verify-email.html', location.href).href });
           notify(label('verification_sent', 'Verification email sent. Please check your inbox.'), 'success');
@@ -179,6 +185,7 @@
   });
   $('reset-password')?.addEventListener('click', e => run(e.currentTarget, async () => {
     const value = normaliseEmail(email.value);
+    await syncEmailLanguage();
     if (isNativeAuth) await nativeAuth.sendPasswordResetEmail({email: value});
     else await auth.sendPasswordResetEmail(value, { url: new URL('login.html?recovery=1', location.href).href });
     notify(label('password_reset_email_sent', 'Password reset email sent.'), 'success');
