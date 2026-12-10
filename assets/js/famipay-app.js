@@ -5166,13 +5166,62 @@
         window.Famina?.api?.('/transactions', {method:'GET', background:true}).catch(() => {});
     }
 
+
+    let tourTimer, tourOverlay;
+    function stopTour(){clearTimeout(tourTimer);tourOverlay?.remove();tourOverlay=null;}
+    function scheduleTour(route){
+        stopTour();
+        if(role!=='customer')return;
+        tourTimer=setTimeout(async()=>{
+            await window.Famina.ready;
+            const owner=window.Famina?.user?.id;
+            if(!owner || (location.hash.slice(1)||'home')!==route || document.querySelector('dialog[open]'))return;
+            const key='famipay-tour-v1:'+owner+':'+route;
+            try{if(localStorage.getItem(key))return;}catch{}
+            const lang=(document.documentElement.lang||'en').slice(0,2);
+            const tr=(en,fr,ar)=>lang==='fr'?fr:lang==='ar'?ar:en;
+            const selector=route==='home'?'.fp-classic-header-avatar,.fp-classic-actions a,.fp-classic-balance-value,.fp-balance-visibility,.fp-classic-add-money,.fp-kyc-compact,.fp-shortcut-heading button,.fp-premium-service,.fp-shortcut-rewards > div,.bottom a':'button,a[href],input:not([type=hidden]):not([type=password]),select,[role=button]';
+            const targets=Array.from((route==='home'?shell:main).querySelectorAll(selector)).filter(e=>!e.disabled&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible'&&!e.closest('dialog'));
+            if(!targets.length)return;
+            let index=0;
+            const overlay=document.createElement('div');tourOverlay=overlay;
+            overlay.style.cssText='position:fixed;inset:0;z-index:9999;overflow:hidden';
+            const shade=document.createElement('div');shade.style.cssText='position:absolute;border:2px solid white;border-radius:10px;box-shadow:0 0 0 200vmax rgba(0,20,12,.74);pointer-events:none';
+            const tip=document.createElement('div');tip.setAttribute('role','dialog');tip.style.cssText='position:absolute;background:white;color:#17382a;border-radius:12px;padding:12px;width:min(270px,calc(100vw - 24px));box-sizing:border-box;box-shadow:0 4px 18px #0003';
+            const arrow=document.createElement('div');arrow.style.cssText='position:absolute;width:12px;height:12px;background:white;transform:rotate(45deg)';
+            const count=element('small'),title=element('strong'),desc=element('p'),controls=element('div');controls.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between';title.style.display='block';desc.style.fontSize='13px';
+            function finish(){try{localStorage.setItem(key,'1');}catch{}stopTour();}
+            function control(label,fn){const b=element('button',label);b.type='button';b.style.cssText='border:0;background:#eaf5ed;color:#008a2e;border-radius:7px;padding:9px';b.onclick=fn;return b;}
+            const skip=control(tr('Skip','Passer','تخطي'),finish),back=control(tr('Back','Retour','رجوع'),()=>{index--;paint();}),next=control('',()=>{if(index===targets.length-1)finish();else{index++;paint();}});next.style.background='#008a2e';next.style.color='white';
+            controls.append(skip,back,next);tip.append(arrow,count,title,desc,controls);overlay.append(shade,tip);document.body.append(overlay);
+            function paint(){
+                if(!overlay.isConnected)return;
+                const target=targets[index];if(!target?.isConnected){finish();return;}
+                target.scrollIntoView({block:'center',behavior:'instant'});
+                const r=target.getBoundingClientRect();
+                shade.style.cssText+=';left:'+Math.max(0,r.left-3)+'px;top:'+Math.max(0,r.top-3)+'px;width:'+r.width+'px;height:'+r.height+'px';
+                count.textContent=(index+1)+' / '+targets.length;
+                title.textContent=(target.getAttribute('aria-label')||target.innerText||target.getAttribute('placeholder')||target.title||tr('Feature','Fonction','ميزة')).trim().slice(0,100);
+                desc.textContent=tr('Use this highlighted feature when needed.','Utilisez cette fonction lorsque nécessaire.','استخدم هذه الميزة عند الحاجة.');
+                back.disabled=index===0;next.textContent=index===targets.length-1?tr('Finish','Terminer','إنهاء'):tr('Next','Suivant','التالي');
+                const left=Math.max(12,Math.min(innerWidth-tip.offsetWidth-12,r.left+r.width/2-tip.offsetWidth/2));
+                const above=r.bottom+tip.offsetHeight+16>innerHeight;
+                tip.style.left=left+'px';tip.style.top=Math.max(8,Math.min(innerHeight-tip.offsetHeight-8,above?r.top-tip.offsetHeight-12:r.bottom+12))+'px';
+                arrow.style.left=Math.max(8,Math.min(tip.offsetWidth-20,r.left+r.width/2-left-6))+'px';arrow.style.top=above?'auto':'-6px';arrow.style.bottom=above?'-6px':'auto';
+            }
+            paint();
+        },900);
+    }
+
     function render() {
+        stopTour();
         activeIdentityCleanup?.();
         activeIdentityCleanup = null;
         const id = decodeURIComponent(location.hash.slice(1) || 'home');
         const screenId = byId[id] ? id : (id === 'home' ? 'home' : 'home');
         if (role === 'customer' && addMoneyFlowRoutes.has(screenId)) {
             renderAddMoneyFlow(screenId);
+            scheduleTour(screenId);
             return;
         }
         document.body.classList.remove('fp-add-money-open');
@@ -5258,6 +5307,16 @@
             balanceBottom.append(addMoney);
             balance.append(balanceTop, balanceBottom);
             dashboard.append(balance);
+            const kyc=element('button',null,'fp-kyc-compact');kyc.type='button';kyc.hidden=true;
+            kyc.style.cssText='width:100%;border:0;border-radius:9px;background:#eaf5ed;color:#008a2e;padding:9px 12px;text-align:start;font-weight:600;margin-top:8px';
+            kyc.onclick=()=>navigate('settings-identity-verification');dashboard.append(kyc);
+            window.Famina.api('/identity/status',{method:'GET',background:true}).then(result=>{
+                if(!kyc.isConnected)return;
+                const status=result?.status;
+                if(['verified','approved'].includes(status))return;
+                kyc.textContent=status==='pending'?'Verification under review':status==='rejected'?'Update identity information':'Verify your identity';
+                kyc.hidden=false;window.i18n?.updatePageTranslations();
+            }).catch(()=>{});
             const refreshBanner = element('section', null, 'fp-dashboard-refresh-error');
             refreshBanner.setAttribute('role', 'status');
             refreshBanner.setAttribute('aria-live', 'polite');
@@ -5426,6 +5485,7 @@
         document.title = (byId[screenId]?.title || 'Home') + ' · FAMIPAY';
         window.i18n?.updatePageTranslations();
         window.scrollTo({top: 0, behavior: 'instant'});
+        scheduleTour(screenId);
     }
 
     // Preload only authenticated, confirmed outgoing recipients; never persist financial history to disk.
