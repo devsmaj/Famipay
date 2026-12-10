@@ -18,6 +18,7 @@ function fixture(page = 'login', verified = true) {
         getCurrentUser:async()=>({user}),
         createUserWithEmailAndPassword:async options=>{calls.push(['register',options]);user={...identity,emailVerified:false};return {user};},
         signInWithEmailAndPassword:async options=>{calls.push(['login',options]);user=identity;return {user};},
+        setLanguageCode:async({languageCode})=>calls.push(['language',languageCode]),
         sendEmailVerification:async()=>calls.push(['verify']),
         getIdToken:async()=>({token:'firebase-id-token'}),
         reload:async()=>{calls.push(['reload']);user={...identity,emailVerified:true};},
