@@ -204,7 +204,8 @@
     "ready_message": "Votre profil vérifié est complet. Vous pouvez maintenant ouvrir l’accueil FAMIPAY.",
     "home": "Ouvrir FAMIPAY",
     "pin_guidance": "Définissez un code PIN à 6 chiffres pour vos paiements, transactions et le verrouillage de l’application.",
-    "pin_warning": "Ne partagez jamais votre code PIN."
+    "pin_warning": "Ne partagez jamais votre code PIN.",
+    "pin_saved": "Code PIN sécurisé enregistré."
   },
   "cart": {
     "title": "Votre panier",
@@ -2653,5 +2654,9 @@
   "postal code": "Code postal",
   "email": "E-mail",
   "phone": "Téléphone",
-  "The seasonal icon service returned an invalid response.": "Le service des icônes saisonnières a renvoyé une réponse invalide."
+  "The seasonal icon service returned an invalid response.": "Le service des icônes saisonnières a renvoyé une réponse invalide.",
+  "Welcome to FAMIPAY": "Bienvenue sur FAMIPAY",
+  "Your account setup is complete and your payment PIN is ready.": "Votre compte est prêt et votre code PIN de paiement est configuré.",
+  "Welcome to FAMIPAY: Your account setup is complete and your payment PIN is ready.": "Bienvenue sur FAMIPAY : votre compte est prêt et votre code PIN de paiement est configuré.",
+  "Secure PIN saved.": "Code PIN sécurisé enregistré."
 }
