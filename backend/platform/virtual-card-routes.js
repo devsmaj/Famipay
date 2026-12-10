@@ -23,6 +23,7 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
   const provider=createMonerailsCardsAdapter({env,request:fetchImpl});
   const enabled=env.MONERAILS_MODE==='test'&&env.FAMIPAY_SANDBOX_CARDS==='true'&&provider.enabled&&env.SUPABASE_SERVICE_ROLE_KEY;
   const run=fn=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
+  const cardPolicy=()=>{const bounded=(v,d)=>{const n=Number(v);return Number.isInteger(n)&&n>=1&&n<=20?n:d;};return {concurrent:bounded(env.FAMIPAY_MAX_VIRTUAL_CARDS,5),monthly:bounded(env.FAMIPAY_MONTHLY_VIRTUAL_CARDS,3)};};
   const requireEnabled=()=>{if(!enabled)throw new ApiError(503,'Virtual card sandbox is not enabled.');};
   const key=req=>{const value=req.get('Idempotency-Key');if(typeof value!=='string'||!IDEM.test(value))throw new ApiError(400,'A unique idempotency key is required.');return value;};
   router.use(async(req,res,next)=>{try{if(req.method==='POST'&&req.path==='/webhook')return next();if(req.user?.id&&req.token){if(!['customer','admin'].includes(req.user.role))throw new ApiError(403,'Access denied.');return next();}const token=/^Bearer (\S+)$/.exec(req.headers.authorization||'')?.[1];if(!token)throw new ApiError(401,'Please sign in.');const firebaseConfigured=Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON||env.FIREBASE_USE_APPLICATION_DEFAULT==='true'||env.GOOGLE_APPLICATION_CREDENTIALS);if(firebaseConfigured&&token.split('.').length===3){const auth=await authenticateFirebase(token,{env,db});req.user=auth.profile;req.token=auth.supabaseToken;}else{req.user=await db.authenticate(token);req.token=token;}if(!['customer','admin'].includes(req.user.role))throw new ApiError(403,'Access denied.');next();}catch(e){next(e);}});
@@ -125,7 +126,7 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     for(const card of cards){try{await storeCard(user,holder,card);}catch(e){console.warn('Card recovery failed',{stage:'database_store',status:Number(e.status)||500,code:e.code||'unknown'});throw e;}}
     return cards;
   }
-  router.get('/',run(async(req,res)=>{if(enabled)await recoverCards(req.user.id,await ownHolder(req.user.id));const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&order=created_at.desc&limit=100`,null,true);res.set('Cache-Control','no-store').json({cards:Array.isArray(rows)?rows:[],sandbox:true});}));
+  router.get('/',run(async(req,res)=>{if(enabled)await recoverCards(req.user.id,await ownHolder(req.user.id));const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&order=created_at.desc&limit=100`,null,true);res.set('Cache-Control','no-store').json({cards:Array.isArray(rows)?rows:[],limits:cardPolicy(),sandbox:true});}));
   router.get('/cardholder',run(async(req,res)=>{
     const saved=await ownHolder(req.user.id);
     const status=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);
@@ -227,10 +228,13 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     const idem=key(req);
     // Reject repeated requests when a card already exists, including pending cards.
     stage='duplicate_check';
-    const recovered=await recoverCards(req.user.id,holder);
-    if(recovered.some(c=>['pending','active','frozen'].includes(c.status)))throw new ApiError(409,'An issuer card already exists. Refresh your cards.');
-    const existing=await db.rows('famipay_cards',`select=id,status,network&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&status=in.(pending,active,frozen)&limit=1`,null,true);
-    if(existing?.length)throw new ApiError(409,'A virtual card already exists. Refresh your cards before requesting another.');
+    await recoverCards(req.user.id,holder);
+    const policy=cardPolicy();
+    const existing=await db.rows('famipay_cards',`select=id&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&status=in.(pending,active,frozen)&limit=${policy.concurrent}`,null,true);
+    if(existing.length>=policy.concurrent)throw new ApiError(409,'Virtual card limit reached.');
+    const month=new Date();month.setUTCDate(1);month.setUTCHours(0,0,0,0);
+    const monthly=await db.rows('famipay_cards',`select=id&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&created_at=gte.${encodeURIComponent(month.toISOString())}&limit=${policy.monthly}`,null,true);
+    if(monthly.length>=policy.monthly)throw new ApiError(409,'Monthly virtual card limit reached.');
     stage='issuer_creation';
     const issued=await provider.issueCard({cardholder:holder.provider_cardholder_id,network,initialDebitCents:cents},idem);
     stage='card_persistence';
