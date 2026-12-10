@@ -19,7 +19,7 @@ function createMonerailsCardsAdapter({env=process.env,request=fetch}={}){
   let data;try{data=await res.json();}catch{throw new ApiError(502,'Invalid card provider response.');}
   if(!res.ok){
    const e=data?.error||data||{};
-   const codes=['parameter_missing','parameter_invalid','document_invalid','phone_invalid','country_unsupported','cardholder_underage','id_document_unsupported','permission_denied','cardholder_exists','identity_already_registered','verification_declined','rate_limited','test_limit_reached'];
+   const codes=['parameter_missing','parameter_invalid','document_invalid','phone_invalid','country_unsupported','cardholder_underage','id_document_unsupported','permission_denied','cardholder_exists','identity_already_registered','verification_declined','rate_limited','test_limit_reached','card_minimum_balance','card_operation_in_progress','card_terminated','card_not_ready'];
    const code=codes.includes(e.code)?e.code:'provider_rejected';
    const fields=['first_name','last_name','email','phone','country','birth_date','id_document','id_number','place_of_birth','address.line1','address.city','address.state','address.postal_code','documents.front','documents.back','documents'];
    const field=fields.includes(e.param)?e.param:null;
@@ -29,7 +29,7 @@ function createMonerailsCardsAdapter({env=process.env,request=fetch}={}){
    const requestId=typeof rawRequestId==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(rawRequestId)?rawRequestId:null;
    const endpoint=path.split('?')[0].replace(/\/[0-9a-f-]{36}(?=\/|$)/gi,'/:id');
    console.warn('Monerails failure',{stage,status:res.status,code,providerCode:rawCode,field,method,endpoint,requestId});
-   throw new ApiError(res.status>=500?503:res.status,'Issuer '+stage+': '+code.replaceAll('_',' ')+(field?' ('+field+')':''),field,'issuer_'+code);
+   throw new ApiError(res.status>=500?503:res.status,code==='card_minimum_balance'?'At least $1 must remain on the card during a normal withdrawal.': 'Issuer '+stage+': '+code.replaceAll('_',' ')+(field?' ('+field+')':''),field,'issuer_'+code);
   }
   return {pending:res.status===202,data};
  }
