@@ -203,12 +203,9 @@
     "ready_title": "حسابك جاهز",
     "ready_message": "اكتمل ملفك الشخصي المؤكد. يمكنك الآن فتح الصفحة الرئيسية لفاميبَي.",
     "home": "فتح فاميبَي",
-<<<<<<< HEAD
     "pin_guidance": "عيّن رمز PIN من 6 أرقام للمدفوعات والمعاملات وقفل التطبيق.",
-    "pin_warning": "لا تشارك رمز PIN مع أي شخص."
-=======
+    "pin_warning": "لا تشارك رمز PIN مع أي شخص.",
     "pin_saved": "تم حفظ رمز PIN الآمن."
->>>>>>> d82fde3 (Localize onboarding completion and PIN saved feedback)
   },
   "cart": {
     "title": "سلة التسوق",
