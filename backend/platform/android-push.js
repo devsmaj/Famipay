@@ -50,6 +50,189 @@ const EVENT_COPY = {
   mobile_money_reconciliation_required: ['Payment under review', 'Your payment is awaiting provider verification. Do not retry it yet.'],
 };
 
+const LOCALIZED_TITLES = {
+  "payment_pin_changed": [
+    "Code PIN modifié",
+    "تم تغيير رمز الدفع"
+  ],
+  "account_setup_completed": [
+    "Bienvenue sur FAMIPAY",
+    "مرحبًا بك في FAMIPAY"
+  ],
+  "identity_document_submitted": [
+    "Document envoyé",
+    "تم إرسال وثيقة الهوية"
+  ],
+  "identity_submitted": [
+    "Vérification d’identité envoyée",
+    "تم إرسال طلب التحقق من الهوية"
+  ],
+  "identity_verified": [
+    "Identité vérifiée",
+    "تم التحقق من الهوية"
+  ],
+  "identity_rejected": [
+    "Vérification refusée",
+    "تم رفض التحقق من الهوية"
+  ],
+  "identity_update_requested": [
+    "Mise à jour KYC requise",
+    "تحديث بيانات الهوية مطلوب"
+  ],
+  "payment_request_created": [
+    "Demande de paiement créée",
+    "تم إنشاء طلب الدفع"
+  ],
+  "payment_request_cancelled": [
+    "Demande de paiement annulée",
+    "تم إلغاء طلب الدفع"
+  ],
+  "successful_login": [
+    "Nouvelle connexion",
+    "تسجيل دخول جديد"
+  ],
+  "successful_logout": [
+    "Déconnexion réussie",
+    "تم تسجيل الخروج"
+  ],
+  "profile_updated": [
+    "Profil mis à jour",
+    "تم تحديث الملف الشخصي"
+  ],
+  "card_issued": [
+    "Carte virtuelle prête",
+    "بطاقتك الافتراضية جاهزة"
+  ],
+  "card_pending": [
+    "Carte en attente",
+    "البطاقة قيد المعالجة"
+  ],
+  "card_failed": [
+    "Échec de la demande de carte",
+    "فشل طلب البطاقة"
+  ],
+  "card_terminated": [
+    "Carte clôturée",
+    "تم إغلاق البطاقة"
+  ],
+  "card_frozen": [
+    "Carte bloquée",
+    "تم تجميد البطاقة"
+  ],
+  "card_unfrozen": [
+    "Carte débloquée",
+    "تم إلغاء تجميد البطاقة"
+  ],
+  "card_freeze_pending": [
+    "Blocage en attente",
+    "تجميد البطاقة قيد الانتظار"
+  ],
+  "card_unfreeze_pending": [
+    "Déblocage en attente",
+    "إلغاء تجميد البطاقة قيد الانتظار"
+  ],
+  "card_funding_success": [
+    "Recharge de carte réussie",
+    "تم شحن البطاقة بنجاح"
+  ],
+  "card_funding_failed": [
+    "Échec de la recharge",
+    "فشل شحن البطاقة"
+  ],
+  "card_funding_pending": [
+    "Recharge en attente",
+    "شحن البطاقة قيد الانتظار"
+  ],
+  "card_withdrawal_success": [
+    "Retrait de carte réussi",
+    "تم السحب من البطاقة بنجاح"
+  ],
+  "card_withdrawal_failed": [
+    "Échec du retrait de carte",
+    "فشل السحب من البطاقة"
+  ],
+  "card_withdrawal_pending": [
+    "Retrait de carte en attente",
+    "السحب من البطاقة قيد الانتظار"
+  ],
+  "card_transaction": [
+    "Transaction de carte confirmée",
+    "تم تأكيد معاملة البطاقة"
+  ],
+  "card_transaction_failed": [
+    "Transaction de carte refusée",
+    "تم رفض معاملة البطاقة"
+  ],
+  "card_transaction_pending": [
+    "Transaction de carte en attente",
+    "معاملة البطاقة قيد الانتظار"
+  ],
+  "card_authorization_declined": [
+    "Paiement par carte refusé",
+    "تم رفض الدفع بالبطاقة"
+  ],
+  "transfer_received": [
+    "Argent reçu",
+    "تم استلام الأموال"
+  ],
+  "transfer_sent": [
+    "Transfert réussi",
+    "تم التحويل بنجاح"
+  ],
+  "transfer_created": [
+    "Transfert créé",
+    "تم إنشاء التحويل"
+  ],
+  "transfer_successful": [
+    "Transfert réussi",
+    "تم التحويل بنجاح"
+  ],
+  "transfer_failed": [
+    "Échec du transfert",
+    "فشل التحويل"
+  ],
+  "mobile_money_pending": [
+    "Paiement mobile en attente",
+    "الدفع عبر الهاتف قيد الانتظار"
+  ],
+  "mobile_money_processing": [
+    "Paiement mobile en cours",
+    "جارٍ معالجة الدفع عبر الهاتف"
+  ],
+  "mobile_money_requires_otp": [
+    "Confirmation requise",
+    "تأكيد الدفع مطلوب"
+  ],
+  "mobile_money_succeeded": [
+    "Paiement mobile réussi",
+    "تم الدفع عبر الهاتف بنجاح"
+  ],
+  "mobile_money_successful": [
+    "Paiement mobile réussi",
+    "تم الدفع عبر الهاتف بنجاح"
+  ],
+  "mobile_money_failed": [
+    "Échec du paiement mobile",
+    "فشل الدفع عبر الهاتف"
+  ],
+  "mobile_money_expired": [
+    "Paiement mobile expiré",
+    "انتهت صلاحية الدفع"
+  ],
+  "mobile_money_cancelled": [
+    "Paiement mobile annulé",
+    "تم إلغاء الدفع"
+  ],
+  "mobile_money_rejected": [
+    "Paiement mobile refusé",
+    "تم رفض الدفع"
+  ],
+  "mobile_money_reconciliation_required": [
+    "Paiement en cours de vérification",
+    "الدفع قيد التحقق"
+  ]
+};
+
 function safeParam(value) {
   if (typeof value === 'string') return value.replace(/[\r\n]/g, ' ').slice(0, 80);
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
@@ -106,6 +289,13 @@ function notificationCopy(notification = {}, locale = 'en') {
     const detail = amount ? ` Amount: ${amount} ${currency}.` : '';
     body = `${defaultBody}${detail}`;
     if (reference) body += ` Reference: ${reference}.`;
+  }
+  if (language !== 'en' && event !== 'identity_update_requested') {
+    const index = language === 'fr' ? 0 : 1;
+    title = (LOCALIZED_TITLES[event] || ['Mise à jour FAMIPAY','تحديث FAMIPAY'])[index];
+    body = language === 'fr' ? 'Ouvrez FAMIPAY pour consulter les détails.' : 'افتح FAMIPAY للاطلاع على التفاصيل.';
+    if (event === 'payment_pin_changed') body = language === 'fr' ? 'Si vous n’êtes pas à l’origine de cette modification, contactez immédiatement le support.' : 'إذا لم تقم بهذا التغيير، فاتصل بالدعم فورًا.';
+    if (event === 'mobile_money_reconciliation_required') body = language === 'fr' ? 'Attendez la confirmation du fournisseur. Ne réessayez pas.' : 'انتظر تأكيد المزود ولا تعد المحاولة.';
   }
   return { title, body, event };
 }
