@@ -204,7 +204,8 @@
     "ready_message": "Your verified profile is complete. You can now open FAMIPAY Home.",
     "home": "Open FAMIPAY",
     "pin_guidance": "Set a 6-digit PIN for payments, transactions and app lock.",
-    "pin_warning": "Never share your PIN."
+    "pin_warning": "Never share your PIN.",
+    "pin_saved": "Secure PIN saved."
   },
   "cart": {
     "title": "Your Cart",
@@ -2653,5 +2654,9 @@
   "postal code": "Postal code",
   "email": "Email",
   "phone": "Phone",
-  "The seasonal icon service returned an invalid response.": "The seasonal icon service returned an invalid response."
+  "The seasonal icon service returned an invalid response.": "The seasonal icon service returned an invalid response.",
+  "Welcome to FAMIPAY": "Welcome to FAMIPAY",
+  "Your account setup is complete and your payment PIN is ready.": "Your account setup is complete and your payment PIN is ready.",
+  "Welcome to FAMIPAY: Your account setup is complete and your payment PIN is ready.": "Welcome to FAMIPAY: Your account setup is complete and your payment PIN is ready.",
+  "Secure PIN saved.": "Secure PIN saved."
 }
