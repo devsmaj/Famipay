@@ -270,6 +270,9 @@
     "filter": "تصفية"
   },
   "text": {
+    "Profile updated": "تم تحديث الملف الشخصي",
+    "Your account profile was updated.": "تم تحديث ملف حسابك الشخصي.",
+    "Profile updated: Your account profile was updated.": "تم تحديث الملف الشخصي: تم تحديث ملف حسابك الشخصي.",
     "App Lock": "قفل التطبيق",
     "Fingerprint or phone PIN": "بصمة الإصبع أو رمز الهاتف",
     "Lock after leaving the app": "القفل بعد مغادرة التطبيق",

@@ -270,6 +270,9 @@
     "filter": "Filtrer"
   },
   "text": {
+    "Profile updated": "Profil mis à jour",
+    "Your account profile was updated.": "Votre profil a été mis à jour.",
+    "Profile updated: Your account profile was updated.": "Profil mis à jour : Votre profil a été mis à jour.",
     "App Lock": "Verrouillage de l’application",
     "Fingerprint or phone PIN": "Empreinte ou code du téléphone",
     "Lock after leaving the app": "Verrouiller après avoir quitté l’application",
