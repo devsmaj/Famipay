@@ -2078,6 +2078,8 @@
         const content=element('div',null,'fp-card-body');
         let type='virtual';
         let network='visa';
+        let cardPolicy={concurrent:1,monthly:1};
+        const cardLimitReached=()=>{const month=new Date();month.setUTCDate(1);month.setUTCHours(0,0,0,0);return issuedCards.filter(c=>['active','pending','frozen'].includes(c.status)).length>=cardPolicy.concurrent||issuedCards.filter(c=>Date.parse(c.created_at)>=month.getTime()).length>=cardPolicy.monthly;};
         let issuedCards=[],cardLoadState='loading',cardTransactions=new Map(),cardRefreshVersion=0;
         const selectedIds={};
         const networkCards=()=>issuedCards.filter(c=>c.network===network&&['active','frozen','pending'].includes(c.status));
@@ -2092,7 +2094,7 @@
                 const result=await window.Famina.api('/cards',{background:true});
                 if(!page.isConnected||version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
                 if(!Array.isArray(result.cards))throw Error('Invalid card list');
-                issuedCards=result.cards;cardTransactions=new Map();cardLoadState='ready';
+                issuedCards=result.cards;if(Number.isInteger(result.limits?.concurrent)&&Number.isInteger(result.limits?.monthly))cardPolicy=result.limits;cardTransactions=new Map();cardLoadState='ready';
                 if(page.isConnected&&!header.hidden)draw();
                 const transactions=new Map();
                 await Promise.all(result.cards.filter(card=>card?.id&&['active','frozen','pending'].includes(card.status)).map(async card=>{
@@ -2480,7 +2482,7 @@
             }
             // A confirmed empty network is an application opportunity, not a balance.
             const existingCard=selectedCard();
-            const issuanceBlocked=issuedCards.some(c=>['active','pending','frozen'].includes(c.status));
+            const issuanceBlocked=cardLimitReached();
             createCard.disabled=cardLoadState!=='ready'||issuanceBlocked;
             if(type==='virtual'&&cardLoadState==='ready'&&!existingCard){
                 const brand=network==='visa'?'Visa':'Mastercard';
@@ -2491,7 +2493,7 @@
             }
             createCard.hidden=false;
             const status=element('div',null,'fp-card-status');
-            const current=selectedCard();const balanceBox=element('div');const label=element('div');label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;color:#64756e';const eye=element('button',null,'fp-balance-eye');eye.type='button';eye.setAttribute('aria-label','Toggle card balance');const amount=element('strong');const paintBalance=()=>{const balanceHidden=isBalanceHidden('cards');amount.textContent=current?(balanceHidden?'••••':current.balance_minor==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100)):'—';eye.replaceChildren(svgIcon(balanceHidden?'eye-off':'eye'));};eye.onclick=()=>{toggleBalancePreference('cards');paintBalance();};label.append(element('small',translateText('Available card balance')));const amountLine=element('div',null,'fp-card-amount-line');amountLine.append(amount,eye);balanceBox.append(label,amountLine);paintBalance();eye.disabled=cardLoadState!=='ready'||!current;status.append(balanceBox);if(current||cardLoadState==='ready'){const state=element('span',translateText(current?current.status:'Not issued'));state.style.cssText='color:#008a2e;font-size:12px;text-transform:capitalize';state.textContent='● '+state.textContent;status.append(state);}createCard.disabled=cardLoadState!=='ready'||issuedCards.some(c=>['active','pending','frozen'].includes(c.status));if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
+            const current=selectedCard();const balanceBox=element('div');const label=element('div');label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;color:#64756e';const eye=element('button',null,'fp-balance-eye');eye.type='button';eye.setAttribute('aria-label','Toggle card balance');const amount=element('strong');const paintBalance=()=>{const balanceHidden=isBalanceHidden('cards');amount.textContent=current?(balanceHidden?'••••':current.balance_minor==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(current.balance_minor)/100)):'—';eye.replaceChildren(svgIcon(balanceHidden?'eye-off':'eye'));};eye.onclick=()=>{toggleBalancePreference('cards');paintBalance();};label.append(element('small',translateText('Available card balance')));const amountLine=element('div',null,'fp-card-amount-line');amountLine.append(amount,eye);balanceBox.append(label,amountLine);paintBalance();eye.disabled=cardLoadState!=='ready'||!current;status.append(balanceBox);if(current||cardLoadState==='ready'){const state=element('span',translateText(current?current.status:'Not issued'));state.style.cssText='color:#008a2e;font-size:12px;text-transform:capitalize';state.textContent='● '+state.textContent;status.append(state);}createCard.disabled=cardLoadState!=='ready'||cardLimitReached();if(cardLoadState==='error'){const retry=element('button',translateText('Retry'),'fp-card-back');retry.type='button';retry.onclick=refreshCards;status.append(retry);}
             content.append(status);
 
             const grid=element('div',null,'fp-card-services');
