@@ -116,8 +116,15 @@
         const networkRow=row('Card type',networkName());
         function refreshNetwork(){choices.forEach(([value,choice])=>choice.setAttribute('aria-pressed',String(value===network)));networkRow.lastChild.textContent=networkName();}
         refreshNetwork();main.append(node('label','Select card network'),networks);
-        const l=node('label','Initial card balance (USD)');const input=node('input');input.type='number';input.min='1';input.step='0.01';input.value=amount;input.readOnly=issueAttempted;input.style.cssText='height:68px;font-size:30px;font-weight:650';l.append(input);main.append(l,node('p','Minimum initial balance: $1.00'),node('h3','Application summary'),networkRow,row('Initial balance',money(Math.round(Number(amount)*100))),row('Issuance fee','Confirm with issuer'),row('Total payable','Not quoted'),node('p','Sandbox provider-funded load only. Your XAF wallet is not debited. Confirm any separate issuer fee before continuing.'));
-        const balance=main.querySelectorAll('.fp-app-row')[1].lastChild;input.oninput=()=>{amount=input.value;balance.textContent=money(Math.round(Number(amount)*100));};
+        const l=node('label','Initial card balance (USD)');const input=node('input');input.type='number';input.min='1';input.step='0.01';input.value=amount;input.readOnly=issueAttempted;input.style.cssText='height:68px;font-size:30px;font-weight:650';l.append(input);
+        const applicationFeeCents=200,providerIssuanceFeeCents=100;
+        const initialBalanceRow=row('Initial balance',money(Math.round(Number(amount)*100)));
+        const applicationFeeRow=row('FAMIPAY application fee',money(applicationFeeCents));
+        const providerFeeRow=row('Provider issuance fee (estimated)',money(providerIssuanceFeeCents));
+        const totalRow=row('Estimated total',money(Math.round(Number(amount)*100)+applicationFeeCents+providerIssuanceFeeCents));
+        main.append(l,node('p','Minimum initial balance: $1.00'),node('h3','Application summary'),networkRow,initialBalanceRow,applicationFeeRow,providerFeeRow,totalRow,node('p','Sandbox provider-funded load only. This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.'));
+        const balance=initialBalanceRow.lastChild;
+        input.oninput=()=>{amount=input.value;const cents=Math.round(Number(amount)*100);balance.textContent=money(cents);totalRow.lastChild.textContent=Number.isSafeInteger(cents)&&cents>=100?money(cents+applicationFeeCents+providerIssuanceFeeCents):'Unavailable';};
         main.append(button('Confirm & continue',()=>{const cents=Math.round(Number(amount)*100);if(!input.checkValidity()||!Number.isSafeInteger(cents)||cents<100){feedback.textContent='Enter at least USD 1.00.';return;}if(!issueAttempted)issueKey=newKey();show(3);}),feedback);return;
       }
       main.append(node('h2','Enter payment PIN'),node('p','Enter your six-digit payment PIN to authorize your virtual card application.'),row('Initial balance',money(Math.round(Number(amount)*100))));
