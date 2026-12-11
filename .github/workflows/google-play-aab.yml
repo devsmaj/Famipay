@@ -1,0 +1,66 @@
+name: FAMIPAY Google Play AAB
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: famipay-play-release
+  cancel-in-progress: false
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: google-play
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - name: Prepare application
+        run: |
+          echo "ANDROID_VERSION_CODE=$(($(date +%s) - 1577836800))" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_NAME=1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          npm ci --prefix mobile
+          npm run sync --prefix mobile
+          npm test --prefix mobile
+          python3 mobile/scripts/check-android-icon-config.py
+      - name: Build signed production bundle
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for key in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!key}" ]; then echo "::error::Missing signing secret $key"; exit 1; fi
+          done
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/play-upload.keystore"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:bundleRelease
+          mkdir -p ../dist
+          cp app/build/outputs/bundle/release/app-release.aab ../dist/FAMIPAY.aab
+          jarsigner -verify ../dist/FAMIPAY.aab
+          keytool -printcert -jarfile ../dist/FAMIPAY.aab
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: FAMIPAY-google-play-aab
+          path: mobile/dist/FAMIPAY.aab
+          if-no-files-found: error
+      - name: Publish separate Play bundle release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "famipay-play-$ANDROID_VERSION_CODE" mobile/dist/FAMIPAY.aab --target "$GITHUB_SHA" --title "FAMIPAY Google Play $ANDROID_VERSION_NAME" --notes "Signed production bundle for internal testing. Package: com.famipay.app." --prerelease --latest=false

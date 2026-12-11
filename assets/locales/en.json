@@ -2365,7 +2365,11 @@
     "Your passport was submitted for verification.": "Your passport was submitted for verification.",
     "Our team aims to review your documents within 24 hours.": "Our team aims to review your documents within 24 hours.",
     "Identity document submitted: Your national identity card was submitted for verification.": "Identity document submitted: Your national identity card was submitted for verification.",
-    "Identity document submitted: Your passport was submitted for verification.": "Identity document submitted: Your passport was submitted for verification."
+    "Identity document submitted: Your passport was submitted for verification.": "Identity document submitted: Your passport was submitted for verification.",
+    "FAMIPAY application fee": "FAMIPAY application fee",
+    "Provider issuance fee (estimated)": "Provider issuance fee (estimated)",
+    "Estimated total": "Estimated total",
+    "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.": "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging."
   },
   "preserved": [
     "FA-MINNA Express",

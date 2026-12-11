@@ -2365,7 +2365,11 @@
     "Your passport was submitted for verification.": "تم إرسال جواز سفرك للتحقق.",
     "Our team aims to review your documents within 24 hours.": "يسعى فريقنا إلى مراجعة وثائقك خلال 24 ساعة.",
     "Identity document submitted: Your national identity card was submitted for verification.": "تم إرسال وثيقة الهوية: تم إرسال بطاقة هويتك الوطنية للتحقق.",
-    "Identity document submitted: Your passport was submitted for verification.": "تم إرسال وثيقة الهوية: تم إرسال جواز سفرك للتحقق."
+    "Identity document submitted: Your passport was submitted for verification.": "تم إرسال وثيقة الهوية: تم إرسال جواز سفرك للتحقق.",
+    "FAMIPAY application fee": "رسوم طلب FAMIPAY",
+    "Provider issuance fee (estimated)": "رسوم إصدار المزوّد (تقديرية)",
+    "Estimated total": "الإجمالي التقديري",
+    "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.": "هذا تفصيل تقديري للتكلفة. لا يقوم تدفق الاختبار الحالي بتحصيل هذه الرسوم أو خصمها من محفظة XAF. يجب تأكيد رسوم المزوّد قبل أي تحصيل فعلي."
   },
   "preserved": [
     "FA-MINNA Express",
