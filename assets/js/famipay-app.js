@@ -2257,7 +2257,17 @@
                             const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(quote.id)+'/authorize',{method:'POST',background:true,headers:{'Idempotency-Key':operationKey},body:{payment_pin:secret}});
                             if(result?.sandbox!==true||!result.operation)throw Error('Provider operation status could not be verified.');
                             closePaymentProcessing();await showOperationStatus(result.operation);
-                        }catch(error){popup(t('Card operation could not be confirmed. Do not start another operation.'));body.replaceChildren(actions(button('Back to cards',home,true),button('View transaction history',()=>navigate('transaction-history'),true)));}finally{closePaymentProcessing();}
+                        }catch(error){
+                            // A rejected provider operation can still be a confirmed, final
+                            // result. Recover the operation from the authorization response
+                            // when available instead of leaving the customer on a blank screen.
+                            const operation=error?.data?.operation||error?.response?.operation||error?.operation;
+                            if(operation?.id){closePaymentProcessing();await showOperationStatus(operation);return;}
+                            popup(t('Card operation could not be confirmed. Do not start another operation.'));
+                            body.replaceChildren(progress(3));
+                            const waiting=panel();waiting.append(icon('shield'),element('h3',t('Checking card funding status')),element('p',t('We are checking the provider result. Do not submit another funding request.')));
+                            body.append(waiting,actions(button('Back to cards',home,true),button('View transaction history',()=>navigate('transaction-history'),true)));
+                        }finally{closePaymentProcessing();}
                     });
                     const update=()=>{dots.textContent='●'.repeat(pin.length)+'○'.repeat(6-pin.length);dots.setAttribute('aria-label',pin.length+' / 6');authorize.disabled=busy||pin.length!==6;Array.from(keys.children).forEach(k=>k.disabled=busy);};
                     ['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k=>{if(!k){keys.append(element('span'));return;}keys.append(button(k,()=>{if(busy)return;pin=k==='⌫'?pin.slice(0,-1):(pin+k).slice(0,6);update();},true));});
@@ -2269,7 +2279,7 @@
                     clearPoll();body.replaceChildren(progress(operation.status==='successful'?4:3));
                     if(lastStatus!==operation.status){lastStatus=operation.status;popup(operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('The operation failed. Any wallet reservation was released.'):t(fund?'Your card funding is pending. Your card balance will update automatically when it is confirmed. Do not submit it again.':'Your card withdrawal is pending. Your card balance will update automatically when it is confirmed. Do not submit it again.'),operation.status==='successful'?'success':operation.status==='failed'?'error':'info');}
                     const state=panel();state.append(element('h3',operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('Operation failed'):t(fund?'Card funding pending':'Card withdrawal pending')),row('Amount',String(fund?quote.xaf_amount:quote.wallet_credit_xaf)+' XAF'),row('Reference',operation.id),row('Status',statusLabel(operation.status)),row('Environment','SANDBOX'));
-                    body.append(state,notice(fund?'Your card balance updates automatically when funding is confirmed.':'Your card balance updates automatically when the withdrawal is confirmed.'));
+                    body.append(state,notice(operation.status==='failed'?'The provider declined this operation. Any reserved wallet funds have been released. No card balance was added.':fund?'Your card balance updates automatically when funding is confirmed.':'Your card balance updates automatically when the withdrawal is confirmed.'));
                     if(operation.status==='successful'){
                         const success=panel();success.classList.add('fp-funding-hero');success.append(icon('check'),element('h2',t('Operation confirmed')),element('strong',usdMoney(quote.usd_cents)),element('p',t('Provider confirmed this operation.')));body.insertBefore(success,state);state.append(row('Amount',String(quote.xaf_amount)+' XAF'),row('FAMIPAY fee',String(quote.famipay_fee_xaf)+' XAF'));body.append(button('Back to cards',home),button('View transaction receipt',()=>{state.scrollIntoView({block:'center'});},true));
                         window.dispatchEvent(new Event('famina-wallet-updated'));
