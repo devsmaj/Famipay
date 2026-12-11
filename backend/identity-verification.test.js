@@ -40,6 +40,7 @@ const correctionsMigration = fs.readFileSync(
   "utf8",
 );
 const manualApprovalMigration = fs.readFileSync(path.join(__dirname, "../supabase/migrations/202612110001_manual_kyc_approval.sql"), "utf8");
+const unblockManualApprovalMigration = fs.readFileSync(path.join(__dirname, "../supabase/migrations/202612110002_unblock_manual_kyc_approval.sql"), "utf8");
 const cleanupMigration = fs.readFileSync(
   path.join(__dirname, "../supabase/migrations/20261208170000_famipay_kyc_review_rpc_cleanup.sql"),
   "utf8",
@@ -81,6 +82,7 @@ async function database() {
   await db.exec(correctionsMigration);
   await db.exec(cleanupMigration);
   await db.exec(manualApprovalMigration);
+  await db.exec(unblockManualApprovalMigration);
   await db.query("insert into auth.users(id) values ($1), ($2)", [ownerId, reviewerId]);
   await db.query(
     "insert into public.profiles(id, role, active) values ($1, 'customer', true), ($2, 'admin', true)",
