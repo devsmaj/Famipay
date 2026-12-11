@@ -257,6 +257,8 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
             element('p', `${translate('Provider checks')}: ${translate(item.provider_status || 'not checked')}`),
         );
         if (item.manual_review) card.append(element('p', translate('Decision method: manual administrator approval. Provider result remains: ') + translate(item.provider_status || 'not checked')));
+        // Self-review is permitted for active administrators and is audited by the database.
+
         const images = element('div', null, 'fp-idv-review-images');
         const personal = element('section', null, 'fp-idv-personal-details'); personal.append(element('h4', translate('Customer information')));
         const history = element('section', null, 'fp-idv-history'); history.append(element('h4', translate('Verification history')));
