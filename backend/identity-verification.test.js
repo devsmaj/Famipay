@@ -329,7 +329,7 @@ test("manual KYC approval records independent evidence without rewriting provide
     await setIdentity(db, reviewerId);
     await db.exec("set role service_role");
     await db.query(
-      "select public.identity_review($1,$2,'approved',null,'{}',true,false,false,false)",
+      "select public.identity_review($1,$2,'approved','Manual review completed','{}',true,true,true,true)",
       [reviewerId,verificationId],
     );
     await db.exec("reset role");
@@ -337,16 +337,16 @@ test("manual KYC approval records independent evidence without rewriting provide
     assert.equal(result.rows[0].status,"approved");
     assert.equal(result.rows[0].provider_status,"unavailable");
     assert.equal(result.rows[0].manual_review,true);
-    assert.equal(result.rows[0].manual_document_verified,false);
-    assert.equal(result.rows[0].manual_liveness_verified,false);
-    assert.equal(result.rows[0].manual_face_match_verified,false);
+    assert.equal(result.rows[0].manual_document_verified,true);
+    assert.equal(result.rows[0].manual_liveness_verified,true);
+    assert.equal(result.rows[0].manual_face_match_verified,true);
     assert.equal(result.rows[0].manual_reviewed_by,reviewerId);
-    assert.equal(result.rows[0].manual_review_note,null);
+    assert.equal(result.rows[0].manual_review_note,'Manual review completed');
     const profile=await db.query("select identity_verified from public.profiles where id=$1",[ownerId]);
     assert.equal(profile.rows[0].identity_verified,true);
     const audit=await db.query("select detail->>'review_method' as method,detail->'manual_evidence' as evidence from public.identity_verification_audit where verification_id=$1 and event='approved'",[verificationId]);
     assert.equal(audit.rows[0].method,"manual");
-    assert.equal(audit.rows[0].evidence.document_verified,false);
+    assert.equal(audit.rows[0].evidence.document_verified,true);
   } finally { await db.close(); }
 });
 
@@ -426,14 +426,14 @@ test("review APIs require an administrator and return only short-lived signed do
     const manualApproval = await fetch(`${base}/admin/identity-verifications/${verificationId}/review`, {
       method: "POST",
       headers: {Authorization: "Bearer admin-token", "Content-Type": "application/json"},
-      body: JSON.stringify({decision: "approved"}),
+      body: JSON.stringify({decision: "approved", note: "Reviewed the identity document and liveness evidence.", manual_evidence: {document_verified:true,liveness_verified:true,face_match_verified:true}}),
     });
     assert.equal(manualApproval.status, 200);
     assert.equal(calls.at(-1).body.p_manual_review, true);
     assert.equal(calls.at(-1).body.p_reviewer_id, reviewerId);
-    assert.equal(calls.at(-1).body.p_manual_document_verified, false);
-    assert.equal(calls.at(-1).body.p_manual_liveness_verified, false);
-    assert.equal(calls.at(-1).body.p_manual_face_match_verified, false);
+    assert.equal(calls.at(-1).body.p_manual_document_verified, true);
+    assert.equal(calls.at(-1).body.p_manual_liveness_verified, true);
+    assert.equal(calls.at(-1).body.p_manual_face_match_verified, true);
     assert.equal(calls.at(-1).service, true);
   } finally {
     await new Promise(resolve => server.close(resolve));
