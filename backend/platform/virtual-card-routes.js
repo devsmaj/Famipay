@@ -348,7 +348,11 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
         const failed=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:'failed',p_provider_operation:null,p_confirmed_balance:null,p_failure_code:'provider_rejected'},null,true);
         await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:operation.operation,p_idempotency:idem,p_provider:null,p_status:'failed',p_amount:amount,p_currency:'USD',p_payload:{}},null,true);
         await notify(req.user.id,operation.operation==='fund'?'card_funding_failed':'card_withdrawal_failed',operation.id,{},operation.id,true);
-        return res.status(Number(error.status)).set('Cache-Control','no-store').json({message:error.message,operation:failed.operation,sandbox:true});
+        // The authorization request completed: the provider explicitly rejected
+        // the card operation and the reservation was released. Return the final
+        // operation state as a successful API response so the app renders its
+        // proper failed-result screen instead of treating it as an unknown request.
+        return res.status(200).set('Cache-Control','no-store').json({operation:failed.operation,sandbox:true});
       }
       let reconciliation=operation;
       try{
