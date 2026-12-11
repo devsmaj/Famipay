@@ -8,7 +8,11 @@ function client(id='alice',fail=false){
   updateUser:async({data})=>{calls++;if(fail)return{error:new Error('offline')};users[active].user_metadata={...users[active].user_metadata,...data};return{data:{user:users[active]},error:null};}
  }};
 }
+<<<<<<< HEAD
 test('all 26 designs normalize; invalid or executable colors are rejected',()=>{
+=======
+test('all twenty-six designs normalize; invalid or executable colors are rejected',()=>{
+>>>>>>> d96443a (Keep premium card defaults stable with expanded gallery)
  assert.equal(card.designs.length,26);assert.equal(new Set(card.designs.map(d=>d.id)).size,26);
  for(const design of card.designs)assert.equal(card.normalize({design:design.id}).color,design.color);
  assert.equal(card.normalize({design:'custom',color:'#AbC123'}).color,'#abc123');
