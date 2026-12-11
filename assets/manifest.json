@@ -1,0 +1,38 @@
+[
+  {
+    "id": "ennedi",
+    "image": "assets/cards/chad/ennedi.jpg",
+    "category": "chad",
+    "new": true
+  },
+  {
+    "id": "ounianga",
+    "image": "assets/cards/chad/ounianga.jpg",
+    "category": "chad",
+    "new": true
+  },
+  {
+    "id": "golden-waters",
+    "image": "assets/cards/chad/golden-waters.jpg",
+    "category": "chad",
+    "new": true
+  },
+  {
+    "id": "tibesti",
+    "image": "assets/cards/chad/tibesti.jpg",
+    "category": "chad",
+    "new": true
+  },
+  {
+    "id": "zakouma",
+    "image": "assets/cards/chad/zakouma.jpg",
+    "category": "chad",
+    "new": true
+  },
+  {
+    "id": "ndjamena",
+    "image": "assets/cards/chad/ndjamena.jpg",
+    "category": "chad",
+    "new": true
+  }
+]

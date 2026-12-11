@@ -1,0 +1,1 @@
+User-supplied photographs. Commercial usage rights not verified. Preserve original credits and watermarks. Review before production publication.
