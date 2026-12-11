@@ -1,5 +1,6 @@
 begin;
 drop function if exists public.identity_review(uuid,text,text,text[],boolean,boolean,boolean,boolean);
+drop function if exists public.identity_review(uuid,uuid,text,text,text[],boolean,boolean,boolean,boolean);
 create function public.identity_review(
   p_reviewer_id uuid,p_verification_id uuid,p_decision text,p_note text,p_requested_fields text[] default '{}',
   p_manual_review boolean default false,p_manual_document_verified boolean default false,
