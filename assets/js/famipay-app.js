@@ -2109,11 +2109,28 @@
         const cardLimitReached=()=>{const month=new Date();month.setUTCDate(1);month.setUTCHours(0,0,0,0);return issuedCards.filter(c=>['active','pending','frozen'].includes(c.status)).length>=cardPolicy.concurrent||issuedCards.filter(c=>Date.parse(c.created_at)>=month.getTime()).length>=cardPolicy.monthly;};
         let issuedCards=[],cardLoadState='loading',cardTransactions=new Map(),cardRefreshVersion=0;
         const selectedIds={};
+        const cardCacheKey=()=>{const account=window.Famina?.user?.id;return account?'famipay:cards:snapshot:'+account:null;};
+        function restoreCardSnapshot(){
+            try{
+                const key=cardCacheKey();if(!key)return false;
+                const cached=JSON.parse(localStorage.getItem(key)||'null');
+                if(!cached||!Array.isArray(cached.cards)||Date.now()-Number(cached.savedAt)>7*86400000)return false;
+                issuedCards=cached.cards.filter(card=>card&&typeof card.id==='string'&&['active','frozen','pending'].includes(card.status));
+                if(Number.isInteger(cached.limits?.concurrent)&&Number.isInteger(cached.limits?.monthly))cardPolicy=cached.limits;
+                cardLoadState='ready';return true;
+            }catch{return false;}
+        }
+        function saveCardSnapshot(result,account){
+            try{
+                const key=cardCacheKey();if(!key||account!==window.Famina?.user?.id)return;
+                const cards=result.cards.map(card=>({id:card.id,network:card.network,status:card.status,masked_number:card.masked_number,balance_minor:card.balance_minor,currency:card.currency,created_at:card.created_at}));
+                localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),cards,limits:result.limits||null}));
+            }catch{}
+        }
         const networkCards=()=>issuedCards.filter(c=>c.network===network&&['active','frozen','pending'].includes(c.status));
         const selectedCard=()=>networkCards().find(c=>c.id===selectedIds[network])||networkCards()[0];
         async function refreshCards(){
             const version=++cardRefreshVersion;
-            const finish=window.FaminaLoading?.request?.()||(()=>{});
             try{
                 await window.Famina.ready;
                 const account=window.Famina?.user?.id;
@@ -2122,19 +2139,10 @@
                 if(!page.isConnected||version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
                 if(!Array.isArray(result.cards))throw Error('Invalid card list');
                 issuedCards=result.cards;if(Number.isInteger(result.limits?.concurrent)&&Number.isInteger(result.limits?.monthly))cardPolicy=result.limits;cardTransactions=new Map();cardLoadState='ready';
+                saveCardSnapshot(result,account);
                 if(page.isConnected&&!header.hidden)draw();
-                const transactions=new Map();
-                await Promise.all(result.cards.filter(card=>card?.id&&['active','frozen','pending'].includes(card.status)).map(async card=>{
-                    try{
-                        const history=await window.Famina.api('/cards/'+encodeURIComponent(card.id)+'/transactions',{background:true});
-                        if(history?.sandbox!==true||!Array.isArray(history.transactions))throw Error('Unavailable');
-                        transactions.set(card.id,history);
-                    }catch{transactions.set(card.id,{error:true});}
-                }));
-                if(!page.isConnected||version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
-                cardTransactions=transactions;
-            }catch{if(version===cardRefreshVersion)cardLoadState='error';}
-            finally{try{if(page.isConnected&&version===cardRefreshVersion&&!header.hidden)draw();}finally{finish();}}
+            }catch{if(version===cardRefreshVersion&&cardLoadState!=='ready')cardLoadState='error';}
+            finally{if(page.isConnected&&version===cardRefreshVersion&&!header.hidden)draw();}
         }
         page.addEventListener('famipay-card-refresh',refreshCards);
         let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
