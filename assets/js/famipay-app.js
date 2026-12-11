@@ -2145,6 +2145,11 @@
             finally{if(page.isConnected&&version===cardRefreshVersion&&!header.hidden)draw();}
         }
         page.addEventListener('famipay-card-refresh',refreshCards);
+        const cardAutoRefresh=setInterval(()=>{if(!page.isConnected){clearInterval(cardAutoRefresh);return;}if(!document.hidden)refreshCards();},20000);
+        const cardVisibilityRefresh=()=>{if(!document.hidden&&page.isConnected)refreshCards();};
+        document.addEventListener('visibilitychange',cardVisibilityRefresh);
+        const cardPageObserver=new MutationObserver(()=>{if(!page.isConnected){clearInterval(cardAutoRefresh);document.removeEventListener('visibilitychange',cardVisibilityRefresh);cardPageObserver.disconnect();}});
+        cardPageObserver.observe(document.body,{childList:true,subtree:true});
         let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
         const holder=()=>profileDisplayName();
         const services=[
