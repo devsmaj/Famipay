@@ -2365,7 +2365,11 @@
     "Your passport was submitted for verification.": "Votre passeport a été envoyé pour vérification.",
     "Our team aims to review your documents within 24 hours.": "Notre équipe s’efforce d’examiner vos documents dans un délai de 24 heures.",
     "Identity document submitted: Your national identity card was submitted for verification.": "Pièce d’identité envoyée : Votre carte nationale d’identité a été envoyée pour vérification.",
-    "Identity document submitted: Your passport was submitted for verification.": "Pièce d’identité envoyée : Votre passeport a été envoyé pour vérification."
+    "Identity document submitted: Your passport was submitted for verification.": "Pièce d’identité envoyée : Votre passeport a été envoyé pour vérification.",
+    "FAMIPAY application fee": "Frais de demande FAMIPAY",
+    "Provider issuance fee (estimated)": "Frais d’émission du fournisseur (estimés)",
+    "Estimated total": "Total estimé",
+    "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.": "Cette estimation présente les coûts. Le flux sandbox actuel ne prélève pas ces frais et ne débite pas votre portefeuille XAF. Les frais du fournisseur doivent être confirmés avant toute facturation réelle."
   },
   "preserved": [
     "FA-MINNA Express",
