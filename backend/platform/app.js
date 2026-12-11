@@ -1777,7 +1777,6 @@ function createApp({
       if (decision === "approved" && !completeEvidence) throw new ApiError(409, "Complete identity document and liveness evidence is required before approval.");
       const automatedChecksPassed = record.provider_status === "passed" && record.document_check_passed === true && record.liveness_check_passed === true && record.face_match_passed === true;
       const manualReview = decision === "approved" && !automatedChecksPassed;
-      const manualEvidence = req.body.manual_evidence || {};
       const result = await db.rpc("identity_review", {
         p_reviewer_id: req.user.id,
         p_verification_id: verificationId, p_decision: decision, p_note: note?.trim() || null,
