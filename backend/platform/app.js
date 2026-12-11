@@ -1779,13 +1779,14 @@ function createApp({
       const manualReview = decision === "approved" && !automatedChecksPassed;
       const manualEvidence = req.body.manual_evidence || {};
       const result = await db.rpc("identity_review", {
+        p_reviewer_id: req.user.id,
         p_verification_id: verificationId, p_decision: decision, p_note: note?.trim() || null,
         p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
         p_manual_review: manualReview,
         p_manual_document_verified: false,
         p_manual_liveness_verified: false,
         p_manual_face_match_verified: false,
-      }, req.token);
+      }, null, true);
       if (decision === "changes_requested") {
         try {
           await notificationService.create({
