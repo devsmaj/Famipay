@@ -2162,7 +2162,7 @@
             const t=s=>translateText(s);
             const popup=cardSystemAlert;
             const actions=(...buttons)=>{const e=element('div',null,'fp-card-inline-actions');e.append(...buttons);return e;};
-            const statusLabel=value=>t(({reconciliation_required:'Awaiting provider confirmation',pending:'Pending',successful:'Operation confirmed',failed:'Operation failed'})[value]||value||'Pending');
+            const statusLabel=value=>t(({reconciliation_required:'Pending',pending:'Pending',successful:'Operation confirmed',failed:'Operation failed'})[value]||value||'Pending');
             const usdMoney=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(cents)/100);
             const button=(label,fn,secondary=false)=>{const b=element('button',t(label),secondary?'fp-op-secondary':'fp-card-submit');b.type='button';b.onclick=async()=>{if(b.disabled)return;const result=fn();if(!result||typeof result.then!=='function')return;b.setAttribute('aria-busy','true');try{await result;}catch(error){popup(error.message||t('Operation failed'));}finally{b.removeAttribute('aria-busy');}};return b;};
             const home=()=>{if(clearSensitiveDetails)clearSensitiveDetails();if(['limits','online','bell','close'].includes(id)){operationScreen('settings');return;}if(id==='settings'){operationScreen('details');return;}header.hidden=false;draw();};
@@ -2251,9 +2251,9 @@
                 async function showOperationStatus(operation,attempt=0){
                     if(!body.isConnected)return;
                     clearPoll();body.replaceChildren(progress(operation.status==='successful'?4:3));
-                    if(lastStatus!==operation.status){lastStatus=operation.status;popup(operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('The operation failed. Any wallet reservation was released.'):t('Your request is awaiting provider confirmation. Do not submit it again.'),operation.status==='successful'?'success':operation.status==='failed'?'error':'info');}
-                    const state=panel();state.append(element('h3',operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('Operation failed'):t('Awaiting provider confirmation')),row('Amount',String(fund?quote.xaf_amount:quote.wallet_credit_xaf)+' XAF'),row('Reference',operation.id),row('Status',statusLabel(operation.status)),row('Environment','SANDBOX'));
-                    body.append(state,notice('No wallet or card balance changes are shown as complete until the provider confirms them.'));
+                    if(lastStatus!==operation.status){lastStatus=operation.status;popup(operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('The operation failed. Any wallet reservation was released.'):t(fund?'Your card funding is pending. Your card balance will update automatically when it is confirmed. Do not submit it again.':'Your card withdrawal is pending. Your card balance will update automatically when it is confirmed. Do not submit it again.'),operation.status==='successful'?'success':operation.status==='failed'?'error':'info');}
+                    const state=panel();state.append(element('h3',operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('Operation failed'):t(fund?'Card funding pending':'Card withdrawal pending')),row('Amount',String(fund?quote.xaf_amount:quote.wallet_credit_xaf)+' XAF'),row('Reference',operation.id),row('Status',statusLabel(operation.status)),row('Environment','SANDBOX'));
+                    body.append(state,notice(fund?'Your card balance updates automatically when funding is confirmed.':'Your card balance updates automatically when the withdrawal is confirmed.'));
                     if(operation.status==='successful'){
                         const success=panel();success.classList.add('fp-funding-hero');success.append(icon('check'),element('h2',t('Operation confirmed')),element('strong',usdMoney(quote.usd_cents)),element('p',t('Provider confirmed this operation.')));body.insertBefore(success,state);state.append(row('Amount',String(quote.xaf_amount)+' XAF'),row('FAMIPAY fee',String(quote.famipay_fee_xaf)+' XAF'));body.append(button('Back to cards',home),button('View transaction receipt',()=>{state.scrollIntoView({block:'center'});},true));
                         window.dispatchEvent(new Event('famina-wallet-updated'));
@@ -2577,7 +2577,7 @@
                 }
             }
         }
-        createCard.disabled=true;page.append(header,content);draw();refreshCards();
+        createCard.disabled=true;page.append(header,content);restoreCardSnapshot();draw();refreshCards();
     }
 
     // Account pages: show verified account data only; never synthesize an account tier or number.
