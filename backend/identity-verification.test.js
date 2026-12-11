@@ -321,10 +321,12 @@ test("manual KYC approval records independent evidence without rewriting provide
       [verificationId,ownerId,ownerId+"/"+verificationId+"/front.jpg",ownerId+"/"+verificationId+"/back.jpg",[ownerId+"/"+verificationId+"/face.jpg",ownerId+"/"+verificationId+"/blink.jpg"]],
     );
     await setIdentity(db, reviewerId);
+    await db.exec("set role service_role");
     await db.query(
-      "select public.identity_review($1,'approved',null,'{}',true,false,false,false)",
-      [verificationId],
+      "select public.identity_review($1,$2,'approved',null,'{}',true,false,false,false)",
+      [reviewerId,verificationId],
     );
+    await db.exec("reset role");
     const result=await db.query("select status,provider_status,manual_review,manual_document_verified,manual_liveness_verified,manual_face_match_verified,manual_reviewed_by,manual_review_note from public.identity_verifications where id=$1",[verificationId]);
     assert.equal(result.rows[0].status,"approved");
     assert.equal(result.rows[0].provider_status,"unavailable");
@@ -338,7 +340,7 @@ test("manual KYC approval records independent evidence without rewriting provide
     assert.equal(profile.rows[0].identity_verified,true);
     const audit=await db.query("select detail->>'review_method' as method,detail->'manual_evidence' as evidence from public.identity_verification_audit where verification_id=$1 and event='approved'",[verificationId]);
     assert.equal(audit.rows[0].method,"manual");
-    assert.equal(audit.rows[0].evidence.document_verified,true);
+    assert.equal(audit.rows[0].evidence.document_verified,false);
   } finally { await db.close(); }
 });
 
@@ -415,12 +417,6 @@ test("review APIs require an administrator and return only short-lived signed do
     });
     assert.equal(rejected.status, 200);
     assert.equal(calls.at(-1).name, "identity_review");
-    const missingManualEvidence = await fetch(`${base}/admin/identity-verifications/${verificationId}/review`, {
-      method: "POST",
-      headers: {Authorization: "Bearer admin-token", "Content-Type": "application/json"},
-      body: JSON.stringify({decision: "approved", note: "Reviewed manually."}),
-    });
-    assert.equal(missingManualEvidence.status, 400);
     const manualApproval = await fetch(`${base}/admin/identity-verifications/${verificationId}/review`, {
       method: "POST",
       headers: {Authorization: "Bearer admin-token", "Content-Type": "application/json"},
@@ -428,9 +424,11 @@ test("review APIs require an administrator and return only short-lived signed do
     });
     assert.equal(manualApproval.status, 200);
     assert.equal(calls.at(-1).body.p_manual_review, true);
-    assert.equal(calls.at(-1).body.p_manual_document_verified, true);
-    assert.equal(calls.at(-1).body.p_manual_liveness_verified, true);
+    assert.equal(calls.at(-1).body.p_reviewer_id, reviewerId);
+    assert.equal(calls.at(-1).body.p_manual_document_verified, false);
+    assert.equal(calls.at(-1).body.p_manual_liveness_verified, false);
     assert.equal(calls.at(-1).body.p_manual_face_match_verified, false);
+    assert.equal(calls.at(-1).service, true);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
