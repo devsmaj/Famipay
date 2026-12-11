@@ -144,10 +144,12 @@ test("identity migration gates document, liveness and face-match approval", asyn
     );
     assert.equal(privateRows.rows[0].count, 0, "another account cannot read private document objects");
     await db.exec("reset role");
+    await db.exec("set role service_role");
     await assert.rejects(
-      db.query("select public.identity_review($1, 'approved', null, '{}'::text[])", [id]),
+      db.query("select public.identity_review($1,$2,'approved',null,'{}',false,false,false,false)", [reviewerId,id]),
       /Automated approval requires successful provider document, liveness and face-match checks/,
     );
+    await db.exec("reset role");
 
     await setIdentity(db, ownerId, "service_role");
     await db.query(
@@ -155,7 +157,9 @@ test("identity migration gates document, liveness and face-match approval", asyn
       [id],
     );
     await setIdentity(db, reviewerId);
-    await db.query("select public.identity_review($1, 'approved', 'Reviewed', '{}'::text[])", [id]);
+    await db.exec("set role service_role");
+    await db.query("select public.identity_review($1,$2,'approved','Reviewed','{}',false,false,false,false)", [reviewerId,id]);
+    await db.exec("reset role");
     const status = await db.query(
       "select status, provider_status, face_match_score from public.identity_verifications where id = $1",
       [id],
