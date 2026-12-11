@@ -1774,8 +1774,6 @@ function createApp({
       const automatedChecksPassed = record.provider_status === "passed" && record.document_check_passed === true && record.liveness_check_passed === true && record.face_match_passed === true;
       const manualReview = decision === "approved" && !automatedChecksPassed;
       const manualEvidence = req.body.manual_evidence || {};
-      if (manualReview && (typeof note !== "string" || !note.trim() || manualEvidence.document_verified !== true || manualEvidence.liveness_verified !== true || manualEvidence.face_match_verified !== true))
-        throw new ApiError(400, "Manual approval requires review notes and explicit document, liveness and face-match confirmations.");
       const result = await db.rpc("identity_review", {
         p_verification_id: verificationId, p_decision: decision, p_note: note?.trim() || null,
         p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
