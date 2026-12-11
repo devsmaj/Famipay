@@ -1711,7 +1711,7 @@ function createApp({
       res.json(
         await db.rows(
           "identity_verifications",
-          "status=in.(submitted,approved,rejected,changes_requested)&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,review_note,reviewed_at,requested_fields,correction_note,created_at&order=created_at.desc&limit=500",
+          "status=in.(submitted,approved,rejected,changes_requested)&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,manual_review,manual_document_verified,manual_liveness_verified,manual_face_match_verified,manual_review_note,manual_reviewed_by,manual_reviewed_at,submitted_at,review_note,reviewed_at,requested_fields,correction_note,created_at&order=created_at.desc&limit=500",
           req.token,
         ),
       ),
@@ -1724,7 +1724,7 @@ function createApp({
       const id = uuid(req.params.id);
       const rows = await db.rows(
         "identity_verifications",
-        `id=eq.${id}&select=id,user_id,document_type,document_front_path,document_back_path,liveness_paths,status,submitted_at,reviewed_at,review_note,provider_status,requested_fields,correction_note`,
+        `id=eq.${id}&select=id,user_id,document_type,document_front_path,document_back_path,liveness_paths,status,submitted_at,reviewed_at,review_note,provider_status,requested_fields,correction_note,manual_review,manual_document_verified,manual_liveness_verified,manual_face_match_verified,manual_review_note`,
         req.token,
       );
       const verification = rows[0];
@@ -1740,7 +1740,7 @@ function createApp({
   );
   app.get("/api/admin/identity-verifications/:id/details", role("admin"), run(async (req, res) => {
     const id = uuid(req.params.id);
-    const rows = await db.rows("identity_verifications", `id=eq.${id}&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,submitted_at,reviewed_at,review_note,requested_fields,correction_note,created_at,updated_at`, null, true);
+    const rows = await db.rows("identity_verifications", `id=eq.${id}&select=id,user_id,document_type,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,face_match_score,manual_review,manual_document_verified,manual_liveness_verified,manual_face_match_verified,manual_review_note,manual_reviewed_by,manual_reviewed_at,submitted_at,reviewed_at,review_note,requested_fields,correction_note,created_at,updated_at`, null, true);
     const verification = rows[0];
     if (!verification) throw new ApiError(404, "Verification record not found.");
     const [audit, revisions] = await Promise.all([
@@ -1769,17 +1769,21 @@ function createApp({
       if (!record) throw new ApiError(404, "Verification record not found.");
       if (record.user_id === req.user.id) throw new ApiError(403, "Another administrator must review your own identity verification.");
       if (record.status === "draft") throw new ApiError(409, "The customer must submit the verification before review.");
-      if (decision === "approved" && (record.provider_status !== "passed" || record.document_check_passed !== true || record.liveness_check_passed !== true || record.face_match_passed !== true || !record.document_front_path || (record.document_type === "td_national_id" && !record.document_back_path) || !record.liveness_paths?.length)) throw new ApiError(409, "Approval requires successful document, liveness and face-match checks plus complete evidence.");
-      const result = await db.rpc(
-        "identity_review",
-        {
-          p_verification_id: verificationId,
-          p_decision: decision,
-          p_note: note?.trim() || null,
-          p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
-        },
-        req.token,
-      );
+      const completeEvidence = Boolean(record.document_front_path && (record.document_type !== "td_national_id" || record.document_back_path) && record.liveness_paths?.length);
+      if (decision === "approved" && !completeEvidence) throw new ApiError(409, "Complete identity document and liveness evidence is required before approval.");
+      const automatedChecksPassed = record.provider_status === "passed" && record.document_check_passed === true && record.liveness_check_passed === true && record.face_match_passed === true;
+      const manualReview = decision === "approved" && !automatedChecksPassed;
+      const manualEvidence = req.body.manual_evidence || {};
+      if (manualReview && (typeof note !== "string" || !note.trim() || manualEvidence.document_verified !== true || manualEvidence.liveness_verified !== true || manualEvidence.face_match_verified !== true))
+        throw new ApiError(400, "Manual approval requires review notes and explicit document, liveness and face-match confirmations.");
+      const result = await db.rpc("identity_review", {
+        p_verification_id: verificationId, p_decision: decision, p_note: note?.trim() || null,
+        p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
+        p_manual_review: manualReview,
+        p_manual_document_verified: manualReview && manualEvidence.document_verified === true,
+        p_manual_liveness_verified: manualReview && manualEvidence.liveness_verified === true,
+        p_manual_face_match_verified: manualReview && manualEvidence.face_match_verified === true,
+      }, req.token);
       if (decision === "changes_requested") {
         try {
           await notificationService.create({

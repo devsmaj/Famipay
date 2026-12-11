@@ -256,6 +256,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
             element('p', `${translate('Submitted')}: ${item.submitted_at ? window.i18n?.formatDateTime(item.submitted_at) || new Date(item.submitted_at).toLocaleString('en') : translate('Unknown')}`),
             element('p', `${translate('Provider checks')}: ${translate(item.provider_status || 'not checked')}`),
         );
+        if (item.manual_review) card.append(element('p', translate('Decision method: manual administrator approval. Provider result remains: ') + translate(item.provider_status || 'not checked')));
 
         const images = element('div', null, 'fp-idv-review-images');
         const personal = element('section', null, 'fp-idv-personal-details'); personal.append(element('h4', translate('Customer information')));
@@ -263,7 +264,20 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
         const controls = element('div', null, 'fp-idv-review-controls');
         const status = statusBox(card, 'Documents are only shown to authorized reviewers.');
         let evidenceReady = false;
-        const approvalBlockers = () => [!evidenceReady && 'Open protected documents first', item.status !== 'submitted' && 'Application is not pending review', item.provider_status !== 'passed' && 'Provider verification has not passed', item.document_check_passed !== true && 'Document check has not passed', item.liveness_check_passed !== true && 'Liveness check has not passed', item.face_match_passed !== true && 'Face match has not passed'].filter(Boolean);
+        const manualReview = item.provider_status !== 'passed' || item.document_check_passed !== true || item.liveness_check_passed !== true || item.face_match_passed !== true;
+        const manualChecks = {};
+        let manualNotes = '';
+        const approvalBlockers = () => [!evidenceReady && 'Open protected documents first', item.status !== 'submitted' && 'Application is not pending review', ...(manualReview ? [
+            !manualChecks.document_verified && 'Manually confirm the identity document',
+            !manualChecks.liveness_verified && 'Manually confirm the liveness evidence',
+            !manualChecks.face_match_verified && 'Manually confirm the face match',
+            !manualNotes.trim() && 'Add notes documenting the manual review',
+        ] : [
+            item.provider_status !== 'passed' && 'Provider verification has not passed',
+            item.document_check_passed !== true && 'Document check has not passed',
+            item.liveness_check_passed !== true && 'Liveness check has not passed',
+            item.face_match_passed !== true && 'Face match has not passed',
+        ])].filter(Boolean);
         const approvalStatus = element('p', approvalBlockers().map(translate).join(' · ')); approvalStatus.setAttribute('role','status');
         function updateApproval(){ const blockers=approvalBlockers(); approve.disabled=blockers.length>0; approvalStatus.textContent=blockers.map(translate).join(' · '); approvalStatus.hidden=!blockers.length; }
         const view = button('View protected documents', 'fp-idv-secondary', async () => {
@@ -295,7 +309,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 if (!evidenceReady) { images.replaceChildren(); throw Error('Documents could not be opened.'); }
                 status.remove();
                 reject.disabled = false;
-                approve.disabled = !(item.provider_status === 'passed' && item.document_check_passed === true && item.liveness_check_passed === true && item.face_match_passed === true);
+                approve.disabled = false;
                 updateApproval();
                 requestUpdate.disabled = false;
                 notify('Documents loaded successfully.', 'success');
@@ -309,13 +323,26 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
         });
         const rejectReason = document.createElement('textarea');
         rejectReason.maxLength = 1000;
-        rejectReason.placeholder = translate('Reason for rejection or correction instructions');
-        rejectReason.setAttribute('aria-label', translate('Reason for rejection'));
+        rejectReason.placeholder = translate(manualReview ? 'Manual review notes and evidence summary (required for manual approval)' : 'Reason for rejection or correction instructions');
+        rejectReason.setAttribute('aria-label', translate(manualReview ? 'Manual review notes' : 'Reason for rejection'));
+        rejectReason.addEventListener('input', () => { manualNotes = rejectReason.value; updateApproval(); });
         const reject = button('Reject', 'fp-idv-danger', async () => decide('rejected'));
         const approve = button('Approve', 'fp-idv-primary', async () => decide('approved'));
         reject.disabled = true;
         approve.disabled = true;
-        controls.append(approvalStatus, rejectReason, reject, approve);
+        controls.append(approvalStatus);
+        if (manualReview) {
+            const manualPanel = element('fieldset', null, 'fp-idv-manual-review');
+            manualPanel.append(element('legend', translate('Manual identity review')));
+            for (const [key, label] of [['document_verified','I independently verified the identity document'],['liveness_verified','I independently reviewed the liveness evidence'],['face_match_verified','I independently confirmed the face matches the document']]) {
+                const row = element('label', null, 'fp-idv-manual-check');
+                const check = document.createElement('input'); check.type = 'checkbox';
+                check.addEventListener('change', () => { manualChecks[key] = check.checked; updateApproval(); });
+                row.append(check, element('span', translate(label))); manualPanel.append(row);
+            }
+            controls.append(manualPanel);
+        }
+        controls.append(rejectReason, reject, approve);
         const requestedFields = ['surname','given_names','date_of_birth','sex','nationality','country_of_residence','place_of_birth','document_type','document_number','document_issuing_country','document_expiry_date','residential_address','city','region','postal_code','email','phone'];
         const fieldPicker = element('fieldset', null, 'fp-idv-correction-fields'); fieldPicker.append(element('legend', translate('Select exactly which information needs correction')));
         const selectedFields = new Set(Array.isArray(item.requested_fields) ? item.requested_fields : []);
@@ -327,7 +354,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
             if(!card.isConnected)return; const p=details.personal_information||{};
             for(const key of requestedFields){if(p[key]!==undefined&&p[key]!==null&&String(p[key])!=='')personal.append(element('p',translate(key.replaceAll('_',' '))+': '+String(p[key])));}
             if(!personal.querySelector('p'))personal.append(element('p',translate('No saved personal profile is linked to this verification.')));
-            (details.history||[]).forEach(event=>history.append(element('p',new Date(event.created_at).toLocaleString()+' · '+translate(event.event.replaceAll('_',' '))+(event.detail?.note?' — '+event.detail.note:''))));
+            (details.history||[]).forEach(event=>history.append(element('p',new Date(event.created_at).toLocaleString()+' · '+translate(event.event.replaceAll('_',' '))+(event.detail?.review_method?' · '+translate(event.detail.review_method==='manual'?'Manual administrator review':'Automated provider checks'):'')+(event.detail?.note?' — '+event.detail.note:''))));
             if(!(details.history||[]).length)history.append(element('p',translate('No review history available.')));
         }).catch(error=>{if(card.isConnected)status.textContent=translate(error.message||'Customer details could not be loaded.');});
 
@@ -345,9 +372,9 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 await window.Famina.api(`/admin/identity-verifications/${encodeURIComponent(item.id)}/review`, {
                     method: 'POST',
                     background: true,
-                    body: {decision, note, requested_fields: decision==='changes_requested'?fields:[]},
+                    body: {decision, note, requested_fields: decision==='changes_requested'?fields:[], manual_evidence: manualReview ? manualChecks : undefined},
                 });
-                notify(decision === 'approved' ? 'Identity verification approved.' : 'Identity verification rejected.', 'success');
+                notify(decision === 'approved' ? (manualReview ? 'Identity verification manually approved.' : 'Identity verification approved.') : decision === 'rejected' ? 'Identity verification rejected.' : 'Correction request sent.', 'success');
                 refresh();
             } catch (error) {
                 reject.disabled = false;
