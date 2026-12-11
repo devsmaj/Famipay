@@ -113,6 +113,8 @@
         const options=node('fieldset',null,'fp-card-palette');
         options.append(node('legend','Card appearance'));const rail=node('div',null,'fp-card-style-rail');options.append(rail);
         const buttons=[];
+        const current=node('div',null,'fp-card-current-design');
+        current.append(node('strong','My Current Design'),node('span',designs.find(d=>d.id===draft.design)?.name||draft.color));
         const update=()=>{
             color.value=draft.color;preview.replaceChildren(renderPreview?renderPreview(draft):applyAppearance(render({appearance:draft,holder}),draft));
             buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.design===draft.design)));
@@ -122,7 +124,7 @@
             const button=node('button',null,'fp-card-swatch');button.type='button';
             button.dataset.design=design.id;button.setAttribute('aria-pressed','false');
             const sample=node('span',null,'fp-card-swatch-color');sample.style.backgroundColor=design.color;applyAppearance(sample,{design:design.id});sample.setAttribute('aria-hidden','true');
-            button.append(sample,node('span',design.name));
+            button.append(sample,node('span',design.name),node('span','Change','fp-card-gallery-change'));
             button.onclick=()=>{if(!busy){draft=normalize({design:design.id});update();}};
             rail.append(button);buttons.push(button);
         });
@@ -145,7 +147,7 @@
                 section.removeAttribute('aria-busy');root.i18n?.updatePageTranslations();
             }
         };
-        actions.append(cancel,save);section.append(back,preview,actions,status,options,custom);update();
+        actions.append(cancel,save);section.append(back,current,preview,actions,status,options,custom);update();
         return section;
     }
     const root = typeof window === 'undefined' ? globalThis : window;
