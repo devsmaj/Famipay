@@ -146,7 +146,7 @@ test("identity migration gates document, liveness and face-match approval", asyn
     await db.exec("reset role");
     await assert.rejects(
       db.query("select public.identity_review($1, 'approved', null, '{}'::text[])", [id]),
-      /Approval requires successful document, liveness and face-match checks/,
+      /Automated approval requires successful provider document, liveness and face-match checks/,
     );
 
     await setIdentity(db, ownerId, "service_role");
