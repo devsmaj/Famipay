@@ -256,6 +256,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
             element('p', `${translate('Submitted')}: ${item.submitted_at ? window.i18n?.formatDateTime(item.submitted_at) || new Date(item.submitted_at).toLocaleString('en') : translate('Unknown')}`),
             element('p', `${translate('Provider checks')}: ${translate(item.provider_status || 'not checked')}`),
         );
+        if (item.manual_review) card.append(element('p', translate('Decision method: manual administrator approval. Provider result remains: ') + translate(item.provider_status || 'not checked')));
 
         const images = element('div', null, 'fp-idv-review-images');
         const personal = element('section', null, 'fp-idv-personal-details'); personal.append(element('h4', translate('Customer information')));
@@ -353,7 +354,7 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
             if(!card.isConnected)return; const p=details.personal_information||{};
             for(const key of requestedFields){if(p[key]!==undefined&&p[key]!==null&&String(p[key])!=='')personal.append(element('p',translate(key.replaceAll('_',' '))+': '+String(p[key])));}
             if(!personal.querySelector('p'))personal.append(element('p',translate('No saved personal profile is linked to this verification.')));
-            (details.history||[]).forEach(event=>history.append(element('p',new Date(event.created_at).toLocaleString()+' · '+translate(event.event.replaceAll('_',' '))+(event.detail?.note?' — '+event.detail.note:''))));
+            (details.history||[]).forEach(event=>history.append(element('p',new Date(event.created_at).toLocaleString()+' · '+translate(event.event.replaceAll('_',' '))+(event.detail?.review_method?' · '+translate(event.detail.review_method==='manual'?'Manual administrator review':'Automated provider checks'):'')+(event.detail?.note?' — '+event.detail.note:''))));
             if(!(details.history||[]).length)history.append(element('p',translate('No review history available.')));
         }).catch(error=>{if(card.isConnected)status.textContent=translate(error.message||'Customer details could not be loaded.');});
 
