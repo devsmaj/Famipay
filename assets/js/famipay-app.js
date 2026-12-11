@@ -2277,7 +2277,6 @@
                 async function showOperationStatus(operation,attempt=0){
                     if(!body.isConnected)return;
                     clearPoll();body.replaceChildren(progress(operation.status==='successful'?4:3));
-                    const actionLabel=fund?'funding':'withdrawal';
                     const actionTitle=fund?'Card funding':'Card withdrawal';
                     const amountXaf=fund?quote.xaf_amount:quote.wallet_credit_xaf;
                     const amountUsd=usdMoney(quote.usd_cents);
