@@ -379,7 +379,12 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
                 updateApproval();
                 requestUpdate.disabled = !evidenceReady;
                 view.disabled = false;
-                notify(error.message || 'Review decision could not be saved.');
+                if (/current account state|no longer awaiting review|not available for review/i.test(error.message || '')) {
+                    notify('This application has already changed. The review queue is being refreshed.');
+                    refresh();
+                } else {
+                    notify(error.message || 'Review decision could not be saved.');
+                }
             }
         }
     }
