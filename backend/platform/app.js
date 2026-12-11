@@ -211,21 +211,10 @@ function createApp({
         req.rawBody = Buffer.from(buffer);
     },
   }));
-  const hits = new Map();
-  app.use("/api", (req, res, next) => {
-    const now = Date.now(),
-      key = req.socket.remoteAddress;
-    if (hits.size > 10000) hits.clear();
-    const record = hits.get(key);
-    const current =
-      record && record.until > now ? record : { count: 0, until: now + 60000 };
-    hits.set(key, current);
-    if (++current.count > 300)
-      return res
-        .status(429)
-        .json({ message: "Too many requests. Please wait." });
-    next();
-  });
+  // Do not impose a blanket per-IP request cap on all customer API traffic.
+  // Shared mobile networks/NATs can make unrelated customers trip the same
+  // counter while viewing cards or account details. Sensitive operations
+  // retain their own authentication, PIN, idempotency and provider controls.
   const run = (fn) => (req, res, next) =>
     Promise.resolve(fn(req, res)).catch(next);
   const authenticate = async (req, res, next) => {
