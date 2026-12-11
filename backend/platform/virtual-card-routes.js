@@ -27,7 +27,7 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
   const requireEnabled=()=>{if(!enabled)throw new ApiError(503,'Virtual card sandbox is not enabled.');};
   const key=req=>{const value=req.get('Idempotency-Key');if(typeof value!=='string'||!IDEM.test(value))throw new ApiError(400,'A unique idempotency key is required.');return value;};
   router.use(async(req,res,next)=>{try{if(req.method==='POST'&&req.path==='/webhook')return next();if(req.user?.id&&req.token){if(!['customer','admin'].includes(req.user.role))throw new ApiError(403,'Access denied.');return next();}const token=/^Bearer (\S+)$/.exec(req.headers.authorization||'')?.[1];if(!token)throw new ApiError(401,'Please sign in.');const firebaseConfigured=Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON||env.FIREBASE_USE_APPLICATION_DEFAULT==='true'||env.GOOGLE_APPLICATION_CREDENTIALS);if(firebaseConfigured&&token.split('.').length===3){const auth=await authenticateFirebase(token,{env,db});req.user=auth.profile;req.token=auth.supabaseToken;}else{req.user=await db.authenticate(token);req.token=token;}if(!['customer','admin'].includes(req.user.role))throw new ApiError(403,'Access denied.');next();}catch(e){next(e);}});
-  async function ownCard(req){if(!UUID.test(req.params.id||''))throw new ApiError(400,'Invalid card identifier.');const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&id=eq.${req.params.id}&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&limit=1`,null,true);if(!rows?.[0])throw new ApiError(404,'Card was not found.');return rows[0];}
+  async function ownCard(req){if(!UUID.test(req.params.id||''))throw new ApiError(400,'Invalid card identifier.');const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at,appearance&id=eq.${req.params.id}&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&limit=1`,null,true);if(!rows?.[0])throw new ApiError(404,'Card was not found.');return rows[0];}
   async function ownHolder(user){const rows=await db.rows('famipay_cardholders',`select=id,customer_id,provider_cardholder_id,status,provider_status,identity_consent_at,identity_consent_reference&customer_id=eq.${encodeURIComponent(user)}&environment=eq.test&limit=1`,null,true);return rows?.[0]||null;}
   async function storeCard(user,holder,card){if(!CARD_STATUSES.has(card.status)||!Number.isSafeInteger(card.balance)||card.balance<0)throw new ApiError(502,'Provider returned invalid card state.');const saved=await db.rpc('famipay_card_store_card',{p_customer:user,p_cardholder:holder.id,p_provider_card:card.id,p_network:card.network,p_status:card.status,p_masked:card.last4?'•••• •••• •••• '+card.last4:null,p_balance:card.balance,p_payload:{pending:card.pending===true}},null,true);await notify(user,({active:'card_issued',pending:'card_pending',failed:'card_failed',terminated:'card_terminated',frozen:'card_frozen'})[card.status],card.id,{last4:card.last4||''},card.id,true);return saved;}
   const providerCardRow=async providerId=>(await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,status,balance_minor&provider_card_id=eq.${encodeURIComponent(providerId)}&environment=eq.test&limit=1`,null,true))?.[0]||null;
@@ -139,9 +139,19 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     });
   }
   router.get('/',run(async(req,res)=>{
-    const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&order=created_at.desc&limit=100`,null,true);
+    const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at,appearance&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&order=created_at.desc&limit=100`,null,true);
     res.set('Cache-Control','no-store').json({cards:Array.isArray(rows)?rows:[],limits:cardPolicy(),sandbox:true});
     scheduleCardRecovery(req.user.id);
+  }));
+  router.patch('/:id/appearance',run(async(req,res)=>{
+    const card=await ownCard(req);
+    const p=req.body?.appearance;
+    const allowed=new Set('emerald black mint midnight gold silver purple rose carbon ocean ruby aurora copper sapphire forest cosmic titanium sunset onyx holo custom ennedi ounianga golden-waters tibesti zakouma ndjamena'.split(' '));
+    if(p?.version!==1||!allowed.has(p.design)||typeof p.color!=='string'||!/^#[0-9a-f]{6}$/i.test(p.color))throw new ApiError(400,'Invalid card appearance.');
+    const appearance={version:1,design:p.design,color:p.color.toLowerCase()};
+    const rows=await db.call('/rest/v1/famipay_cards?id=eq.'+card.id+'&customer_id=eq.'+encodeURIComponent(req.user.id)+'&environment=eq.test&select=id,appearance',{method:'PATCH',service:true,body:{appearance},extraHeaders:{Prefer:'return=representation'}});
+    if(!rows?.[0])throw new ApiError(404,'Card was not found.');
+    res.set('Cache-Control','no-store').json({card:rows[0]});
   }));
   router.get('/cardholder',run(async(req,res)=>{
     const saved=await ownHolder(req.user.id);
