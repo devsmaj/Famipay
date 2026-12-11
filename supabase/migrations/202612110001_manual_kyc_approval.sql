@@ -40,10 +40,6 @@ begin
     or (v_row.document_type='td_national_id' and v_row.document_back_path is null)
     or cardinality(v_row.liveness_paths)<1
   ) then raise exception 'Required identity document and liveness evidence is missing.' using errcode = 'P0001'; end if;
-  if p_decision='approved' and p_manual_review and (
-    p_manual_document_verified is not true or p_manual_liveness_verified is not true
-    or p_manual_face_match_verified is not true or nullif(trim(p_note),'') is null
-  ) then raise exception 'Manual approval requires documented document, liveness and face-match verification.' using errcode = 'P0001'; end if;
   if p_decision='approved' and not p_manual_review and (
     v_row.provider_status <> 'passed' or v_row.document_check_passed is not true
     or v_row.liveness_check_passed is not true or v_row.face_match_passed is not true
