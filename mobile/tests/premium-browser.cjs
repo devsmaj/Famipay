@@ -70,11 +70,12 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
   document.querySelector('.fp-card-body').append(mount);
  });
  const palette=page.locator('#appearance-scroll-regression .fp-card-style-rail');
- assert.equal(await palette.locator('.fp-card-swatch').count(),20);
- const paletteGeometry=await palette.evaluate(rail=>({clientWidth:rail.clientWidth,scrollWidth:rail.scrollWidth,overflowX:getComputedStyle(rail).overflowX,touchAction:getComputedStyle(rail).touchAction}));
- assert(paletteGeometry.clientWidth>0,JSON.stringify(paletteGeometry));assert(paletteGeometry.scrollWidth>paletteGeometry.clientWidth,JSON.stringify(paletteGeometry));
- assert.equal(paletteGeometry.overflowX,'auto');assert.match(paletteGeometry.touchAction,/pan-x/);
- await palette.evaluate(rail=>{rail.scrollLeft=rail.scrollWidth;});assert((await palette.evaluate(rail=>rail.scrollLeft))>0,'Card studio did not horizontally scroll');
+ assert.equal(await palette.locator('.fp-card-swatch').count(),26);
+ const paletteGeometry=await palette.evaluate(rail=>{const style=getComputedStyle(rail);return{clientWidth:rail.clientWidth,scrollWidth:rail.scrollWidth,display:style.display,columnCount:style.gridTemplateColumns.trim().split(/\s+/).length};});
+ assert(paletteGeometry.clientWidth>0,JSON.stringify(paletteGeometry));
+ assert.equal(paletteGeometry.display,'grid',JSON.stringify(paletteGeometry));
+ assert.equal(paletteGeometry.columnCount,2,JSON.stringify(paletteGeometry));
+ assert(paletteGeometry.scrollWidth<=paletteGeometry.clientWidth+1,JSON.stringify(paletteGeometry));
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Card studio widened the page');
  await page.locator('#appearance-scroll-regression').evaluate(el=>el.remove());
  for(const locale of ['en','fr-TD','ar-TD'])for(const width of [320,390,1440]){
