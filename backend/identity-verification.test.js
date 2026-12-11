@@ -423,6 +423,14 @@ test("review APIs require an administrator and return only short-lived signed do
     });
     assert.equal(rejected.status, 200);
     assert.equal(calls.at(-1).name, "identity_review");
+    const missingManualEvidence = await fetch(`${base}/admin/identity-verifications/${verificationId}/review`, {
+      method: "POST",
+      headers: {Authorization: "Bearer admin-token", "Content-Type": "application/json"},
+      body: JSON.stringify({decision: "approved"}),
+    });
+    assert.equal(missingManualEvidence.status, 400);
+    assert.equal(calls.at(-1).name, "identity_review", "incomplete manual approval must not reach the database");
+
     const manualApproval = await fetch(`${base}/admin/identity-verifications/${verificationId}/review`, {
       method: "POST",
       headers: {Authorization: "Bearer admin-token", "Content-Type": "application/json"},
