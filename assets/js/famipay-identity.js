@@ -257,6 +257,13 @@ if(step<5){const name=['front.jpg','back.jpg','face.jpg'][step-2];heading(name==
             element('p', `${translate('Provider checks')}: ${translate(item.provider_status || 'not checked')}`),
         );
         if (item.manual_review) card.append(element('p', translate('Decision method: manual administrator approval. Provider result remains: ') + translate(item.provider_status || 'not checked')));
+        // An administrator must never review or approve their own identity submission.
+        // Explain this explicitly instead of showing controls that will be rejected by the database.
+        if (item.user_id && window.Famina?.user?.id && item.user_id === window.Famina.user.id) {
+            const ownNotice = statusBox(card, 'This is your own identity application. For security, another active administrator must review and approve it. You can still review other customers’ applications.');
+            ownNotice.className = 'fp-idv-status error';
+            return;
+        }
 
         const images = element('div', null, 'fp-idv-review-images');
         const personal = element('section', null, 'fp-idv-personal-details'); personal.append(element('h4', translate('Customer information')));
