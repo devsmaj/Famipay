@@ -2108,6 +2108,7 @@
         let cardPolicy={concurrent:5,monthly:5};
         const cardLimitReached=()=>{const month=new Date();month.setUTCDate(1);month.setUTCHours(0,0,0,0);return issuedCards.filter(c=>['active','pending','frozen'].includes(c.status)).length>=cardPolicy.concurrent||issuedCards.filter(c=>Date.parse(c.created_at)>=month.getTime()).length>=cardPolicy.monthly;};
         let issuedCards=[],cardLoadState='loading',cardTransactions=new Map(),cardRefreshVersion=0;
+        const cardHistoryRequests=new Set();
         const selectedIds={};
         const cardCacheKey=()=>{const account=window.Famina?.user?.id;return account?'famipay:cards:snapshot:'+account:null;};
         function restoreCardSnapshot(){
@@ -2129,6 +2130,16 @@
         }
         const networkCards=()=>issuedCards.filter(c=>c.network===network&&['active','frozen','pending'].includes(c.status));
         const selectedCard=()=>networkCards().find(c=>c.id===selectedIds[network])||networkCards()[0];
+        function refreshSelectedCardHistory(){
+            const current=selectedCard();
+            if(!current||cardTransactions.has(current.id)||cardHistoryRequests.has(current.id))return;
+            cardHistoryRequests.add(current.id);
+            window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/transactions',{background:true}).then(history=>{
+                if(history?.sandbox!==true||!Array.isArray(history.transactions))throw Error('Invalid card history');
+                if(window.Famina?.user?.id&&page.isConnected){cardTransactions.set(current.id,history);if(selectedCard()?.id===current.id&&!header.hidden)draw();}
+            }).catch(()=>{if(page.isConnected){cardTransactions.set(current.id,{error:true});if(selectedCard()?.id===current.id&&!header.hidden)draw();}})
+              .finally(()=>cardHistoryRequests.delete(current.id));
+        }
         async function refreshCards(){
             const version=++cardRefreshVersion;
             try{
@@ -2581,6 +2592,7 @@
                     }
                 }
             }
+            refreshSelectedCardHistory();
         }
         createCard.disabled=true;page.append(header,content);restoreCardSnapshot();draw();refreshCards();
     }
