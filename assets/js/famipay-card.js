@@ -7,6 +7,13 @@
     'use strict';
     const preferenceKey = 'famipay_card_appearance';
     const designs = Object.freeze([
+        {id:'ennedi',name:'Ennedi Heritage',color:'#183d32',asset:'assets/images/cards/chad/ennedi.jpg',category:'Chad Exclusive'},
+        {id:'ounianga',name:'Ounianga Oasis',color:'#183d32',asset:'assets/images/cards/chad/ounianga.jpg',category:'Chad Exclusive'},
+        {id:'golden-waters',name:'Golden Waters',color:'#183d32',asset:'assets/images/cards/chad/golden-waters.jpg',category:'Chad Exclusive'},
+        {id:'tibesti',name:'Tibesti Premium',color:'#183d32',asset:'assets/images/cards/chad/tibesti.jpg',category:'Chad Exclusive'},
+        {id:'zakouma',name:'Zakouma Wildlife',color:'#183d32',asset:'assets/images/cards/chad/zakouma.jpg',category:'Chad Exclusive'},
+        {id:'ndjamena',name:'N’Djamena Signature',color:'#183d32',asset:'assets/images/cards/chad/ndjamena.jpg',category:'Chad Exclusive'},
+
         {id:'emerald', name:'Emerald Green — Signature', color:'#008a2e'},
         {id:'black', name:'Matte Black — Premium', color:'#151918'},
         {id:'mint', name:'Mint Green — Lifestyle', color:'#b9efd7'},
@@ -96,7 +103,9 @@
     function applyAppearance(card,value){
         const pref=normalize(value),index=designs.findIndex(d=>d.id===pref.design);
         card.classList.add('fp-premium-surface');
-        card.style.setProperty('--card-color',pref.color); card.style.setProperty('background','linear-gradient(120deg,transparent 15%,#ffffff20 42%,transparent 65%),'+(textures[index]||textures[0])+',linear-gradient(145deg,'+pref.color+','+pref.color+')','important');
+        card.style.setProperty('--card-color',pref.color); card.style.setProperty('background','linear-gradient(120deg,transparent 15%,#ffffff20 42%,transparent 65%),'+(textures[designs.slice(0,index).filter(d=>!d.asset).length]||textures[0])+',linear-gradient(145deg,'+pref.color+','+pref.color+')','important');
+        const asset=designs[index]?.asset;
+        if(asset){card.style.setProperty('background','linear-gradient(0deg,#0009,#0002),url("'+asset+'") center / cover no-repeat, '+pref.color,'important');card.style.setProperty('--card-ink','#ffffff');}
         if(card.matches('.fp-realistic-card')&&typeof matchMedia==='function'&&matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches){
             card.onpointermove=e=>{const r=card.getBoundingClientRect();card.style.transform='perspective(900px) rotateX('+((.5-(e.clientY-r.top)/r.height)*7)+'deg) rotateY('+(((e.clientX-r.left)/r.width-.5)*7)+'deg)';};
             card.onpointerleave=()=>{card.style.transform='';};
@@ -120,10 +129,14 @@
             buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.design===draft.design)));
             root.i18n?.updatePageTranslations();
         };
+        let group=null;
         designs.forEach(design=>{
+            const category=design.category||'Default';
+            if(category!==group){group=category;const heading=node('h3',category,'fp-card-gallery-heading');rail.append(heading);}
             const button=node('button',null,'fp-card-swatch');button.type='button';
             button.dataset.design=design.id;button.setAttribute('aria-pressed','false');
             const sample=node('span',null,'fp-card-swatch-color');sample.style.backgroundColor=design.color;applyAppearance(sample,{design:design.id});sample.setAttribute('aria-hidden','true');
+            if(design.asset){sample.style.removeProperty('background');const img=node('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=design.asset;img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';img.onerror=()=>img.remove();sample.append(img);button.append(node('span','New','fp-card-new'));}
             button.append(sample,node('span',design.name),node('span','Change','fp-card-gallery-change'));
             button.onclick=()=>{if(!busy){draft=normalize({design:design.id});update();}};
             rail.append(button);buttons.push(button);
