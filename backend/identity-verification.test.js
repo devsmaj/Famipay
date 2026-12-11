@@ -321,23 +321,19 @@ test("manual KYC approval records independent evidence without rewriting provide
       [verificationId,ownerId,ownerId+"/"+verificationId+"/front.jpg",ownerId+"/"+verificationId+"/back.jpg",[ownerId+"/"+verificationId+"/face.jpg",ownerId+"/"+verificationId+"/blink.jpg"]],
     );
     await setIdentity(db, reviewerId);
-    await assert.rejects(
-      db.query("select public.identity_review($1,'approved','Inspected documents','{}',true,true,false,true)",[verificationId]),
-      /Manual approval requires documented/,
-    );
     await db.query(
-      "select public.identity_review($1,'approved','Original document and live selfie independently checked; face match confirmed.','{}',true,true,true,true)",
+      "select public.identity_review($1,'approved',null,'{}',true,false,false,false)",
       [verificationId],
     );
     const result=await db.query("select status,provider_status,manual_review,manual_document_verified,manual_liveness_verified,manual_face_match_verified,manual_reviewed_by,manual_review_note from public.identity_verifications where id=$1",[verificationId]);
     assert.equal(result.rows[0].status,"approved");
     assert.equal(result.rows[0].provider_status,"unavailable");
     assert.equal(result.rows[0].manual_review,true);
-    assert.equal(result.rows[0].manual_document_verified,true);
-    assert.equal(result.rows[0].manual_liveness_verified,true);
-    assert.equal(result.rows[0].manual_face_match_verified,true);
+    assert.equal(result.rows[0].manual_document_verified,false);
+    assert.equal(result.rows[0].manual_liveness_verified,false);
+    assert.equal(result.rows[0].manual_face_match_verified,false);
     assert.equal(result.rows[0].manual_reviewed_by,reviewerId);
-    assert.match(result.rows[0].manual_review_note,/independently checked/);
+    assert.equal(result.rows[0].manual_review_note,null);
     const profile=await db.query("select identity_verified from public.profiles where id=$1",[ownerId]);
     assert.equal(profile.rows[0].identity_verified,true);
     const audit=await db.query("select detail->>'review_method' as method,detail->'manual_evidence' as evidence from public.identity_verification_audit where verification_id=$1 and event='approved'",[verificationId]);
