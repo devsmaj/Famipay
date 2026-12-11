@@ -2108,12 +2108,40 @@
         let cardPolicy={concurrent:5,monthly:5};
         const cardLimitReached=()=>{const month=new Date();month.setUTCDate(1);month.setUTCHours(0,0,0,0);return issuedCards.filter(c=>['active','pending','frozen'].includes(c.status)).length>=cardPolicy.concurrent||issuedCards.filter(c=>Date.parse(c.created_at)>=month.getTime()).length>=cardPolicy.monthly;};
         let issuedCards=[],cardLoadState='loading',cardTransactions=new Map(),cardRefreshVersion=0;
+        const cardHistoryRequests=new Set();
         const selectedIds={};
+        const cardCacheKey=()=>{const account=window.Famina?.user?.id;return account?'famipay:cards:snapshot:'+account:null;};
+        function restoreCardSnapshot(){
+            try{
+                const key=cardCacheKey();if(!key)return false;
+                const cached=JSON.parse(localStorage.getItem(key)||'null');
+                if(!cached||!Array.isArray(cached.cards)||Date.now()-Number(cached.savedAt)>7*86400000)return false;
+                issuedCards=cached.cards.filter(card=>card&&typeof card.id==='string'&&['active','frozen','pending'].includes(card.status));
+                if(Number.isInteger(cached.limits?.concurrent)&&Number.isInteger(cached.limits?.monthly))cardPolicy=cached.limits;
+                cardLoadState='ready';return true;
+            }catch{return false;}
+        }
+        function saveCardSnapshot(result,account){
+            try{
+                const key=cardCacheKey();if(!key||account!==window.Famina?.user?.id)return;
+                const cards=result.cards.map(card=>({id:card.id,network:card.network,status:card.status,masked_number:card.masked_number,balance_minor:card.balance_minor,currency:card.currency,created_at:card.created_at}));
+                localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),cards,limits:result.limits||null}));
+            }catch{}
+        }
         const networkCards=()=>issuedCards.filter(c=>c.network===network&&['active','frozen','pending'].includes(c.status));
         const selectedCard=()=>networkCards().find(c=>c.id===selectedIds[network])||networkCards()[0];
+        function refreshSelectedCardHistory(){
+            const current=selectedCard();
+            if(!current||cardTransactions.has(current.id)||cardHistoryRequests.has(current.id))return;
+            cardHistoryRequests.add(current.id);
+            window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/transactions',{background:true}).then(history=>{
+                if(history?.sandbox!==true||!Array.isArray(history.transactions))throw Error('Invalid card history');
+                if(window.Famina?.user?.id&&page.isConnected){cardTransactions.set(current.id,history);if(selectedCard()?.id===current.id&&!header.hidden)draw();}
+            }).catch(()=>{if(page.isConnected){cardTransactions.set(current.id,{error:true});if(selectedCard()?.id===current.id&&!header.hidden)draw();}})
+              .finally(()=>cardHistoryRequests.delete(current.id));
+        }
         async function refreshCards(){
             const version=++cardRefreshVersion;
-            const finish=window.FaminaLoading?.request?.()||(()=>{});
             try{
                 await window.Famina.ready;
                 const account=window.Famina?.user?.id;
@@ -2122,21 +2150,17 @@
                 if(!page.isConnected||version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
                 if(!Array.isArray(result.cards))throw Error('Invalid card list');
                 issuedCards=result.cards;if(Number.isInteger(result.limits?.concurrent)&&Number.isInteger(result.limits?.monthly))cardPolicy=result.limits;cardTransactions=new Map();cardLoadState='ready';
+                saveCardSnapshot(result,account);
                 if(page.isConnected&&!header.hidden)draw();
-                const transactions=new Map();
-                await Promise.all(result.cards.filter(card=>card?.id&&['active','frozen','pending'].includes(card.status)).map(async card=>{
-                    try{
-                        const history=await window.Famina.api('/cards/'+encodeURIComponent(card.id)+'/transactions',{background:true});
-                        if(history?.sandbox!==true||!Array.isArray(history.transactions))throw Error('Unavailable');
-                        transactions.set(card.id,history);
-                    }catch{transactions.set(card.id,{error:true});}
-                }));
-                if(!page.isConnected||version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
-                cardTransactions=transactions;
-            }catch{if(version===cardRefreshVersion)cardLoadState='error';}
-            finally{try{if(page.isConnected&&version===cardRefreshVersion&&!header.hidden)draw();}finally{finish();}}
+            }catch{if(version===cardRefreshVersion&&cardLoadState!=='ready')cardLoadState='error';}
+            finally{if(page.isConnected&&version===cardRefreshVersion&&!header.hidden)draw();}
         }
         page.addEventListener('famipay-card-refresh',refreshCards);
+        const cardAutoRefresh=setInterval(()=>{if(!page.isConnected){clearInterval(cardAutoRefresh);return;}if(!document.hidden)refreshCards();},20000);
+        const cardVisibilityRefresh=()=>{if(!document.hidden&&page.isConnected)refreshCards();};
+        document.addEventListener('visibilitychange',cardVisibilityRefresh);
+        const cardPageObserver=new MutationObserver(()=>{if(!page.isConnected){clearInterval(cardAutoRefresh);document.removeEventListener('visibilitychange',cardVisibilityRefresh);cardPageObserver.disconnect();}});
+        cardPageObserver.observe(document.body,{childList:true,subtree:true});
         let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
         const holder=()=>profileDisplayName();
         const services=[
@@ -2154,7 +2178,7 @@
             const t=s=>translateText(s);
             const popup=cardSystemAlert;
             const actions=(...buttons)=>{const e=element('div',null,'fp-card-inline-actions');e.append(...buttons);return e;};
-            const statusLabel=value=>t(({reconciliation_required:'Awaiting provider confirmation',pending:'Pending',successful:'Operation confirmed',failed:'Operation failed'})[value]||value||'Pending');
+            const statusLabel=value=>t(({reconciliation_required:'Pending',pending:'Pending',successful:'Operation confirmed',failed:'Operation failed'})[value]||value||'Pending');
             const usdMoney=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(Number(cents)/100);
             const button=(label,fn,secondary=false)=>{const b=element('button',t(label),secondary?'fp-op-secondary':'fp-card-submit');b.type='button';b.onclick=async()=>{if(b.disabled)return;const result=fn();if(!result||typeof result.then!=='function')return;b.setAttribute('aria-busy','true');try{await result;}catch(error){popup(error.message||t('Operation failed'));}finally{b.removeAttribute('aria-busy');}};return b;};
             const home=()=>{if(clearSensitiveDetails)clearSensitiveDetails();if(['limits','online','bell','close'].includes(id)){operationScreen('settings');return;}if(id==='settings'){operationScreen('details');return;}header.hidden=false;draw();};
@@ -2243,9 +2267,9 @@
                 async function showOperationStatus(operation,attempt=0){
                     if(!body.isConnected)return;
                     clearPoll();body.replaceChildren(progress(operation.status==='successful'?4:3));
-                    if(lastStatus!==operation.status){lastStatus=operation.status;popup(operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('The operation failed. Any wallet reservation was released.'):t('Your request is awaiting provider confirmation. Do not submit it again.'),operation.status==='successful'?'success':operation.status==='failed'?'error':'info');}
-                    const state=panel();state.append(element('h3',operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('Operation failed'):t('Awaiting provider confirmation')),row('Amount',String(fund?quote.xaf_amount:quote.wallet_credit_xaf)+' XAF'),row('Reference',operation.id),row('Status',statusLabel(operation.status)),row('Environment','SANDBOX'));
-                    body.append(state,notice('No wallet or card balance changes are shown as complete until the provider confirms them.'));
+                    if(lastStatus!==operation.status){lastStatus=operation.status;popup(operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('The operation failed. Any wallet reservation was released.'):t(fund?'Your card funding is pending. Your card balance will update automatically when it is confirmed. Do not submit it again.':'Your card withdrawal is pending. Your card balance will update automatically when it is confirmed. Do not submit it again.'),operation.status==='successful'?'success':operation.status==='failed'?'error':'info');}
+                    const state=panel();state.append(element('h3',operation.status==='successful'?t('Operation confirmed'):operation.status==='failed'?t('Operation failed'):t(fund?'Card funding pending':'Card withdrawal pending')),row('Amount',String(fund?quote.xaf_amount:quote.wallet_credit_xaf)+' XAF'),row('Reference',operation.id),row('Status',statusLabel(operation.status)),row('Environment','SANDBOX'));
+                    body.append(state,notice(fund?'Your card balance updates automatically when funding is confirmed.':'Your card balance updates automatically when the withdrawal is confirmed.'));
                     if(operation.status==='successful'){
                         const success=panel();success.classList.add('fp-funding-hero');success.append(icon('check'),element('h2',t('Operation confirmed')),element('strong',usdMoney(quote.usd_cents)),element('p',t('Provider confirmed this operation.')));body.insertBefore(success,state);state.append(row('Amount',String(quote.xaf_amount)+' XAF'),row('FAMIPAY fee',String(quote.famipay_fee_xaf)+' XAF'));body.append(button('Back to cards',home),button('View transaction receipt',()=>{state.scrollIntoView({block:'center'});},true));
                         window.dispatchEvent(new Event('famina-wallet-updated'));
@@ -2568,8 +2592,9 @@
                     }
                 }
             }
+            refreshSelectedCardHistory();
         }
-        createCard.disabled=true;page.append(header,content);draw();refreshCards();
+        createCard.disabled=true;page.append(header,content);restoreCardSnapshot();draw();refreshCards();
     }
 
     // Account pages: show verified account data only; never synthesize an account tier or number.

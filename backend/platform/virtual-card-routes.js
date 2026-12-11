@@ -126,7 +126,23 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     for(const card of cards){try{await storeCard(user,holder,card);}catch(e){console.warn('Card recovery failed',{stage:'database_store',status:Number(e.status)||500,code:e.code||'unknown'});throw e;}}
     return cards;
   }
-  router.get('/',run(async(req,res)=>{if(enabled)await recoverCards(req.user.id,await ownHolder(req.user.id));const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&order=created_at.desc&limit=100`,null,true);res.set('Cache-Control','no-store').json({cards:Array.isArray(rows)?rows:[],limits:cardPolicy(),sandbox:true});}));
+  const cardRecoveryState=new Map();
+  function scheduleCardRecovery(user){
+    if(!enabled)return;
+    const now=Date.now(),existing=cardRecoveryState.get(user);
+    if(existing?.running||existing?.lastStarted&&now-existing.lastStarted<15000)return;
+    const state={lastStarted:now,running:true};cardRecoveryState.set(user,state);
+    setImmediate(async()=>{
+      try{const holder=await ownHolder(user);await recoverCards(user,holder);}
+      catch(error){console.warn('Background card refresh failed',{stage:'issuer_refresh',status:Number(error?.status)||503,code:error?.code||'unknown'});}
+      finally{state.running=false;}
+    });
+  }
+  router.get('/',run(async(req,res)=>{
+    const rows=await db.rows('famipay_cards',`select=id,customer_id,cardholder_id,provider_card_id,network,status,masked_number,balance_minor,currency,created_at&customer_id=eq.${encodeURIComponent(req.user.id)}&environment=eq.test&order=created_at.desc&limit=100`,null,true);
+    res.set('Cache-Control','no-store').json({cards:Array.isArray(rows)?rows:[],limits:cardPolicy(),sandbox:true});
+    scheduleCardRecovery(req.user.id);
+  }));
   router.get('/cardholder',run(async(req,res)=>{
     const saved=await ownHolder(req.user.id);
     const status=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);
