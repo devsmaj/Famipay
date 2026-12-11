@@ -353,11 +353,11 @@ test("review APIs require an administrator and return only short-lived signed do
     user_id: ownerId,
     status: "submitted",
     document_type: "td_national_id",
-    provider_status: "passed",
-    document_check_passed: true,
-    liveness_check_passed: true,
-    face_match_passed: true,
-    face_match_score: 0.97,
+    provider_status: "unavailable",
+    document_check_passed: false,
+    liveness_check_passed: false,
+    face_match_passed: false,
+    face_match_score: null,
     document_front_path: `${ownerId}/${verificationId}/front.jpg`,
     document_back_path: `${ownerId}/${verificationId}/back.jpg`,
     liveness_paths: [
@@ -419,6 +419,22 @@ test("review APIs require an administrator and return only short-lived signed do
     });
     assert.equal(rejected.status, 200);
     assert.equal(calls.at(-1).name, "identity_review");
+    const missingManualEvidence = await fetch(`${base}/admin/identity-verifications/${verificationId}/review`, {
+      method: "POST",
+      headers: {Authorization: "Bearer admin-token", "Content-Type": "application/json"},
+      body: JSON.stringify({decision: "approved", note: "Reviewed manually."}),
+    });
+    assert.equal(missingManualEvidence.status, 400);
+    const manualApproval = await fetch(`${base}/admin/identity-verifications/${verificationId}/review`, {
+      method: "POST",
+      headers: {Authorization: "Bearer admin-token", "Content-Type": "application/json"},
+      body: JSON.stringify({decision: "approved", note: "Independently checked document, liveness and face match.", manual_evidence: {document_verified: true, liveness_verified: true, face_match_verified: true}}),
+    });
+    assert.equal(manualApproval.status, 200);
+    assert.equal(calls.at(-1).body.p_manual_review, true);
+    assert.equal(calls.at(-1).body.p_manual_document_verified, true);
+    assert.equal(calls.at(-1).body.p_manual_liveness_verified, true);
+    assert.equal(calls.at(-1).body.p_manual_face_match_verified, true);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
