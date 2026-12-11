@@ -1768,7 +1768,6 @@ function createApp({
       const verificationId = uuid(req.params.id);
       const record = (await db.rows("identity_verifications", `id=eq.${verificationId}&select=id,user_id,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,document_front_path,document_back_path,document_type,liveness_paths&limit=1`, null, true))[0];
       if (!record) throw new ApiError(404, "Verification record not found.");
-      if (record.user_id === req.user.id) throw new ApiError(403, "Another administrator must review your own identity verification.");
       if (record.status === "approved" && decision === "approved") {
         res.set("Cache-Control", "no-store").json({id: verificationId, status: "approved", manual_review: record.provider_status !== "passed" || record.document_check_passed !== true || record.liveness_check_passed !== true || record.face_match_passed !== true, already_reviewed: true});
         return;
