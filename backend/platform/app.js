@@ -1768,22 +1768,24 @@ function createApp({
       const record = (await db.rows("identity_verifications", `id=eq.${verificationId}&select=id,user_id,status,provider_status,document_check_passed,liveness_check_passed,face_match_passed,document_front_path,document_back_path,document_type,liveness_paths&limit=1`, null, true))[0];
       if (!record) throw new ApiError(404, "Verification record not found.");
       if (record.user_id === req.user.id) throw new ApiError(403, "Another administrator must review your own identity verification.");
-      if (record.status === "draft") throw new ApiError(409, "The customer must submit the verification before review.");
+      if (record.status === "approved" && decision === "approved") {
+        res.set("Cache-Control", "no-store").json({id: verificationId, status: "approved", manual_review: record.provider_status !== "passed" || record.document_check_passed !== true || record.liveness_check_passed !== true || record.face_match_passed !== true, already_reviewed: true});
+        return;
+      }
+      if (record.status !== "submitted") throw new ApiError(409, "This verification is no longer awaiting review. Refresh the review queue to see its current status.");
       const completeEvidence = Boolean(record.document_front_path && (record.document_type !== "td_national_id" || record.document_back_path) && record.liveness_paths?.length);
       if (decision === "approved" && !completeEvidence) throw new ApiError(409, "Complete identity document and liveness evidence is required before approval.");
       const automatedChecksPassed = record.provider_status === "passed" && record.document_check_passed === true && record.liveness_check_passed === true && record.face_match_passed === true;
       const manualReview = decision === "approved" && !automatedChecksPassed;
-      const manualEvidence = req.body.manual_evidence || {};
-      if (manualReview && (typeof note !== "string" || !note.trim() || manualEvidence.document_verified !== true || manualEvidence.liveness_verified !== true || manualEvidence.face_match_verified !== true))
-        throw new ApiError(400, "Manual approval requires review notes and explicit document, liveness and face-match confirmations.");
       const result = await db.rpc("identity_review", {
+        p_reviewer_id: req.user.id,
         p_verification_id: verificationId, p_decision: decision, p_note: note?.trim() || null,
         p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
         p_manual_review: manualReview,
-        p_manual_document_verified: manualReview && manualEvidence.document_verified === true,
-        p_manual_liveness_verified: manualReview && manualEvidence.liveness_verified === true,
-        p_manual_face_match_verified: manualReview && manualEvidence.face_match_verified === true,
-      }, req.token);
+        p_manual_document_verified: false,
+        p_manual_liveness_verified: false,
+        p_manual_face_match_verified: false,
+      }, null, true);
       if (decision === "changes_requested") {
         try {
           await notificationService.create({

@@ -8,18 +8,19 @@ alter table public.identity_verifications
   add column if not exists manual_reviewed_by uuid references auth.users(id) on delete set null,
   add column if not exists manual_reviewed_at timestamptz;
 drop function if exists public.identity_review(uuid,text,text,text[]);
+drop function if exists public.identity_review(uuid,text,text,text[],boolean,boolean,boolean,boolean);
 create function public.identity_review(
-  p_verification_id uuid,p_decision text,p_note text,p_requested_fields text[] default '{}',
+  p_reviewer_id uuid,p_verification_id uuid,p_decision text,p_note text,p_requested_fields text[] default '{}',
   p_manual_review boolean default false,p_manual_document_verified boolean default false,
   p_manual_liveness_verified boolean default false,p_manual_face_match_verified boolean default false
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v_user uuid := (select auth.uid());
+  v_user uuid := p_reviewer_id;
   v_row public.identity_verifications%rowtype;
   v_latest_id uuid;
   v_fields text[] := coalesce(p_requested_fields,'{}'::text[]);
 begin
-  if v_user is null or not public.identity_verification_is_admin() then
+  if v_user is null or not exists (select 1 from public.profiles p where p.id=v_user and p.role='admin' and p.active is true) then
     raise exception 'Reviewer access required.' using errcode = '42501';
   end if;
   if p_decision is null or p_decision not in ('approved','rejected','changes_requested')
@@ -79,6 +80,6 @@ begin
     'requested_fields',case when p_decision='changes_requested' then to_jsonb(v_fields) else '[]'::jsonb end);
 end;
 $$;
-revoke all on function public.identity_review(uuid,text,text,text[],boolean,boolean,boolean,boolean) from public,anon,authenticated;
-grant execute on function public.identity_review(uuid,text,text,text[],boolean,boolean,boolean,boolean) to authenticated,service_role;
+revoke all on function public.identity_review(uuid,uuid,text,text,text[],boolean,boolean,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.identity_review(uuid,uuid,text,text,text[],boolean,boolean,boolean,boolean) to service_role;
 commit;

@@ -40,6 +40,7 @@ const correctionsMigration = fs.readFileSync(
   "utf8",
 );
 const manualApprovalMigration = fs.readFileSync(path.join(__dirname, "../supabase/migrations/202612110001_manual_kyc_approval.sql"), "utf8");
+const unblockManualApprovalMigration = fs.readFileSync(path.join(__dirname, "../supabase/migrations/202612110002_unblock_manual_kyc_approval.sql"), "utf8");
 const cleanupMigration = fs.readFileSync(
   path.join(__dirname, "../supabase/migrations/20261208170000_famipay_kyc_review_rpc_cleanup.sql"),
   "utf8",
@@ -81,6 +82,7 @@ async function database() {
   await db.exec(correctionsMigration);
   await db.exec(cleanupMigration);
   await db.exec(manualApprovalMigration);
+  await db.exec(unblockManualApprovalMigration);
   await db.query("insert into auth.users(id) values ($1), ($2)", [ownerId, reviewerId]);
   await db.query(
     "insert into public.profiles(id, role, active) values ($1, 'customer', true), ($2, 'admin', true)",
@@ -144,10 +146,12 @@ test("identity migration gates document, liveness and face-match approval", asyn
     );
     assert.equal(privateRows.rows[0].count, 0, "another account cannot read private document objects");
     await db.exec("reset role");
+    await db.exec("set role service_role");
     await assert.rejects(
-      db.query("select public.identity_review($1, 'approved', null, '{}'::text[])", [id]),
+      db.query("select public.identity_review($1,$2,'approved',null,'{}',false,false,false,false)", [reviewerId,id]),
       /Automated approval requires successful provider document, liveness and face-match checks/,
     );
+    await db.exec("reset role");
 
     await setIdentity(db, ownerId, "service_role");
     await db.query(
@@ -155,7 +159,9 @@ test("identity migration gates document, liveness and face-match approval", asyn
       [id],
     );
     await setIdentity(db, reviewerId);
-    await db.query("select public.identity_review($1, 'approved', 'Reviewed', '{}'::text[])", [id]);
+    await db.exec("set role service_role");
+    await db.query("select public.identity_review($1,$2,'approved','Reviewed','{}',false,false,false,false)", [reviewerId,id]);
+    await db.exec("reset role");
     const status = await db.query(
       "select status, provider_status, face_match_score from public.identity_verifications where id = $1",
       [id],
@@ -321,28 +327,26 @@ test("manual KYC approval records independent evidence without rewriting provide
       [verificationId,ownerId,ownerId+"/"+verificationId+"/front.jpg",ownerId+"/"+verificationId+"/back.jpg",[ownerId+"/"+verificationId+"/face.jpg",ownerId+"/"+verificationId+"/blink.jpg"]],
     );
     await setIdentity(db, reviewerId);
-    await assert.rejects(
-      db.query("select public.identity_review($1,'approved','Inspected documents','{}',true,true,false,true)",[verificationId]),
-      /Manual approval requires documented/,
-    );
+    await db.exec("set role service_role");
     await db.query(
-      "select public.identity_review($1,'approved','Original document and live selfie independently checked; face match confirmed.','{}',true,true,true,true)",
-      [verificationId],
+      "select public.identity_review($1,$2,'approved',null,'{}',true,false,false,false)",
+      [reviewerId,verificationId],
     );
+    await db.exec("reset role");
     const result=await db.query("select status,provider_status,manual_review,manual_document_verified,manual_liveness_verified,manual_face_match_verified,manual_reviewed_by,manual_review_note from public.identity_verifications where id=$1",[verificationId]);
     assert.equal(result.rows[0].status,"approved");
     assert.equal(result.rows[0].provider_status,"unavailable");
     assert.equal(result.rows[0].manual_review,true);
-    assert.equal(result.rows[0].manual_document_verified,true);
-    assert.equal(result.rows[0].manual_liveness_verified,true);
-    assert.equal(result.rows[0].manual_face_match_verified,true);
+    assert.equal(result.rows[0].manual_document_verified,false);
+    assert.equal(result.rows[0].manual_liveness_verified,false);
+    assert.equal(result.rows[0].manual_face_match_verified,false);
     assert.equal(result.rows[0].manual_reviewed_by,reviewerId);
-    assert.match(result.rows[0].manual_review_note,/independently checked/);
+    assert.equal(result.rows[0].manual_review_note,null);
     const profile=await db.query("select identity_verified from public.profiles where id=$1",[ownerId]);
     assert.equal(profile.rows[0].identity_verified,true);
     const audit=await db.query("select detail->>'review_method' as method,detail->'manual_evidence' as evidence from public.identity_verification_audit where verification_id=$1 and event='approved'",[verificationId]);
     assert.equal(audit.rows[0].method,"manual");
-    assert.equal(audit.rows[0].evidence.document_verified,true);
+    assert.equal(audit.rows[0].evidence.document_verified,false);
   } finally { await db.close(); }
 });
 
@@ -419,22 +423,18 @@ test("review APIs require an administrator and return only short-lived signed do
     });
     assert.equal(rejected.status, 200);
     assert.equal(calls.at(-1).name, "identity_review");
-    const missingManualEvidence = await fetch(`${base}/admin/identity-verifications/${verificationId}/review`, {
-      method: "POST",
-      headers: {Authorization: "Bearer admin-token", "Content-Type": "application/json"},
-      body: JSON.stringify({decision: "approved", note: "Reviewed manually."}),
-    });
-    assert.equal(missingManualEvidence.status, 400);
     const manualApproval = await fetch(`${base}/admin/identity-verifications/${verificationId}/review`, {
       method: "POST",
       headers: {Authorization: "Bearer admin-token", "Content-Type": "application/json"},
-      body: JSON.stringify({decision: "approved", note: "Independently checked document, liveness and face match.", manual_evidence: {document_verified: true, liveness_verified: true, face_match_verified: true}}),
+      body: JSON.stringify({decision: "approved"}),
     });
     assert.equal(manualApproval.status, 200);
     assert.equal(calls.at(-1).body.p_manual_review, true);
-    assert.equal(calls.at(-1).body.p_manual_document_verified, true);
-    assert.equal(calls.at(-1).body.p_manual_liveness_verified, true);
-    assert.equal(calls.at(-1).body.p_manual_face_match_verified, true);
+    assert.equal(calls.at(-1).body.p_reviewer_id, reviewerId);
+    assert.equal(calls.at(-1).body.p_manual_document_verified, false);
+    assert.equal(calls.at(-1).body.p_manual_liveness_verified, false);
+    assert.equal(calls.at(-1).body.p_manual_face_match_verified, false);
+    assert.equal(calls.at(-1).service, true);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
