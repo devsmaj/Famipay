@@ -1757,6 +1757,7 @@ function createApp({
     run(async (req, res) => {
       const decision = req.body.decision;
       const note = req.body.note;
+      const manualEvidence = req.body.manual_evidence && typeof req.body.manual_evidence === "object" && !Array.isArray(req.body.manual_evidence) ? req.body.manual_evidence : {};
       if (
         !["approved", "rejected", "changes_requested"].includes(decision) ||
         (["rejected", "changes_requested"].includes(decision) && (typeof note !== "string" || !note.trim())) ||
@@ -1777,14 +1778,20 @@ function createApp({
       if (decision === "approved" && !completeEvidence) throw new ApiError(409, "Complete identity document and liveness evidence is required before approval.");
       const automatedChecksPassed = record.provider_status === "passed" && record.document_check_passed === true && record.liveness_check_passed === true && record.face_match_passed === true;
       const manualReview = decision === "approved" && !automatedChecksPassed;
+      if (manualReview && (
+        manualEvidence.document_verified !== true ||
+        manualEvidence.liveness_verified !== true ||
+        manualEvidence.face_match_verified !== true ||
+        typeof note !== "string" || !note.trim()
+      )) throw new ApiError(400, "Manual approval requires all three administrator checks and a review note.");
       const result = await db.rpc("identity_review", {
         p_reviewer_id: req.user.id,
         p_verification_id: verificationId, p_decision: decision, p_note: note?.trim() || null,
         p_requested_fields: decision === "changes_requested" ? req.body.requested_fields : [],
         p_manual_review: manualReview,
-        p_manual_document_verified: false,
-        p_manual_liveness_verified: false,
-        p_manual_face_match_verified: false,
+        p_manual_document_verified: manualReview && manualEvidence.document_verified === true,
+        p_manual_liveness_verified: manualReview && manualEvidence.liveness_verified === true,
+        p_manual_face_match_verified: manualReview && manualEvidence.face_match_verified === true,
       }, null, true);
       if (decision === "changes_requested") {
         try {
