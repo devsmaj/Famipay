@@ -3068,3 +3068,8 @@ body.fp-app .app:not(.fp-dashboard-home) .fp-classic-masthead{display:none!impor
 
 /* Card design gallery */
 .fp-card-customizer .fp-card-style-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;overflow:visible;scroll-snap-type:none}.fp-card-customizer .fp-card-swatch{min-width:0;width:100%;padding:8px;background:#fff;border:1px solid #e2ebe6;border-radius:14px;box-shadow:0 3px 10px #00000008}.fp-card-gallery-change{display:block;background:#e1f5e9;color:#008a2e;border-radius:24px;padding:8px;text-align:center;font-weight:600}.fp-card-current-design{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:16px;background:#f4f6f5;border-radius:14px;margin:12px 0}.fp-card-customizer .fp-card-swatch[aria-pressed=true] .fp-card-gallery-change{background:#008a2e;color:white}
+
+
+/* Keep gallery tiles constrained to their grid tracks, regardless of rail defaults. */
+.fp-card-customizer .fp-card-style-rail>.fp-card-swatch{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;flex:initial;box-sizing:border-box}
+.fp-card-customizer .fp-card-style-rail>.fp-card-gallery-heading{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}

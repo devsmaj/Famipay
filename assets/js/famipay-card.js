@@ -40,7 +40,8 @@
         if (match) return {version:1, design:match.id, color:match.color};
         if (value?.design === 'custom' && /^#[0-9a-f]{6}$/i.test(value.color || ''))
             return {version:1, design:'custom', color:value.color.toLowerCase()};
-        return {version:1, design:designs[0].id, color:designs[0].color};
+        const fallback = designs.find(d => d.id === 'emerald') || designs[0];
+        return {version:1, design:fallback.id, color:fallback.color};
     }
     function foreground(color) {
         const rgb = color.slice(1).match(/../g).map(x => parseInt(x,16)/255)
