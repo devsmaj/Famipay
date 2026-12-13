@@ -2163,7 +2163,7 @@
         cardPageObserver.observe(document.body,{childList:true,subtree:true});
         const cardAppearanceKey='famipay_card_appearances';
         let cardAppearances=profileMetadata()[cardAppearanceKey]&&typeof profileMetadata()[cardAppearanceKey]==='object'?profileMetadata()[cardAppearanceKey]:{version:1,cards:{}};
-        const appearanceForCard=card=>window.FamipayCard.normalize(card&&cardAppearances.cards?.[card.id]);
+        const appearanceForCard=card=>window.FamipayCard.normalize(card?.appearance||cardAppearances.cards?.[card.id]);
         const holder=()=>profileDisplayName();
         const services=[
             ['Fund card','plus','fund'],['Withdraw','download','withdraw'],['Card details','eye','details'],['Freeze card','snowflake','freeze'],['Transactions','receipt','transactions'],['Settings','shield','settings']
@@ -2477,15 +2477,11 @@
                     const accountId=window.Famina?.user?.id;
                     if(!accountId)throw new Error('Sign in to save your card appearance.');
                     const pref=window.FamipayCard.normalize(draft);
-                    const next={version:1,cards:{...(cardAppearances.cards||{}),[targetCard.id]:pref}};
-                    const key=cardAppearanceKey;
-                    const saved=await window.Famina.api('/profile/metadata',{method:'PATCH',body:{metadata:{[key]:next}}});
-                    const confirmed=saved?.user_metadata?.[key]?.cards?.[targetCard.id];
+                    const saved=await window.Famina.api('/cards/'+encodeURIComponent(targetCard.id)+'/appearance',{method:'PATCH',body:{appearance:pref}});
+                    const confirmed=saved?.card?.appearance;
                     if(confirmed?.version!==1||confirmed.design!==pref.design||confirmed.color!==pref.color)throw new Error('Card appearance could not be confirmed. Please retry.');
                     if(window.Famina?.user?.id!==accountId)throw new Error('Your session changed. Sign in again.');
-                    cardAppearances=saved.user_metadata[key];
-                    profileAuthMetadata={...profileAuthMetadata,...saved.user_metadata};
-                    window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...saved.user_metadata};
+                    issuedCards=issuedCards.map(card=>card.id===targetCard.id?{...card,appearance:confirmed}:card);
                     restore();
                     systemPaymentFeedback('Card appearance saved.','success');
                 }}));
