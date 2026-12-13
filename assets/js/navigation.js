@@ -75,29 +75,33 @@
     renderingRole = null,
     routeIdentity = null;
   const page = () => location.pathname.split("/").pop() || "index.html";
-  const unifiedPublicPages = new Set(["index.html","public-preview.html","login.html","register.html","about.html","services.html","contact.html","faq.html","privacy.html","terms.html","photo-credits.html","restaurant.html","menu.html","cart.html","404.html"]);
+  const productPages = ["send-money.html","receive-money.html","mobile-money.html","airtime-data.html","bill-payments.html","merchant-payments.html","famipay-account.html","all-products.html","app-experience.html","virtual-cards.html","security.html","all-services.html","business-merchants.html","help-support.html"];
+  const unifiedPublicPages = new Set(["index.html","public-preview.html","login.html","register.html","about.html","services.html","contact.html","faq.html","privacy.html","terms.html","photo-credits.html","restaurant.html","menu.html","cart.html","404.html",...productPages]);
   const isUnifiedPublicPage = () => unifiedPublicPages.has(page());
   const homeMenus = {
     products: ["Products", [
-      ["↗", "Send money", "Transfers · In development", "services.html"],
-      ["↓", "Receive money", "Receive funds · In development", "services.html"],
-      ["◉", "Mobile money", "Mobile payments · In development", "services.html"],
-      ["⌁", "Airtime & data", "Stay connected · In development", "services.html"],
-      ["▤", "Bill payments", "Pay bills · In development", "services.html"],
-      ["▣", "Merchant payments", "For businesses · In development", "services.html"],
-      ["◫", "FAMIPAY account", "Explore your dashboard", "famipay-app.html"],
-      ["◌", "All products", "Explore all services", "services.html"],
+      ["↗", "Send money", "Transfers · In development", "send-money.html"],
+      ["↓", "Receive money", "Receive funds · In development", "receive-money.html"],
+      ["◉", "Mobile money", "Mobile payments · In development", "mobile-money.html"],
+      ["⌁", "Airtime & data", "Stay connected · In development", "airtime-data.html"],
+      ["▤", "Bill payments", "Pay bills · In development", "bill-payments.html"],
+      ["▣", "Merchant payments", "For businesses · In development", "merchant-payments.html"],
+      ["◫", "FAMIPAY account", "Explore your dashboard", "famipay-account.html"],
+      ["◌", "All products", "Explore all services", "all-products.html"],
     ]],
     explore: ["Explore", [
       ["♧", "Food delivery", "Discover local restaurants", "restaurant.html"],
       ["✿", "Agriculture", "Local produce · Coming soon", "services.html"],
       ["▣", "Online shop", "Everyday products · Coming soon", "services.html"],
-      ["◌", "All services", "Explore everything in one place", "services.html"],
+      ["◌", "App experience", "Explore the FAMIPAY app", "app-experience.html"],
+      ["◫", "Virtual cards", "Learn about card services", "virtual-cards.html"],
+      ["◇", "Security", "Protecting your account", "security.html"],
+      ["◌", "All services", "Explore everything in one place", "all-services.html"],
     ]],
     company: ["Company", [
       ["▦", "About us", "Our mission and vision", "about.html"],
-      ["◇", "Business & merchants", "Opportunities for businesses", "contact.html"],
-      ["♧", "Help & support", "Contact our team", "contact.html"],
+      ["◇", "Business & merchants", "Opportunities for businesses", "business-merchants.html"],
+      ["♧", "Help & support", "Contact our team", "help-support.html"],
       ["?", "FAQ", "Answers to common questions", "faq.html"],
       ["♢", "Privacy policy", "How information is handled", "privacy.html"],
       ["⚖", "Terms & conditions", "Conditions of use", "terms.html"],
