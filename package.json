@@ -5,6 +5,7 @@
     "start": "npm --prefix backend start",
     "test": "npm --prefix backend test",
     "test:browser": "node scripts/browser-smoke.cjs",
+    "test:cards:browser": "node scripts/famipay-card-browser.cjs",
     "build:locales": "node scripts/build-locales.cjs",
     "build:vendor": "node scripts/build-vendor.cjs",
     "test:navigation": "node scripts/navigation-smoke.cjs",

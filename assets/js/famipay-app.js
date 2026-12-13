@@ -2332,14 +2332,58 @@
                 body.append(notice('Closing your card is permanent. Transaction records are retained. Cards with remaining funds require support to reconcile the balance before closure.'));
                 if(current&&['active','frozen'].includes(current.status)){
                     const label=element('label',t('Six-digit payment PIN'),'fp-card-field'),pin=document.createElement('input');pin.type='password';pin.inputMode='numeric';pin.autocomplete='off';pin.maxLength=6;label.append(pin);
-                    let idem=null;
-                    const submit=button('Permanently close card',async()=>{
+                    let idem=null,operationId=null,busy=false;
+                    const status=element('p',null,'fp-card-feedback');status.setAttribute('role','status');
+                    const finishClosure=async()=>{operationId=null;busy=false;popup(t('Your virtual card has been closed.'),'success');await refreshCards();home();};
+                    let submit,check;
+                    const checkStatus=async()=>{
+                        if(!operationId||check.disabled)return;
+                        check.disabled=true;
+                        try{
+                            const result=await window.Famina.api('/cards/operations/'+encodeURIComponent(operationId),{background:true});
+                            const operation=result?.operation;
+                            if(operation?.operation==='terminate'&&operation.status==='successful'){await finishClosure();return;}
+                            if(operation&&['failed','cancelled','successful'].includes(operation.status)){
+                                operationId=null;idem=null;busy=false;await refreshCards();
+                                status.textContent=t(operation.status==='successful'?'A previous card status change is complete. You can now retry card closure.':'The previous card status change failed. You can now retry card closure.');
+                                submit.disabled=pin.disabled=false;check.hidden=true;return;
+                            }
+                            status.textContent=t('Card status is still being verified.');
+                        }catch(error){status.textContent=error.message||t('Card status is still being verified.');}
+                        finally{if(check.isConnected)check.disabled=false;}
+                    };
+                    check=button('Check provider status',checkStatus,true);check.hidden=true;
+                    submit=button('Permanently close card',async()=>{
+                        if(busy)return;
                         if(!/^\d{6}$/.test(pin.value)){popup(t('Enter your six-digit payment PIN.'));return;}
                         if(!window.confirm(t('Permanently close this card? This cannot be undone.')))return;
-                        submit.disabled=pin.disabled=true;idem ||= crypto.randomUUID();
-                        try{const result=await window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/terminate',{method:'POST',background:true,headers:{'Idempotency-Key':idem},body:{payment_pin:pin.value}});if(result?.card?.status==='terminated'){popup(t('Your virtual card has been closed.'),'success');await refreshCards();home();}else{popup(t('Waiting for provider confirmation.'),'info');await refreshCards();home();}}
-                        catch(error){popup(error.message||t('Card status could not be updated.'));}finally{pin.value='';submit.disabled=pin.disabled=false;}
-                    });body.append(label,submit);
+                        let holdForReconcile=false;
+                        busy=true;submit.disabled=pin.disabled=true;idem ||= crypto.randomUUID();
+                        try{
+                            const result=await window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/terminate',{method:'POST',background:true,headers:{'Idempotency-Key':idem},body:{payment_pin:pin.value}});
+                            const operation=result?.operation;
+                            if(result?.card?.status==='terminated'||operation?.status==='successful'){await finishClosure();return;}
+                            if(operation?.id&&['pending','reconciliation_required'].includes(operation.status)){
+                                operationId=operation.id;holdForReconcile=true;status.textContent=t(operation.operation==='terminate'?'Your card closure is awaiting issuer confirmation. Do not submit another closure request.':'A previous card status change is still being verified. Do not submit another closure request.');check.hidden=false;await checkStatus();return;
+                            }
+                            throw Error(t('Card status could not be updated.'));
+                        }catch(error){
+                            if(error.status===409){
+                                await refreshCards();
+                                const latest=issuedCards.find(card=>card.id===current.id);
+                                if(latest?.status==='terminated'){await finishClosure();return;}
+                            }
+                            if(!error.status&&['network_error','timeout'].includes(error.code)){
+                                holdForReconcile=true;
+                                status.textContent=t('Closure could not be confirmed. Return to cards and reopen closure to check before trying again.');
+                                return;
+                            }
+                            popup(error.message||t('Card status could not be updated.'));
+                        }finally{
+                            pin.value='';
+                            if(!operationId&&!holdForReconcile){busy=false;submit.disabled=pin.disabled=false;}
+                        }
+                    });body.append(label,submit,status,check);
                 }
                 body.append(button('Back to cards',home,true));
             }else if(id==='details'){
@@ -2493,20 +2537,23 @@
         }
         function revealOnCard(){
             if(clearSensitiveDetails){clearSensitiveDetails();return;}
-            const current=selectedCard(),card=Array.from(content.querySelectorAll('.fp-owned-card-rail>.fp-card-preview'))[networkCards().findIndex(c=>c.id===current?.id)];
+            const current=selectedCard();
+            const cardForCurrent=()=>{const index=networkCards().findIndex(c=>c.id===current?.id);return index<0?null:Array.from(content.querySelectorAll('.fp-owned-card-rail>.fp-card-preview'))[index]||null;};
+            let card=cardForCurrent();
             if(!card||!current||!['active','frozen'].includes(current.status))return;
             const account=window.Famina?.user?.id,t=translateText,dialog=document.createElement('dialog');
             dialog.className='fp-pin-popup';dialog.setAttribute('aria-label',t('Confirm payment PIN'));
             const title=element('h3',t('Confirm payment PIN')),pin=document.createElement('input'),feedback=element('p',null,'fp-card-feedback'),confirm=element('button',t('Confirm'),'fp-card-submit'),cancel=element('button',t('Cancel'),'fp-card-back');
             pin.type='password';pin.inputMode='numeric';pin.maxLength=6;pin.autocomplete='off';pin.setAttribute('aria-label',t('Six-digit payment PIN'));pin.placeholder='••••••';confirm.type=cancel.type='button';feedback.setAttribute('role','status');
             dialog.append(title,pin,confirm,cancel);page.append(dialog);
-            let alive=true,timer,observer,back,front=Array.from(card.children),deadline;
+            let alive=true,timer,observer,back,front=[],deadline;
             const cleanup=()=>{if(!alive)return;alive=false;clearInterval(timer);observer?.disconnect();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',cleanup);pin.value='';dialog.close();dialog.remove();back?.replaceChildren();back?.remove();card.classList.remove('fp-revealed');front.forEach(n=>{n.hidden=false;n.removeAttribute('inert');});if(clearSensitiveDetails===cleanup)clearSensitiveDetails=null;};
             const visibility=()=>{if(document.hidden)cleanup();};
-            clearSensitiveDetails=cleanup;document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',cleanup);observer=new MutationObserver(()=>{if(!card.isConnected||window.Famina?.user?.id!==account)cleanup();});observer.observe(document.body,{childList:true,subtree:true});
+            document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',cleanup);observer=new MutationObserver(()=>{if(!page.isConnected||window.Famina?.user?.id!==account||selectedCard()?.id!==current.id||(clearSensitiveDetails===cleanup&&!card.isConnected))cleanup();});observer.observe(document.body,{childList:true,subtree:true});
             cancel.onclick=cleanup;dialog.addEventListener('cancel',e=>{e.preventDefault();cleanup();});
             confirm.onclick=async()=>{if(!/^\d{6}$/.test(pin.value)){dialog.close();cleanup();cardSystemAlert(t('Enter your six-digit payment PIN.'));return;}confirm.disabled=pin.disabled=true;confirm.setAttribute('aria-busy','true');confirm.classList.add('fp-pin-busy');
-                try{const pending=window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/details',{method:'POST',background:true,headers:{'Idempotency-Key':crypto.randomUUID()},body:{payment_pin:pin.value}});pin.value='';const result=await pending;if(!alive||!card.isConnected||account!==window.Famina?.user?.id||selectedCard()?.id!==current.id){cleanup();return;}if(result?.sandbox!==true||!result.details?.number||!result.details?.cvc)throw Error('Issuer card details could not be confirmed.');
+                try{const pending=window.Famina.api('/cards/'+encodeURIComponent(current.id)+'/details',{method:'POST',background:true,headers:{'Idempotency-Key':crypto.randomUUID()},body:{payment_pin:pin.value}});pin.value='';const result=await pending;if(!alive||!page.isConnected||account!==window.Famina?.user?.id||selectedCard()?.id!==current.id){cleanup();return;}if(result?.sandbox!==true||!result.details?.number||!result.details?.cvc)throw Error('Issuer card details could not be confirmed.');
+                card=cardForCurrent();if(!card?.isConnected){cleanup();cardSystemAlert(t('Secure card details are unavailable.'));return;}front=Array.from(card.children);clearSensitiveDetails=cleanup;
                 const d=result.details;dialog.close();dialog.remove();back=element('div',null,'fp-secure-card-back');const head=element('div',null,'fp-secure-head'),hide=element('button',t('Hide'));hide.type='button';hide.onclick=cleanup;head.append(hide);back.append(head);
                 for(const [label,value] of [['Card number',String(d.number)],['Expiry date',String(d.exp_month).padStart(2,'0')+'/'+String(d.exp_year)],['CVV',String(d.cvc)],['Cardholder',String(d.cardholder_name||holder())]]){const field=element('div',null,'fp-secure-field'),line=element('div',null,'fp-secure-value'),v=element('strong',value),copy=element('button');copy.type='button';copy.setAttribute('aria-label',t('Copy')+' '+t(label));copy.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg>';copy.onclick=async()=>{if(!alive||Date.now()>=deadline){cleanup();return;}try{await navigator.clipboard.writeText(label==='Card number'?v.textContent.replace(/\s/g,''):v.textContent);if(alive)copy.setAttribute('aria-label',t('Copied'));}catch{if(alive)copy.setAttribute('aria-label',t('Copy failed'));}};line.append(v,copy);field.append(element('small',t(label)),line);back.append(field);}
                 const count=element('small',null,'fp-secure-count');back.append(count);front.forEach(n=>{n.hidden=true;n.setAttribute('inert','');});card.append(back);card.classList.add('fp-revealed');deadline=Date.now()+27000;const tick=()=>{const left=Math.ceil((deadline-Date.now())/1000);if(left<=0){cleanup();return;}count.textContent=t('Auto-hide')+' · '+left+'s';};tick();timer=setInterval(tick,200);
