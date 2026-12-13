@@ -2147,11 +2147,12 @@
                 const account=window.Famina?.user?.id;
                 if(!account)throw new Error('Please sign in again.');
                 const result=await window.Famina.api('/cards',{background:true});
-                if(!page.isConnected||version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
+                if(version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
                 if(!Array.isArray(result.cards))throw Error('Invalid card list');
                 issuedCards=result.cards;if(Number.isInteger(result.limits?.concurrent)&&Number.isInteger(result.limits?.monthly))cardPolicy=result.limits;cardTransactions=new Map();cardLoadState='ready';
                 saveCardSnapshot(result,account);
-                if(page.isConnected&&!header.hidden)draw();
+                const repaint=()=>{if(page.isConnected&&!header.hidden)draw();};
+                if(page.isConnected)repaint();else setTimeout(repaint,0);
             }catch{if(version===cardRefreshVersion&&cardLoadState!=='ready')cardLoadState='error';}
             finally{if(page.isConnected&&version===cardRefreshVersion&&!header.hidden)draw();}
         }
@@ -2163,7 +2164,7 @@
         cardPageObserver.observe(document.body,{childList:true,subtree:true});
         const cardAppearanceKey='famipay_card_appearances';
         let cardAppearances=profileMetadata()[cardAppearanceKey]&&typeof profileMetadata()[cardAppearanceKey]==='object'?profileMetadata()[cardAppearanceKey]:{version:1,cards:{}};
-        const appearanceForCard=card=>window.FamipayCard.normalize(card&&cardAppearances.cards?.[card.id]);
+        const appearanceForCard=card=>window.FamipayCard.normalize(card?.appearance||cardAppearances.cards?.[card?.id]);
         const holder=()=>profileDisplayName();
         const services=[
             ['Fund card','plus','fund'],['Withdraw','download','withdraw'],['Card details','eye','details'],['Freeze card','snowflake','freeze'],['Transactions','receipt','transactions'],['Settings','shield','settings']
