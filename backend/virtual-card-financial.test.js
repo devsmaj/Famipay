@@ -66,7 +66,28 @@ test('secure card details require the authenticated owner and a valid payment PI
   const url=`http://127.0.0.1:${server.address().port}/api/cards/${CARD}/details`;
   const request=pin=>fetch(url,{method:'POST',headers:{Authorization:'Bearer customer','Content-Type':'application/json'},body:JSON.stringify({payment_pin:pin})});
   const denied=await request('000000');assert.equal(denied.status,403);assert.equal(detailsRequests,0);
-  const allowed=await request('123456');assert.equal(allowed.status,200);assert.equal(allowed.headers.get('cache-control'),'no-store, private');assert.equal((await allowed.json()).details.number,'4242424242424242');assert.equal(detailsRequests,1);
+  const allowed=await request('123456');assert.equal(allowed.status,200);assert.equal(allowed.headers.get('cache-control'),'no-store, private');const body=await allowed.json();assert.equal(body.sandbox,true);assert.equal(body.details.number,'4242424242424242');assert.equal(detailsRequests,1);
+ }finally{await new Promise(r=>server.close(r));}
+});
+
+test('permanent card closure resumes an existing pending lifecycle operation instead of creating a conflicting request',async()=>{
+ const CARD='00000000-0000-4000-8000-000000000031',HOLDER='00000000-0000-4000-8000-000000000032',OP='00000000-0000-4000-8000-000000000033';
+ const pepper='test-only-pepper-value-that-is-at-least-thirty-two-bytes';
+ const salt=Buffer.alloc(16,9),derived=crypto.scryptSync(crypto.createHmac('sha256',pepper).update('123456').digest(),salt,64,{N:32768,r:8,p:1,maxmem:64*1024*1024});
+ let providerCalls=0,operationWrites=0;
+ const env={MONERAILS_MODE:'test',FAMIPAY_SANDBOX_CARDS:'true',MONERAILS_API_KEY:'mr_test_12345678',SUPABASE_SERVICE_ROLE_KEY:'server-only',FAMINA_PIN_PEPPER:pepper};
+ const pending={id:OP,operation:'terminate',status:'pending',card_id:CARD,idempotency_key:'close-old-0001',created_at:new Date().toISOString()};
+ const db={configured:true,authenticate:async()=>({id:USER,role:'customer'}),rows:async(table)=>{
+  if(table==='famipay_cards')return[{id:CARD,customer_id:USER,cardholder_id:HOLDER,provider_card_id:'00000000-0000-4000-8000-000000000034',network:'visa',status:'active',masked_number:'•••• •••• •••• 1234',balance_minor:0,currency:'USD'}];
+  if(table==='famipay_cardholders')return[{id:HOLDER,customer_id:USER,provider_cardholder_id:'00000000-0000-4000-8000-000000000035'}];
+  if(table==='famipay_card_operations')return[pending];
+  return[];
+ },rpc:async(name)=>{if(name==='famipay_pin_attempt')return{allowed:true,pin_hash:derived.toString('hex'),pin_salt:salt.toString('hex')};if(name==='famipay_card_record_operation')operationWrites++;return null;},call:async()=>[]};
+ const app=createApp({env,db});mountVirtualCardRoutes(app,{env,db,fetch:async()=>{providerCalls++;throw new Error('a pending operation must be reconciled before another provider request');}});
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+ try{
+  const response=await fetch(`http://127.0.0.1:${server.address().port}/api/cards/${CARD}/terminate`,{method:'POST',headers:{Authorization:'Bearer customer','Content-Type':'application/json','Idempotency-Key':'close-new-0001'},body:JSON.stringify({payment_pin:'123456'})});
+  assert.equal(response.status,202);assert.equal(response.headers.get('cache-control'),'no-store');const body=await response.json();assert.equal(body.sandbox,true);assert.equal(body.operation.id,OP);assert.equal(body.operation.operation,'terminate');assert.equal(body.operation.status,'pending');assert.equal(providerCalls,0);assert.equal(operationWrites,0);
  }finally{await new Promise(r=>server.close(r));}
 });
 

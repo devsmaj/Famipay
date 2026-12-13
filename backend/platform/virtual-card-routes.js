@@ -404,6 +404,11 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     const card=await ownCard(req);
     await verifyPaymentPin({db,env,userId:req.user.id,pin:req.body?.payment_pin});
     const idem=key(req),target=action==='terminate'?'terminated':action==='freeze'?'frozen':'active';
+    if(action==='terminate'){
+      const pending=await db.rows('famipay_card_operations',`select=id,operation,status,card_id,idempotency_key,created_at&customer_id=eq.${encodeURIComponent(req.user.id)}&card_id=eq.${card.id}&operation=in.(freeze,unfreeze,terminate)&status=in.(pending,reconciliation_required)&order=created_at.desc&limit=1`,null,true);
+      const existing=pending?.[0];
+      if(existing)return res.status(202).set('Cache-Control','no-store').json({operation:existing,sandbox:true});
+    }
     const current=await provider.getCard(card.provider_card_id);
     if(current.status===target)return res.set('Cache-Control','no-store').json({card:current,unchanged:true,sandbox:true});
     if(action==='terminate'&&(current.balance!==0||card.balance_minor!==0))throw new ApiError(409,'Card closure requires a zero balance. Contact support to reconcile remaining funds.');
