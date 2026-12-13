@@ -191,3 +191,37 @@ test("profile field and address saves use the shared top notification instead of
   assert.match(source, /privateToast\('Changes saved to your FAMIPAY account\.'\)/);
   assert.match(source, /privateToast\(error\?\.message\|\|'Could not save changes\.',true\)/);
 });
+
+test("per-card appearances validate Chad designs and remain isolated by card ID", async () => {
+  await withServer(async ({ base, writes }) => {
+    const visaId = "00000000-0000-4000-8000-000000000101";
+    const mastercardId = "00000000-0000-4000-8000-000000000102";
+    const appearances = { version: 1, cards: {
+      [visaId]: { version: 1, design: "ennedi", color: "#183d32" },
+      [mastercardId]: { version: 1, design: "sapphire", color: "#182b78" },
+    } };
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer test-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: { famipay_card_appearances: appearances } }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.user_metadata.famipay_card_appearances, appearances);
+    assert.deepEqual(writes[0].options.body.profile_metadata.famipay_card_appearances, appearances);
+  });
+});
+
+test("per-card appearance metadata rejects malformed card IDs and unsupported designs", async () => {
+  await withServer(async ({ base, writes }) => {
+    const response = await fetch(base + "/api/profile/metadata", {
+      method: "PATCH",
+      headers: { Authorization: "Bearer test-session", "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: { famipay_card_appearances: { version: 1, cards: {
+        "not-a-card-id": { version: 1, design: "admin", color: "#ffffff" },
+      } } } }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(writes.length, 0);
+  });
+});
