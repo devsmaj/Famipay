@@ -2909,7 +2909,7 @@
     function checkWebLock(){
         if(window.Capacitor?.isNativePlatform?.()||!webLockKey()||!window.Famina?.user?.onboarding_complete)return;
         const state=webLockRead();
-        if(document.hidden){if(!state.away){state.away=Date.now();webLockWrite(state);}if(!state.locked)return;}
+        if(document.hidden){if(!state.away){state.away=Date.now();webLockWrite(state);}return;}
         if(!state.locked&&state.away&&Date.now()-state.away<state.minutes*60000){state.away=0;webLockWrite(state);return;}
         if(!state.locked&&!state.away)return;
         state.locked=true;webLockWrite(state);

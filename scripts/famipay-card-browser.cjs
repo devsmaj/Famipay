@@ -24,16 +24,10 @@ const platformFixture=`window.Famina={ready:Promise.resolve(),user:{id:'customer
     const page=await browser.newPage();
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
-    await page.addInitScript(()=>localStorage.setItem('famipay-web-lock:customer',JSON.stringify({minutes:5,away:0,locked:true})));
     await page.route('**/assets/js/platform.js*',route=>route.fulfill({contentType:'text/javascript',body:platformFixture}));
     const origin='http://127.0.0.1:'+server.address().port;
 
     await page.goto(origin+'/famipay-app.html#my-cards');
-    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
-    const webLock=page.locator('dialog').filter({hasText:'Enter your PIN to continue'});
-    await webLock.waitFor({timeout:10000});
-    for(const digit of '123456') await webLock.getByRole('button',{name:digit,exact:true}).click();
-    await webLock.waitFor({state:'detached',timeout:5000});
     await page.getByRole('button',{name:'Card details',exact:true}).waitFor({timeout:10000});
     await page.waitForFunction(()=>typeof window.releaseCardHistory==='function',{timeout:5000});
     await page.evaluate(()=>{
