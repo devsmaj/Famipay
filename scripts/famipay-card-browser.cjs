@@ -27,7 +27,7 @@ const platformFixture=`window.Famina={ready:Promise.resolve(),user:{id:'customer
     await page.route('**/assets/js/platform.js*',route=>route.fulfill({contentType:'text/javascript',body:platformFixture}));
     const origin='http://127.0.0.1:'+server.address().port;
 
-    await page.goto(origin+'/famipay-app.html#my-cards');
+    await page.goto(origin+'/famipay-app.html?login=1#my-cards');
     await page.getByRole('button',{name:'Card details',exact:true}).waitFor({timeout:10000});
     await page.waitForFunction(()=>typeof window.releaseCardHistory==='function',{timeout:5000});
     await page.evaluate(()=>{
@@ -54,7 +54,7 @@ const platformFixture=`window.Famina={ready:Promise.resolve(),user:{id:'customer
       card.replaceWith(card.cloneNode(true));
     });
     await page.waitForFunction(()=>window.detachedSensitiveBack?.textContent===''&&!document.querySelector('.fp-secure-card-back'),{timeout:5000});
-    await page.goto(origin+'/famipay-app.html#my-cards');
+    await page.goto(origin+'/famipay-app.html?login=1#my-cards');
     await page.getByRole('button',{name:'Settings',exact:true}).waitFor({timeout:10000});
 
     await page.getByRole('button',{name:'Settings',exact:true}).evaluate(button=>button.click());
