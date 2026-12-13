@@ -24,6 +24,7 @@ const platformFixture=`window.Famina={ready:Promise.resolve(),user:{id:'customer
     const page=await browser.newPage();
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
+    await page.addInitScript(()=>localStorage.setItem('famipay-web-lock:customer',JSON.stringify({minutes:5,away:0,locked:true})));
     await page.route('**/assets/js/platform.js*',route=>route.fulfill({contentType:'text/javascript',body:platformFixture}));
     const origin='http://127.0.0.1:'+server.address().port;
 
