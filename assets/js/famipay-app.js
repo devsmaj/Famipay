@@ -2164,7 +2164,7 @@
         cardPageObserver.observe(document.body,{childList:true,subtree:true});
         const cardAppearanceKey='famipay_card_appearances';
         let cardAppearances=profileMetadata()[cardAppearanceKey]&&typeof profileMetadata()[cardAppearanceKey]==='object'?profileMetadata()[cardAppearanceKey]:{version:1,cards:{}};
-        const appearanceForCard=card=>window.FamipayCard.normalize(card?.appearance||cardAppearances.cards?.[card?.id]);
+        const appearanceForCard=card=>window.FamipayCard.normalize(cardAppearances.cards?.[card?.id]??card?.appearance);
         const holder=()=>profileDisplayName();
         const services=[
             ['Fund card','plus','fund'],['Withdraw','download','withdraw'],['Card details','eye','details'],['Freeze card','snowflake','freeze'],['Transactions','receipt','transactions'],['Settings','shield','settings']
