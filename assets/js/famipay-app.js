@@ -2161,7 +2161,9 @@
         document.addEventListener('visibilitychange',cardVisibilityRefresh);
         const cardPageObserver=new MutationObserver(()=>{if(!page.isConnected){clearInterval(cardAutoRefresh);document.removeEventListener('visibilitychange',cardVisibilityRefresh);cardPageObserver.disconnect();}});
         cardPageObserver.observe(document.body,{childList:true,subtree:true});
-        let appearance=window.FamipayCard.normalize(profileMetadata()[window.FamipayCard.preferenceKey]);
+        const cardAppearanceKey='famipay_card_appearances';
+        let cardAppearances=profileMetadata()[cardAppearanceKey]&&typeof profileMetadata()[cardAppearanceKey]==='object'?profileMetadata()[cardAppearanceKey]:{version:1,cards:{}};
+        const appearanceForCard=card=>window.FamipayCard.normalize(card&&cardAppearances.cards?.[card.id]);
         const holder=()=>profileDisplayName();
         const services=[
             ['Fund card','plus','fund'],['Withdraw','download','withdraw'],['Card details','eye','details'],['Freeze card','snowflake','freeze'],['Transactions','receipt','transactions'],['Settings','shield','settings']
@@ -2466,22 +2468,25 @@
             if(id==='help'){navigate('chat-support');return;}
             if(['fund','withdraw','freeze','details','transactions','apply','settings','limits','online','bell','close'].includes(id)){operationScreen(id);return;}
             if(id==='customize'){
+                const targetCard=selectedCard();
+                if(!targetCard){cardSystemAlert('Select an issued card before changing its appearance.');return;}
                 type='virtual';shell.classList.add('fp-card-subscreen');content.replaceChildren();switcher.hidden=true;header.hidden=true;
                 const restore=()=>{header.hidden=false;switcher.hidden=false;draw();};
-                content.append(window.FamipayCard.editor({appearance,holder:holder(),renderPreview:pref=>renderCardFace(selectedCard(),pref),onCancel:restore,onBack:restore,onSave:async draft=>{
+                content.append(window.FamipayCard.editor({appearance:appearanceForCard(targetCard),holder:holder(),renderPreview:pref=>renderCardFace(targetCard,pref),onCancel:restore,onBack:restore,onSave:async draft=>{
                     profileHydrationGeneration++;
                     const accountId=window.Famina?.user?.id;
                     if(!accountId)throw new Error('Sign in to save your card appearance.');
                     const pref=window.FamipayCard.normalize(draft);
-                    const key=window.FamipayCard.preferenceKey;
-                    const saved=await window.Famina.api('/profile/metadata',{method:'PATCH',body:{metadata:{[key]:pref}}});
-                    const confirmed=saved?.user_metadata?.[key];
+                    const next={version:1,cards:{...(cardAppearances.cards||{}),[targetCard.id]:pref}};
+                    const key=cardAppearanceKey;
+                    const saved=await window.Famina.api('/profile/metadata',{method:'PATCH',body:{metadata:{[key]:next}}});
+                    const confirmed=saved?.user_metadata?.[key]?.cards?.[targetCard.id];
                     if(confirmed?.version!==1||confirmed.design!==pref.design||confirmed.color!==pref.color)throw new Error('Card appearance could not be confirmed. Please retry.');
-                    const result={preference:pref,user:{user_metadata:saved.user_metadata}};
                     if(window.Famina?.user?.id!==accountId)throw new Error('Your session changed. Sign in again.');
-                    profileAuthMetadata={...profileAuthMetadata,...result.user.user_metadata};
-                    window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...result.user.user_metadata};
-                    appearance=result.preference;restore();
+                    cardAppearances=saved.user_metadata[key];
+                    profileAuthMetadata={...profileAuthMetadata,...saved.user_metadata};
+                    window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...saved.user_metadata};
+                    restore();
                     systemPaymentFeedback('Card appearance saved.','success');
                 }}));
                 window.i18n?.updatePageTranslations();return;
@@ -2578,7 +2583,7 @@
                 const rail=element('div',null,'fp-owned-card-rail');
                 const cards=networkCards(), chosen=selectedCard();
                 for(const card of cards.length?cards:[null]){
-                rail.append(renderCardFace(card,appearance));}
+                rail.append(renderCardFace(card,appearanceForCard(card)));}
                 content.append(rail);
                 if(cards.length>1){
                     const dots=element('div',null,'fp-owned-card-dots');
