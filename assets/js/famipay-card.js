@@ -104,6 +104,7 @@
     function applyAppearance(card,value){
         const pref=normalize(value),index=designs.findIndex(d=>d.id===pref.design);
         card.classList.add('fp-premium-surface');
+        card.dataset.design=pref.design;
         card.style.setProperty('--card-color',pref.color); card.style.setProperty('background','linear-gradient(120deg,transparent 15%,#ffffff20 42%,transparent 65%),'+(textures[designs.slice(0,index).filter(d=>!d.asset).length]||textures[0])+',linear-gradient(145deg,'+pref.color+','+pref.color+')','important');
         const asset=designs[index]?.asset;
         if(asset){card.style.setProperty('background','linear-gradient(0deg,#0009,#0002),url("'+asset+'") center / cover no-repeat, '+pref.color,'important');card.style.setProperty('--card-ink','#ffffff');}
