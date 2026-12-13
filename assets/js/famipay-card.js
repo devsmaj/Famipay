@@ -7,12 +7,12 @@
     'use strict';
     const preferenceKey = 'famipay_card_appearance';
     const designs = Object.freeze([
-        {id:'ennedi',name:'Ennedi Heritage',color:'#183d32',asset:'assets/images/cards/chad/ennedi.jpg',category:'Chad Exclusive'},
-        {id:'ounianga',name:'Ounianga Oasis',color:'#183d32',asset:'assets/images/cards/chad/ounianga.jpg',category:'Chad Exclusive'},
-        {id:'golden-waters',name:'Golden Waters',color:'#183d32',asset:'assets/images/cards/chad/golden-waters.jpg',category:'Chad Exclusive'},
-        {id:'tibesti',name:'Tibesti Premium',color:'#183d32',asset:'assets/images/cards/chad/tibesti.jpg',category:'Chad Exclusive'},
-        {id:'zakouma',name:'Zakouma Wildlife',color:'#183d32',asset:'assets/images/cards/chad/zakouma.jpg',category:'Chad Exclusive'},
-        {id:'ndjamena',name:'N’Djamena Signature',color:'#183d32',asset:'assets/images/cards/chad/ndjamena.jpg',category:'Chad Exclusive'},
+        {id:'ennedi',name:'Ennedi Heritage',color:'#183d32',asset:'assets/ennedi.jpg',category:'Chad Exclusive'},
+        {id:'ounianga',name:'Ounianga Oasis',color:'#183d32',asset:'assets/ounianga.jpg',category:'Chad Exclusive'},
+        {id:'golden-waters',name:'Golden Waters',color:'#183d32',asset:'assets/golden-waters.jpg',category:'Chad Exclusive'},
+        {id:'tibesti',name:'Tibesti Premium',color:'#183d32',asset:'assets/tibesti.jpg',category:'Chad Exclusive'},
+        {id:'zakouma',name:'Zakouma Wildlife',color:'#183d32',asset:'assets/zakouma.jpg',category:'Chad Exclusive'},
+        {id:'ndjamena',name:'N’Djamena Signature',color:'#183d32',asset:'assets/ndjamena.jpg',category:'Chad Exclusive'},
 
         {id:'emerald', name:'Emerald Green — Signature', color:'#008a2e'},
         {id:'black', name:'Matte Black — Premium', color:'#151918'},
@@ -137,7 +137,7 @@
             const button=node('button',null,'fp-card-swatch');button.type='button';
             button.dataset.design=design.id;button.setAttribute('aria-pressed','false');
             const sample=node('span',null,'fp-card-swatch-color');sample.style.backgroundColor=design.color;applyAppearance(sample,{design:design.id});sample.setAttribute('aria-hidden','true');
-            if(design.asset){sample.style.removeProperty('background');const img=node('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=design.asset;img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';img.onerror=()=>img.remove();sample.append(img);button.append(node('span','New','fp-card-new'));}
+            if(design.asset){const img=node('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=design.asset;img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit';sample.style.position='relative';img.onerror=()=>{img.remove();applyAppearance(sample,{design:design.id});};sample.append(img);button.append(node('span','New','fp-card-new'));}
             button.append(sample,node('span',design.name),node('span','Change','fp-card-gallery-change'));
             button.onclick=()=>{if(!busy){draft=normalize({design:design.id});update();}};
             rail.append(button);buttons.push(button);
