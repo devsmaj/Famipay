@@ -49,9 +49,15 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const message = data.code
+        // Keep actionable server messages (for example, a card-closure
+        // balance requirement) instead of replacing every 409 with the
+        // generic account-state translation.
+        const serverMessage = typeof data.message === 'string'
+          ? window.i18n?.translateText(data.message)
+          : '';
+        const message = serverMessage || (data.code
           ? window.i18n?.apiError(data.code, data.field, data.message)
-          : window.i18n?.translateText(data.message || '');
+          : window.i18n?.translateText(data.message || ''));
         const error = new Error(message || data.message || window.i18n?.t('apiErrors.request_failed', 'Service unavailable. Please try again.'));
         error.status = response.status;
         error.field = data.field || null;
