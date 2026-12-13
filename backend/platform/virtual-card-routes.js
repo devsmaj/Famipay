@@ -411,7 +411,10 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     }
     const current=await provider.getCard(card.provider_card_id);
     if(current.status===target)return res.set('Cache-Control','no-store').json({card:current,unchanged:true,sandbox:true});
-    if(action==='terminate'&&(current.balance!==0||card.balance_minor!==0))throw new ApiError(409,'Card closure requires a zero balance. Contact support to reconcile remaining funds.');
+    // The issuer response is authoritative for the live balance. The local
+    // card row can lag after a funding/withdrawal operation, so do not block
+    // closure because its cached balance is stale.
+    if(action==='terminate'&&current.balance!==0)throw new ApiError(409,'Card closure requires a zero balance. Contact support to reconcile remaining funds.');
     if(action==='terminate'?!['active','frozen'].includes(current.status):current.status!==(action==='freeze'?'active':'frozen'))throw new ApiError(409,'Card is not in a state that can be changed.');
     const operation=await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:action,p_idempotency:idem,p_provider:null,p_status:'pending',p_amount:0,p_currency:'USD',p_payload:{}},null,true);
     if(!operation?.id)throw new ApiError(503,'Card status change could not be recorded.');

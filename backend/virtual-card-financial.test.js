@@ -91,6 +91,32 @@ test('permanent card closure resumes an existing pending lifecycle operation ins
  }finally{await new Promise(r=>server.close(r));}
 });
 
+test('permanent card closure trusts the issuer zero balance when the local card balance is stale',async()=>{
+ const CARD='00000000-0000-4000-8000-000000000041',HOLDER='00000000-0000-4000-8000-000000000042',PROVIDER='00000000-0000-4000-8000-000000000043',OP='00000000-0000-4000-8000-000000000044';
+ const pepper='test-only-pepper-value-that-is-at-least-thirty-two-bytes';
+ const salt=Buffer.alloc(16,10),derived=crypto.scryptSync(crypto.createHmac('sha256',pepper).update('123456').digest(),salt,64,{N:32768,r:8,p:1,maxmem:64*1024*1024});
+ let operationWrites=0,storedBalance=null;
+ const env={MONERAILS_MODE:'test',FAMIPAY_SANDBOX_CARDS:'true',MONERAILS_API_KEY:'mr_test_12345678',SUPABASE_SERVICE_ROLE_KEY:'server-only',FAMINA_PIN_PEPPER:pepper};
+ const db={configured:true,authenticate:async()=>({id:USER,role:'customer'}),rows:async(table)=>{
+  if(table==='famipay_cards')return[{id:CARD,customer_id:USER,cardholder_id:HOLDER,provider_card_id:PROVIDER,network:'visa',status:'active',masked_number:'•••• •••• •••• 1234',balance_minor:2500,currency:'USD'}];
+  if(table==='famipay_cardholders')return[{id:HOLDER,customer_id:USER,provider_cardholder_id:'00000000-0000-4000-8000-000000000045'}];
+  return[];
+ },rpc:async(name,args)=>{
+  if(name==='famipay_pin_attempt')return{allowed:true,pin_hash:derived.toString('hex'),pin_salt:salt.toString('hex')};
+  if(name==='famipay_card_record_operation'){operationWrites++;return{id:OP,operation:'terminate',status:operationWrites===1?'pending':'successful',card_id:CARD,idempotency_key:'close-stale-0001'};}
+  if(name==='famipay_card_store_card'){storedBalance=args.p_balance;return{id:CARD,status:'terminated',balance_minor:0};}
+  return null;
+ },call:async()=>[]};
+ const providerCard={object:'card',livemode:false,id:PROVIDER,cardholder:'00000000-0000-4000-8000-000000000045',type:'customer',currency:'USD',status:'active',network:'visa',balance:0,last4:'1234'};
+ const terminated={...providerCard,status:'terminated'};
+ const app=createApp({env,db});mountVirtualCardRoutes(app,{env,db,fetch:async(url)=>({ok:true,status:200,json:async()=>url.endsWith('/terminate')?terminated:providerCard})});
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+ try{
+  const response=await fetch(`http://127.0.0.1:${server.address().port}/api/cards/${CARD}/terminate`,{method:'POST',headers:{Authorization:'Bearer customer','Content-Type':'application/json','Idempotency-Key':'close-stale-0001'},body:JSON.stringify({payment_pin:'123456'})});
+  assert.equal(response.status,200);const body=await response.json();assert.equal(body.card.status,'terminated');assert.equal(storedBalance,0);assert.equal(operationWrites,2);
+ }finally{await new Promise(r=>server.close(r));}
+});
+
 test('virtual-card mask migration accepts the issuer mask while rejecting unmasked card numbers',async()=>{
  const database=new PGlite();
  try{
