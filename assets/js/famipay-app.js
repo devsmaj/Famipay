@@ -2147,11 +2147,12 @@
                 const account=window.Famina?.user?.id;
                 if(!account)throw new Error('Please sign in again.');
                 const result=await window.Famina.api('/cards',{background:true});
-                if(!page.isConnected||version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
+                if(version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
                 if(!Array.isArray(result.cards))throw Error('Invalid card list');
                 issuedCards=result.cards;if(Number.isInteger(result.limits?.concurrent)&&Number.isInteger(result.limits?.monthly))cardPolicy=result.limits;cardTransactions=new Map();cardLoadState='ready';
                 saveCardSnapshot(result,account);
-                if(page.isConnected&&!header.hidden)draw();
+                const repaint=()=>{if(page.isConnected&&!header.hidden)draw();};
+                if(page.isConnected)repaint();else setTimeout(repaint,0);
             }catch{if(version===cardRefreshVersion&&cardLoadState!=='ready')cardLoadState='error';}
             finally{if(page.isConnected&&version===cardRefreshVersion&&!header.hidden)draw();}
         }
@@ -2163,7 +2164,7 @@
         cardPageObserver.observe(document.body,{childList:true,subtree:true});
         const cardAppearanceKey='famipay_card_appearances';
         let cardAppearances=profileMetadata()[cardAppearanceKey]&&typeof profileMetadata()[cardAppearanceKey]==='object'?profileMetadata()[cardAppearanceKey]:{version:1,cards:{}};
-        const appearanceForCard=card=>window.FamipayCard.normalize(card?.appearance||cardAppearances.cards?.[card.id]);
+        const appearanceForCard=card=>window.FamipayCard.normalize(card?.appearance||cardAppearances.cards?.[card?.id]);
         const holder=()=>profileDisplayName();
         const services=[
             ['Fund card','plus','fund'],['Withdraw','download','withdraw'],['Card details','eye','details'],['Freeze card','snowflake','freeze'],['Transactions','receipt','transactions'],['Settings','shield','settings']
@@ -2477,11 +2478,15 @@
                     const accountId=window.Famina?.user?.id;
                     if(!accountId)throw new Error('Sign in to save your card appearance.');
                     const pref=window.FamipayCard.normalize(draft);
-                    const saved=await window.Famina.api('/cards/'+encodeURIComponent(targetCard.id)+'/appearance',{method:'PATCH',body:{appearance:pref}});
-                    const confirmed=saved?.card?.appearance;
+                    const next={version:1,cards:{...(cardAppearances.cards||{}),[targetCard.id]:pref}};
+                    const key=cardAppearanceKey;
+                    const saved=await window.Famina.api('/profile/metadata',{method:'PATCH',body:{metadata:{[key]:next}}});
+                    const confirmed=saved?.user_metadata?.[key]?.cards?.[targetCard.id];
                     if(confirmed?.version!==1||confirmed.design!==pref.design||confirmed.color!==pref.color)throw new Error('Card appearance could not be confirmed. Please retry.');
                     if(window.Famina?.user?.id!==accountId)throw new Error('Your session changed. Sign in again.');
-                    issuedCards=issuedCards.map(card=>card.id===targetCard.id?{...card,appearance:confirmed}:card);
+                    cardAppearances=saved.user_metadata[key];
+                    profileAuthMetadata={...profileAuthMetadata,...saved.user_metadata};
+                    window.Famina.user.user_metadata={...(window.Famina.user.user_metadata||{}),...saved.user_metadata};
                     restore();
                     systemPaymentFeedback('Card appearance saved.','success');
                 }}));
