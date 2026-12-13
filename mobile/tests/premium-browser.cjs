@@ -14,7 +14,7 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  await context.route('**/assets/js/platform.js*',r=>r.fulfill({contentType:'text/javascript',body:`
  const id=new URL(location.href).searchParams.get('user')||'alice';
  const user={id,role:new URL(location.href).searchParams.get('role')||'customer',name:id==='alice'?'Amina Hassan':'Bob',email:'test@example.invalid',email_verified:true,onboarding_complete:true};
- window.Famina={user,authState:'authenticated',ready:Promise.resolve(),config:{},escape:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money:v=>String(v),safeImage:v=>v||'',notify:()=>{},refreshUser:async()=>{},api:async (path,options)=>{if(String(path)==='/cards')return{cards:[{id:'card-1',network:'visa',status:'active',masked_number:'••••  ••••  ••••  ••••',balance_minor:0}]};if(String(path)==='/profile/metadata'){const result=await window.testProfileUpdate(id,options?.body?.metadata||{});if(result?.error)throw Error(result.error.message);return result?.data?.user||{};}return[];},client:{auth:{getSession:async()=>({data:{session:null},error:null}),getUser:()=>window.testProfileGet(id),updateUser:({data})=>window.testProfileUpdate(id,data),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({error:null})}}};`}));
+ window.Famina={user,authState:'authenticated',ready:Promise.resolve(),config:{},escape:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money:v=>String(v),safeImage:v=>v||'',notify:()=>{},refreshUser:async()=>{},api:async (path,options)=>{if(String(path)==='/cards')return{cards:[{id:'card-00000001',network:'visa',status:'active',masked_number:'••••  ••••  ••••  0001',balance_minor:0},{id:'card-00000002',network:'mastercard',status:'active',masked_number:'••••  ••••  ••••  0002',balance_minor:0}]};if(String(path)==='/profile/metadata'){const result=await window.testProfileUpdate(id,options?.body?.metadata||{});if(result?.error)throw Error(result.error.message);return result?.data?.user||{};}return[];},client:{auth:{getSession:async()=>({data:{session:null},error:null}),getUser:()=>window.testProfileGet(id),updateUser:({data})=>window.testProfileUpdate(id,data),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({error:null})}}};`}));
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const screenshots=path.resolve(__dirname,'../dist/design-review');fs.mkdirSync(screenshots,{recursive:true});
  const layoutContext=await browser.newContext({javaScriptEnabled:false});
@@ -60,7 +60,14 @@ const server=http.createServer((q,s)=>{const file=path.resolve(root,'.'+new URL(
  await page.locator('.fp-card-swatch[data-design="gold"]').click();
  await page.getByRole('button',{name:'Save'}).click();
  await page.locator('.fp-card-services').waitFor();
- assert.equal(records.alice.user_metadata.famipay_card_appearance.design,'gold');
+ assert.equal(records.alice.user_metadata.famipay_card_appearances.cards['card-00000001'].design,'gold');
+ assert.equal(records.alice.user_metadata.famipay_card_appearances.cards['card-00000002'],undefined,'Visa appearance must not leak into Mastercard');
+ await page.getByRole('button',{name:'Settings'}).click();await page.getByRole('button',{name:'Customize card'}).click();
+ await page.locator('.fp-card-customizer').waitFor();await page.locator('.fp-card-swatch[data-design="ennedi"]').click();
+ await page.getByRole('button',{name:'Save'}).click();await page.locator('.fp-card-services').waitFor();
+ assert.equal(records.alice.user_metadata.famipay_card_appearances.cards['card-00000001'].design,'ennedi');
+ await page.getByRole('button',{name:'Mastercard'}).click();
+ assert.equal(await page.locator('.fp-card-preview').getAttribute('data-design'),'emerald','Mastercard should keep its own default appearance');
  assert.match(await page.locator('.fp-card-preview').getAttribute('style'),/linear-gradient/);
  assert.equal(await page.locator('.fp-card-customizer').count(),0,'Card page did not return after saving appearance');
  await page.screenshot({path:path.join(screenshots,'cards-redesign.png'),fullPage:true});
