@@ -137,7 +137,7 @@
             const button=node('button',null,'fp-card-swatch');button.type='button';
             button.dataset.design=design.id;button.setAttribute('aria-pressed','false');
             const sample=node('span',null,'fp-card-swatch-color');sample.style.backgroundColor=design.color;applyAppearance(sample,{design:design.id});sample.setAttribute('aria-hidden','true');
-            if(design.asset){sample.style.removeProperty('background');const img=node('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=design.asset;img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';img.onerror=()=>img.remove();sample.append(img);button.append(node('span','New','fp-card-new'));}
+            if(design.asset){const img=node('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=design.asset;img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit';sample.style.position='relative';img.onerror=()=>{img.remove();applyAppearance(sample,{design:design.id});};sample.append(img);button.append(node('span','New','fp-card-new'));}
             button.append(sample,node('span',design.name),node('span','Change','fp-card-gallery-change'));
             button.onclick=()=>{if(!busy){draft=normalize({design:design.id});update();}};
             rail.append(button);buttons.push(button);
