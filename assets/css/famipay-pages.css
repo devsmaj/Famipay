@@ -1011,7 +1011,7 @@
     min-height: 56px;
     padding: 12px 4px;
     border-bottom: 1px solid var(--card-border);
-    color: var(--text-heading);
+    color: #123d31;
     font-size: 17px;
     font-weight: 800;
   }

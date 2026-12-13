@@ -2,7 +2,13 @@
 .public-site-page { --primary:#008a2e; --primary-hover:#008a2e; --primary-light:#f3fcf4; --primary-lighter:#d8efe2; --primary-border:#c6e2d3; --secondary:#008a2e; --text-heading:#123d31; --text-body:#526d63; --text-muted:#607e70; --background-alt:#f3f8f5; }
 .public-site-page .header { background:#fff; border-bottom:1px solid #e0ebe4; box-shadow:none; }
 .public-site-page .header .container { max-width:1264px; min-height:76px; }
-.public-site-page .header .logo img.famina-brand-image { content:url('../branding/famipay-logo-dark.svg?v=3'); width:155px; height:auto; }
+.public-site-page .header .logo img.famina-brand-image { content:url('../branding/famipay-logo-dark.svg?v=4'); width:155px; height:auto; }
+.public-site-page .header .hamburger span { background:var(--primary); }
+.public-site-page .header .nav-list a { color:var(--text-heading); font-size:15px; font-weight:500; }
+.public-site-page .header .nav-list a:hover { color:var(--primary); }
+.public-site-page .header .language-toggle { color:var(--text-body); }
+.public-site-page .header #auth-links .home-sign-in { background:transparent; border:1px solid var(--primary-border); color:var(--text-body); }
+.public-site-page .header #auth-links .home-sign-up { background:var(--primary); border:1px solid var(--primary); color:#fff; }
 .public-site-page .home-menu-item { position:relative; }
 .public-site-page .home-menu-toggle { display:inline-flex; align-items:center; gap:8px; padding:12px; border:0; border-radius:9px; color:#123d31; background:transparent; font:650 14px/1.3 inherit; white-space:nowrap; }
 .public-site-page .home-menu-toggle:hover,.public-site-page .home-menu-toggle[aria-expanded='true'] { background:#edf7f1; color:#008a2e; }
@@ -22,7 +28,20 @@
 .public-site-page .footer { background:#f3f8f5; color:#526d63; border-top:1px solid #dfebe4; }
 @media(min-width:1280px) { .public-site-page .header .nav { display:flex; align-items:center; gap:26px; }.public-site-page .header .nav-list { display:flex; gap:16px; }.public-site-page .home-menu-item:nth-child(3) .home-mega-menu { inset-inline-start:auto; inset-inline-end:0; } }
 @media(max-width:1279px) {
+ .public-site-page .header .container { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; min-height:64px; }
  .public-site-page .header .hamburger { display:flex; }
+ .public-site-page .header .nav { position:fixed; top:64px; right:0; left:0; z-index:1200; width:100%; height:auto; max-height:calc(100dvh - 64px); padding:0 16px 16px; display:flex; flex-direction:column; align-items:stretch; background:#fff; border-bottom:1px solid var(--card-border); border-radius:0 0 var(--radius-xl) var(--radius-xl); box-shadow:var(--shadow-lg); overflow-y:auto; visibility:hidden; transform:translateX(100%); transition:transform .25s ease,visibility .25s ease; }
+ .public-site-page .header .nav.active { visibility:visible; transform:translateX(0); }
+ .public-site-page .header .mobile-menu-brand { position:static; inset:auto; display:flex; align-items:center; gap:12px; min-height:60px; padding:12px 4px; color:#000; font-size:18px; font-weight:800; border-bottom:1px solid var(--card-border); }
+ .public-site-page .header .mobile-menu-brand::before { content:""; display:block; width:32px; height:32px; flex:none; border-radius:var(--radius-md); background:var(--primary) url("../branding/famipay-logo.svg") no-repeat left center; background-size:130px 32px; }
+ .public-site-page .header .nav-list { display:flex; flex-direction:column; gap:8px; width:100%; margin:12px 0 0; }
+ .public-site-page .home-menu-toggle { display:flex; width:100%; justify-content:space-between; align-items:center; }
+ .public-site-page .header .header-actions { width:100%; display:flex; flex-direction:column; align-items:stretch; gap:12px; margin-top:18px; padding-top:16px; border-top:1px solid var(--card-border); }
+ .public-site-page .header .language-picker { align-self:flex-end; }
+ .public-site-page .header #auth-links { display:flex; flex-direction:row; align-items:stretch; width:100%; gap:8px; }
+ .public-site-page .header #auth-links .home-sign-in,.public-site-page .header #auth-links .home-sign-up { display:flex; flex:1; justify-content:center; align-items:center; min-width:0; min-height:44px; padding:10px 8px; text-align:center; font-size:13px; border-radius:var(--radius-md); }
+ .public-site-page .header #auth-links .home-sign-in { background:var(--background-alt); color:var(--text-heading); }
+ .public-site-page .header #auth-links .home-sign-up { color:#fff; }
  .public-site-page .header .nav { position:fixed; inset:0 0 0 auto; width:min(100%,390px); height:100dvh; max-height:100dvh; background:white; padding:28px 20px; overflow-y:auto; transform:translateX(100%); visibility:hidden; display:flex; flex-direction:column; align-items:stretch; gap:22px; z-index:1101; border:0; }
  .public-site-page .header .nav.active { transform:translateX(0); visibility:visible; }
  .public-site-page .header .nav-list { display:flex; flex-direction:column; width:100%; align-items:stretch; gap:5px; }
