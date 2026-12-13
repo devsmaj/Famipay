@@ -123,8 +123,6 @@
         const options=node('fieldset',null,'fp-card-palette');
         options.append(node('legend','Card appearance'));const rail=node('div',null,'fp-card-style-rail');options.append(rail);
         const buttons=[];
-        const current=node('div',null,'fp-card-current-design');
-        current.append(node('strong','My Current Design'),node('span',designs.find(d=>d.id===draft.design)?.name||draft.color));
         const update=()=>{
             color.value=draft.color;preview.replaceChildren(renderPreview?renderPreview(draft):applyAppearance(render({appearance:draft,holder}),draft));
             buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.design===draft.design)));
