@@ -2147,7 +2147,7 @@
                 const account=window.Famina?.user?.id;
                 if(!account)throw new Error('Please sign in again.');
                 const result=await window.Famina.api('/cards',{background:true});
-                if(!page.isConnected||version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
+                if(version!==cardRefreshVersion||account!==window.Famina?.user?.id)return;
                 if(!Array.isArray(result.cards))throw Error('Invalid card list');
                 issuedCards=result.cards;if(Number.isInteger(result.limits?.concurrent)&&Number.isInteger(result.limits?.monthly))cardPolicy=result.limits;cardTransactions=new Map();cardLoadState='ready';
                 saveCardSnapshot(result,account);
