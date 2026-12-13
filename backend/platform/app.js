@@ -754,16 +754,34 @@ function createApp({
     const input = req.body?.metadata;
     if (!input || typeof input !== "object" || Array.isArray(input))
       throw new ApiError(400, "Profile metadata is invalid.");
-    const allowed = new Set(["nickname", "gender", "date_of_birth", "address_address", "address_area", "address_department", "address_landmark", "address_province", "address", "avatar_url", "famipay_card_appearance"]);
+    const allowed = new Set(["nickname", "gender", "date_of_birth", "address_address", "address_area", "address_department", "address_landmark", "address_province", "address", "avatar_url", "famipay_card_appearance", "famipay_card_appearances"]);
     const patch = {};
     for (const [key, value] of Object.entries(input)) {
       if (!allowed.has(key)) throw new ApiError(400, "This profile field cannot be changed.", key);
       if (key === "famipay_card_appearance") {
         if (!value || typeof value !== "object" || Array.isArray(value) || value.version !== 1 ||
-            !/^(emerald|black|mint|midnight|gold|silver|purple|rose|carbon|ocean|ruby|aurora|copper|sapphire|forest|cosmic|titanium|sunset|onyx|holo|custom)$/.test(value.design || "") ||
+            !/^(ennedi|ounianga|golden-waters|tibesti|zakouma|ndjamena|emerald|black|mint|midnight|gold|silver|purple|rose|carbon|ocean|ruby|aurora|copper|sapphire|forest|cosmic|titanium|sunset|onyx|holo|custom)$/.test(value.design || "") ||
             typeof value.color !== "string" || !/^#[0-9a-f]{6}$/i.test(value.color))
           throw new ApiError(400, "Invalid card appearance.", key);
         patch[key] = { version: 1, design: value.design, color: value.color.toLowerCase() };
+        continue;
+      }
+      if (key === "famipay_card_appearances") {
+        const cardIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        const designPattern = /^(ennedi|ounianga|golden-waters|tibesti|zakouma|ndjamena|emerald|black|mint|midnight|gold|silver|purple|rose|carbon|ocean|ruby|aurora|copper|sapphire|forest|cosmic|titanium|sunset|onyx|holo|custom)$/;
+        if (!value || typeof value !== "object" || Array.isArray(value) || value.version !== 1 ||
+            !value.cards || typeof value.cards !== "object" || Array.isArray(value.cards) ||
+            Object.keys(value.cards).length > 25)
+          throw new ApiError(400, "Invalid card appearances.", key);
+        const cards = {};
+        for (const [cardId, appearance] of Object.entries(value.cards)) {
+          if (!cardIdPattern.test(cardId) || !appearance || typeof appearance !== "object" || Array.isArray(appearance) ||
+              appearance.version !== 1 || !designPattern.test(appearance.design || "") ||
+              typeof appearance.color !== "string" || !/^#[0-9a-f]{6}$/i.test(appearance.color))
+            throw new ApiError(400, "Invalid card appearance.", key);
+          cards[cardId] = { version: 1, design: appearance.design, color: appearance.color.toLowerCase() };
+        }
+        patch[key] = { version: 1, cards };
         continue;
       }
       if (typeof value !== "string" || value.length > (key === "address" ? 500 : key === "avatar_url" ? 2048 : 250))
