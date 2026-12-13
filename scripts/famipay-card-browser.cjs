@@ -29,6 +29,7 @@ const platformFixture=`window.Famina={ready:Promise.resolve(),user:{id:'customer
     const origin='http://127.0.0.1:'+server.address().port;
 
     await page.goto(origin+'/famipay-app.html#my-cards');
+    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
     const webLock=page.locator('dialog').filter({hasText:'Enter your PIN to continue'});
     await webLock.waitFor({timeout:10000});
     for(const digit of '123456') await webLock.getByRole('button',{name:digit,exact:true}).click();
