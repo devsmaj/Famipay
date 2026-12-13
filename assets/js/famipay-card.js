@@ -159,7 +159,7 @@
                 section.removeAttribute('aria-busy');root.i18n?.updatePageTranslations();
             }
         };
-        actions.append(cancel,save);section.append(back,current,preview,actions,status,options,custom);update();
+        actions.append(cancel,save);section.append(back,preview,actions,status,options,custom);update();
         return section;
     }
     const root = typeof window === 'undefined' ? globalThis : window;
