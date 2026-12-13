@@ -7,12 +7,12 @@
     'use strict';
     const preferenceKey = 'famipay_card_appearance';
     const designs = Object.freeze([
-        {id:'ennedi',name:'Ennedi Heritage',color:'#183d32',asset:'assets/images/cards/chad/ennedi.jpg',category:'Chad Exclusive'},
-        {id:'ounianga',name:'Ounianga Oasis',color:'#183d32',asset:'assets/images/cards/chad/ounianga.jpg',category:'Chad Exclusive'},
-        {id:'golden-waters',name:'Golden Waters',color:'#183d32',asset:'assets/images/cards/chad/golden-waters.jpg',category:'Chad Exclusive'},
-        {id:'tibesti',name:'Tibesti Premium',color:'#183d32',asset:'assets/images/cards/chad/tibesti.jpg',category:'Chad Exclusive'},
-        {id:'zakouma',name:'Zakouma Wildlife',color:'#183d32',asset:'assets/images/cards/chad/zakouma.jpg',category:'Chad Exclusive'},
-        {id:'ndjamena',name:'N’Djamena Signature',color:'#183d32',asset:'assets/images/cards/chad/ndjamena.jpg',category:'Chad Exclusive'},
+        {id:'ennedi',name:'Ennedi Heritage',color:'#183d32',asset:'assets/ennedi.jpg',category:'Chad Exclusive'},
+        {id:'ounianga',name:'Ounianga Oasis',color:'#183d32',asset:'assets/ounianga.jpg',category:'Chad Exclusive'},
+        {id:'golden-waters',name:'Golden Waters',color:'#183d32',asset:'assets/golden-waters.jpg',category:'Chad Exclusive'},
+        {id:'tibesti',name:'Tibesti Premium',color:'#183d32',asset:'assets/tibesti.jpg',category:'Chad Exclusive'},
+        {id:'zakouma',name:'Zakouma Wildlife',color:'#183d32',asset:'assets/zakouma.jpg',category:'Chad Exclusive'},
+        {id:'ndjamena',name:'N’Djamena Signature',color:'#183d32',asset:'assets/ndjamena.jpg',category:'Chad Exclusive'},
 
         {id:'emerald', name:'Emerald Green — Signature', color:'#008a2e'},
         {id:'black', name:'Matte Black — Premium', color:'#151918'},
