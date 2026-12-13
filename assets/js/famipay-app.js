@@ -2151,7 +2151,8 @@
                 if(!Array.isArray(result.cards))throw Error('Invalid card list');
                 issuedCards=result.cards;if(Number.isInteger(result.limits?.concurrent)&&Number.isInteger(result.limits?.monthly))cardPolicy=result.limits;cardTransactions=new Map();cardLoadState='ready';
                 saveCardSnapshot(result,account);
-                if(page.isConnected&&!header.hidden)draw();
+                const repaint=()=>{if(page.isConnected&&!header.hidden)draw();};
+                if(page.isConnected)repaint();else setTimeout(repaint,0);
             }catch{if(version===cardRefreshVersion&&cardLoadState!=='ready')cardLoadState='error';}
             finally{if(page.isConnected&&version===cardRefreshVersion&&!header.hidden)draw();}
         }
