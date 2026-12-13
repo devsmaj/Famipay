@@ -3074,7 +3074,6 @@ body.fp-app .app:not(.fp-dashboard-home) .fp-classic-masthead{display:none!impor
 .fp-card-customizer .fp-card-style-rail>.fp-card-swatch{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;flex:initial;box-sizing:border-box}
 .fp-card-customizer .fp-card-style-rail>.fp-card-gallery-heading{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
 
-/* Card customizer: hide the duplicate green card hero and scroll the full editor. */
-body.fp-app .app:has(.fp-card-customizer) .fp-card-preview{display:none!important}
+/* Card customizer: retain the actual card preview and scroll the full editor. */
 body.fp-app .app.fp-card-subscreen:has(.fp-card-customizer)>.main{height:100dvh;max-height:100dvh;overflow-y:auto!important;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
 .fp-card-customizer .fp-card-style-rail>.fp-card-swatch-color{min-width:0;overflow:hidden}
