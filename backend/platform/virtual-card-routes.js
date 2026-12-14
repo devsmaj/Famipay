@@ -11,6 +11,19 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IDEM = /^[A-Za-z0-9._:-]{8,255}$/;
 const countryCode = value => { const v=String(value||'').trim(); const names={chad:'TD',tchad:'TD',nigeria:'NG','république du tchad':'TD','republic of chad':'TD'}; return names[v.toLowerCase()]||v.toUpperCase(); };
 const CARD_STATUSES = new Set(['pending','active','frozen','failed','terminated']);
+const CARD_MINIMUM_REMAINING_USD_CENTS = 100;
+
+function withdrawalFitsMinimum(balanceCents, amountCents) {
+  return Number.isSafeInteger(balanceCents) && Number.isSafeInteger(amountCents) &&
+    amountCents > 0 && balanceCents - amountCents >= CARD_MINIMUM_REMAINING_USD_CENTS;
+}
+
+function cardOperationFailureCode(error) {
+  const candidate = typeof error?.code === 'string' ? error.code.replace(/^issuer_/, '') : '';
+  return ['card_minimum_balance', 'test_limit_reached'].includes(candidate)
+    ? candidate
+    : 'provider_rejected';
+}
 
 function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalThis.fetch}={}){
   if(!app||!db)throw new TypeError('Express app and database adapter are required.');
@@ -279,7 +292,30 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
     }
   }));
 
-  router.post('/quote',run(async(req,res)=>{requireEnabled();const config=await rateConfig();const status=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);if(status!=='verified')throw new ApiError(403,'Identity verification is required.');const cardId=req.body?.card_id;if(!UUID.test(cardId||''))throw new ApiError(400,'Choose an active card.');const direction=req.body?.direction;if(!['fund','withdraw'].includes(direction))throw new ApiError(400,'Choose card funding or withdrawal.');const xaf=Number(req.body?.xaf_amount);if(!Number.isSafeInteger(xaf)||xaf<100)throw new ApiError(400,'Enter at least 100 XAF.');const card=await ownCard({params:{id:cardId},user:req.user});if(card.status!=='active')throw new ApiError(409,'Card must be active.');const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:direction,p_xaf_amount:xaf,p_rate_numerator:config.numerator,p_rate_denominator:config.denominator,p_fee_bps:config.feeBps,p_provider_fee_usd_cents:direction==='fund'?config.providerFund:config.providerWithdraw,p_rate_source:config.source,p_rate_verified_at:config.verifiedAt,p_idempotency_key:key(req)},null,true);res.set('Cache-Control','no-store').json({quote,sandbox:true});}));
+  router.post('/quote',run(async(req,res)=>{
+    requireEnabled();
+    const config=await rateConfig();
+    const status=await db.rpc('famipay_identity_status',{p_user:req.user.id},null,true);
+    if(status!=='verified')throw new ApiError(403,'Identity verification is required.');
+    const cardId=req.body?.card_id;
+    if(!UUID.test(cardId||''))throw new ApiError(400,'Choose an active card.');
+    const direction=req.body?.direction;
+    if(!['fund','withdraw'].includes(direction))throw new ApiError(400,'Choose card funding or withdrawal.');
+    const xaf=Number(req.body?.xaf_amount);
+    if(!Number.isSafeInteger(xaf)||xaf<100)throw new ApiError(400,'Enter at least 100 XAF.');
+    const card=await ownCard({params:{id:cardId},user:req.user});
+    if(card.status!=='active')throw new ApiError(409,'Card must be active.');
+    let liveBalance=null;
+    if(direction==='withdraw'){
+      const liveCard=await provider.getCard(card.provider_card_id);
+      if(liveCard.status!=='active')throw new ApiError(409,'Card must be active.');
+      liveBalance=liveCard.balance;
+    }
+    const quote=await db.rpc('famipay_card_create_fx_quote',{p_customer:req.user.id,p_card:card.id,p_direction:direction,p_xaf_amount:xaf,p_rate_numerator:config.numerator,p_rate_denominator:config.denominator,p_fee_bps:config.feeBps,p_provider_fee_usd_cents:direction==='fund'?config.providerFund:config.providerWithdraw,p_rate_source:config.source,p_rate_verified_at:config.verifiedAt,p_idempotency_key:key(req)},null,true);
+    if(direction==='withdraw'&&!withdrawalFitsMinimum(liveBalance,Number(quote?.usd_cents)))
+      throw new ApiError(400,'At least $1 must remain on the card. Enter a smaller withdrawal amount.',null,'card_minimum_balance');
+    res.set('Cache-Control','no-store').json({quote,sandbox:true});
+  }));
   router.post('/:id/details',run(async(req,res)=>{
     requireEnabled();
     const card=await ownCard(req);
@@ -328,6 +364,8 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
       const before=await provider.getCard(card.provider_card_id);
       if(before.status!=='active')throw new ApiError(409,'Card is not active.');
       await storeCard(req.user.id,await ownHolder(req.user.id),before);
+      if(operation.operation==='withdraw'&&!withdrawalFitsMinimum(before.balance,amount))
+        throw new ApiError(400,'At least $1 must remain on the card. Enter a smaller withdrawal amount.',null,'card_minimum_balance');
       const result=operation.operation==='fund'
         ?await provider.fund(card.provider_card_id,amount,idem)
         :await provider.withdraw(card.provider_card_id,amount,idem);
@@ -355,7 +393,7 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
       res.status(200).set('Cache-Control','no-store').json({operation:settled.operation,sandbox:true});
     }catch(error){
       if(!providerResponseComplete&&[400,402,409].includes(Number(error?.status))){
-        const failed=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:'failed',p_provider_operation:null,p_confirmed_balance:null,p_failure_code:'provider_rejected'},null,true);
+        const failed=await db.rpc('famipay_card_settle_operation',{p_operation:operation.id,p_status:'failed',p_provider_operation:null,p_confirmed_balance:null,p_failure_code:cardOperationFailureCode(error)},null,true);
         await db.rpc('famipay_card_record_operation',{p_customer:req.user.id,p_card:card.id,p_operation:operation.operation,p_idempotency:idem,p_provider:null,p_status:'failed',p_amount:amount,p_currency:'USD',p_payload:{}},null,true);
         await notify(req.user.id,operation.operation==='fund'?'card_funding_failed':'card_withdrawal_failed',operation.id,{},operation.id,true);
         // The authorization request completed: the provider explicitly rejected
@@ -501,4 +539,4 @@ function mountVirtualCardRoutes(app,{env=process.env,db,fetch:fetchImpl=globalTh
   const stack=app._router?.stack;if(!Array.isArray(stack))throw new Error('Express router stack unavailable.');const index=stack.findIndex(layer=>!layer.route&&layer.handle?.toString().includes('Endpoint not found.'));if(index<0)throw new Error('Cannot mount card routes before the API not-found handler.');app.use('/api/cards',router);const added=stack.pop();stack.splice(index,0,added);
 }
 function rateConfigArgs(c,direction='fund'){return{p_rate_numerator:c.numerator,p_rate_denominator:c.denominator,p_fee_bps:c.feeBps,p_provider_fee_usd_cents:direction==='withdraw'?c.providerWithdraw:c.providerFund,p_rate_source:c.source,p_rate_verified_at:c.verifiedAt};}
-module.exports={mountVirtualCardRoutes};
+module.exports={mountVirtualCardRoutes,withdrawalFitsMinimum,cardOperationFailureCode};
