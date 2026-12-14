@@ -1,0 +1,57 @@
+.bank-home .home-app-showcase{padding:54px 0 64px;background:#fff}
+.bank-home .home-app-showcase .bank-section-heading{margin:0 auto 28px}
+.bank-home .home-app-showcase>.bank-wrap{width:100%;max-width:none;padding-inline:clamp(20px,5vw,72px);box-sizing:border-box}
+.bank-home .bank-campaign-features{display:grid;gap:22px;width:100%;max-width:none;margin:28px 0 40px;padding:0;box-sizing:border-box}
+.bank-home .bank-campaign-feature{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:48px;min-height:500px;padding:42px clamp(32px,5vw,72px);border-radius:24px;background:#12c99a;overflow:hidden}
+.bank-home .bank-campaign-feature:nth-child(even){background:#effaf6}
+.bank-home .bank-campaign-copy{width:100%;max-width:650px;overflow:visible}
+.bank-home .bank-campaign-feature .bank-number{color:#075c43}
+.bank-home .bank-campaign-feature h2{margin:0 0 20px;color:#fff;font-size:clamp(34px,4vw,56px);line-height:1.12;overflow:visible}
+.bank-home .bank-campaign-feature p{color:#fff;font-size:clamp(18px,1.6vw,22px);line-height:1.7;overflow:visible}
+.bank-home .bank-campaign-feature:nth-child(even) .bank-number{color:#008a5f}
+.bank-home .bank-campaign-feature:nth-child(even) h2{color:#063f32}
+.bank-home .bank-campaign-feature:nth-child(even) p{color:#315e50}
+.bank-home .bank-campaign-feature img{display:block;width:100%;height:auto;max-height:none;object-fit:initial;border-radius:20px}
+.bank-home .bank-campaign-feature:nth-child(3) img{filter:drop-shadow(0 16px 18px rgba(0,45,32,.28))}
+.bank-home .bank-campaign-feature:nth-child(2) img{grid-column:1;grid-row:1}
+.bank-home .bank-campaign-feature:nth-child(2) .bank-campaign-copy{grid-column:2;grid-row:1;justify-self:end}
+.bank-home .bank-campaign-phone{display:grid;min-height:420px;place-items:center}
+.bank-home .bank-campaign-phone img{width:auto;height:min(420px,38vw);max-width:100%;object-fit:contain;border:8px solid #174634;border-radius:32px;background:#fff;box-shadow:0 20px 40px rgba(0,38,27,.28)}
+.bank-home .bank-about{background:linear-gradient(135deg,#edf8f2,#f6fbf8)}
+.bank-home .bank-about-layout,.bank-home .bank-faq-layout{align-items:center;gap:clamp(36px,7vw,96px)}
+.bank-home .bank-about-layout>div:last-child{max-width:590px}
+.bank-home .bank-about-layout>div:last-child>p,.bank-home #support .bank-faq-layout>div:first-child>p{font-size:17px;line-height:1.75}
+.bank-home .bank-text-link,.bank-home .bank-text-link:visited{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;margin-top:24px;padding:0 20px;border:1px solid #008a4b;border-radius:10px;background:#008a4b;color:#fff!important;font-size:14px;font-weight:750;text-decoration:none!important;box-shadow:0 7px 18px rgba(0,90,54,.16);transition:background .2s,transform .2s,box-shadow .2s}
+.bank-home .bank-text-link:hover{background:#006f3d;transform:translateY(-2px);box-shadow:0 10px 22px rgba(0,90,54,.22)}
+.bank-home .bank-text-link:focus-visible{outline:3px solid #47b889;outline-offset:4px}
+.bank-home .bank-security-panel .bank-text-link,.bank-home .bank-security-panel .bank-text-link:visited{background:#fff;border-color:#fff;color:#006f3d!important;box-shadow:0 8px 20px rgba(0,35,25,.2)}
+.bank-home .bank-security-panel .bank-text-link:hover{background:#e9f8ef;border-color:#e9f8ef;color:#005b35!important}
+.bank-home .bank-faq-list details{border-radius:16px;padding:23px 24px;transition:border-color .2s,box-shadow .2s}
+.bank-home .bank-faq-list details[open]{border-color:#9ed7b9;box-shadow:0 10px 24px rgba(18,61,49,.07)}
+.bank-home .home-app-showcase .bank-screen-grid,.bank-home .home-app-showcase .bank-transfer-grid{display:flex;width:100%;gap:28px;overflow-x:auto;overflow-y:hidden;padding:8px 4px 12px;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-inline:contain}
+.bank-home .home-app-showcase .bank-screen-grid::-webkit-scrollbar,.bank-home .home-app-showcase .bank-transfer-grid::-webkit-scrollbar{display:none}
+.bank-home .home-app-showcase .bank-screen-card{flex:0 0 clamp(220px,22vw,280px);border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;position:relative}
+.bank-home .home-app-showcase .bank-device-scene,.bank-home .home-app-showcase .bank-screen-card:nth-child(n) .bank-device-scene{height:350px;padding:12px 6px 0;background:transparent;position:relative;z-index:1}
+.bank-home .home-app-showcase .bank-device{width:clamp(150px,15vw,178px);aspect-ratio:9/19.3;border:5px solid #173d32;border-radius:27px;background:#fff;box-shadow:0 12px 24px #102e1d20;overflow:hidden;transform:none}
+.bank-home .home-app-showcase .bank-device img{width:100%;height:100%;object-fit:cover;filter:none}
+.bank-home .home-app-showcase .bank-screen-copy{position:relative;min-height:190px;margin-top:-18px;padding:58px 20px 22px;border-radius:18px;background:#f3f8fc;box-sizing:border-box}
+.bank-home .home-app-showcase .bank-feature-icon{position:absolute;top:18px;left:20px;display:grid;width:40px;height:40px;place-items:center;border-radius:12px;background:#dcf4eb;color:#10c59b}
+.bank-home .home-app-showcase .bank-feature-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bank-home .home-app-showcase .bank-number{margin:0 0 7px;color:#138a54;font-size:11px;letter-spacing:.08em}
+.bank-home .home-app-showcase .bank-screen-copy h3{font-size:16px;margin:0 0 7px;color:#17134b}
+.bank-home .home-app-showcase .bank-screen-copy p{font-size:12px;line-height:1.5;margin:0;color:#00a987}
+.bank-home .home-app-showcase .bank-transfer-flow{margin-top:36px;padding-top:0;border:0}
+.bank-home .home-app-showcase .bank-transfer-flow .bank-section-heading{margin-bottom:24px}
+.bank-home .home-app-showcase .bank-transfer-grid>.bank-screen-card{flex-basis:clamp(205px,20vw,250px)}
+.bank-home .home-app-showcase .bank-transfer-grid .bank-device-scene{height:300px;padding:8px 4px 0}
+.bank-home .home-app-showcase .bank-transfer-grid .bank-device{width:clamp(145px,15vw,180px)}
+.bank-home .home-app-showcase .bank-transfer-grid .bank-screen-copy{padding:14px 8px 8px}
+.bank-home .home-app-showcase .bank-availability{margin-top:20px}
+.hero-store-badges{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:14px}
+.hero-store-badge{display:inline-flex;align-items:center;justify-content:flex-start;gap:10px;width:138px;min-height:52px;padding:8px 13px;border:1px solid #101412;border-radius:10px;background:#101412;color:#fff;font-size:11px;line-height:1.15;text-decoration:none;box-sizing:border-box}
+.hero-store-badge svg{width:24px;height:26px;flex:none}.hero-store-badge:first-child svg{color:#fff}.hero-store-badge.is-coming-soon svg{width:25px;height:28px}
+.hero-store-badge strong{font-size:14px;font-weight:750;white-space:nowrap;color:#fff}.hero-store-badge:first-child strong,.hero-store-badge.is-coming-soon strong{color:#fff}
+.hero-store-badge small{display:block;color:#fff;font-size:8px;line-height:1.2;letter-spacing:.015em;white-space:nowrap}.hero-store-badge:first-child small,.hero-store-badge.is-coming-soon small{color:#fff}
+.hero-store-badge:first-child,.hero-store-badge.is-coming-soon{border-color:#121915;background:#121915;color:#fff}
+.hero-store-badge:first-child small,.hero-store-badge.is-coming-soon small{color:#d0d8d2}
+@media(max-width:760px){.bank-home .home-app-showcase{padding:40px 0 48px}.bank-home .home-app-showcase>.bank-wrap{padding-inline:18px}.bank-home .bank-campaign-features{width:100%;gap:14px;margin:24px 0 30px}.bank-home .bank-campaign-feature{grid-template-columns:1fr;gap:20px;min-height:0;padding:24px;border-radius:0}.bank-home .bank-campaign-feature:nth-child(2) img,.bank-home .bank-campaign-feature:nth-child(2) .bank-campaign-copy{grid-column:auto;grid-row:auto}.bank-home .bank-campaign-feature:nth-child(2) img{order:0}.bank-home .bank-campaign-feature:nth-child(2) .bank-campaign-copy{order:1}.bank-home .bank-campaign-feature img{height:clamp(300px,85vw,450px);border-radius:18px}.bank-home .bank-campaign-phone{min-height:0}.bank-home .bank-campaign-phone img{height:min(420px,110vw)}.bank-home .bank-campaign-feature h2{font-size:clamp(30px,8vw,40px)}.bank-home .bank-campaign-feature p{font-size:17px}.bank-home .home-app-showcase .bank-screen-card{flex-basis:72vw}.bank-home .home-app-showcase .bank-device-scene{height:330px}.bank-home .home-app-showcase .bank-device{width:clamp(148px,48vw,174px)}.bank-home .home-app-showcase .bank-screen-copy{min-height:180px;padding:54px 18px 20px}.bank-home .home-app-showcase .bank-feature-icon{top:16px;left:18px}.hero-store-badges{gap:8px}.hero-store-badge{width:138px;min-height:52px;padding:8px 10px}}

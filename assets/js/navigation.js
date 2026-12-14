@@ -76,7 +76,7 @@
     routeIdentity = null;
   const page = () => location.pathname.split("/").pop() || "index.html";
   const productPages = ["send-money.html","receive-money.html","mobile-money.html","airtime-data.html","bill-payments.html","merchant-payments.html","famipay-account.html","all-products.html","app-experience.html","virtual-cards.html","security.html","all-services.html","business-merchants.html","help-support.html"];
-  const unifiedPublicPages = new Set(["index.html","public-preview.html","login.html","register.html","about.html","services.html","contact.html","faq.html","privacy.html","terms.html","photo-credits.html","restaurant.html","menu.html","cart.html","404.html",...productPages]);
+  const unifiedPublicPages = new Set(["index.html","public-preview.html","app-download.html","login.html","register.html","about.html","services.html","contact.html","faq.html","privacy.html","terms.html","photo-credits.html","restaurant.html","menu.html","cart.html","404.html",...productPages]);
   const isUnifiedPublicPage = () => unifiedPublicPages.has(page());
   const homeMenus = {
     products: ["Products", [
@@ -106,7 +106,6 @@
       ["♢", "Privacy policy", "How information is handled", "privacy.html"],
       ["⚖", "Terms & conditions", "Conditions of use", "terms.html"],
     ]],
-    download: ["Download", [["↓", "FAMIPAY app", "Download for Android", "https://github.com/devsmaj/Famipay/releases/download/famipay-preview/FAMIPAY.apk"]]],
   };
   const menuIcons = {
     "Send money": '<path d="M22 2 15 22l-4-9-9-4 20-7ZM22 2 11 13"/>',
@@ -221,10 +220,10 @@
           return `<li><a href="${url}" data-navigation-link="${key}" ${page() === url ? 'aria-current="page"' : ""}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${path}"/></svg><span data-i18n="${i18n}">${label}</span>${key === "cart" ? '<span id="cart-count" aria-live="polite" data-no-translate>0</span>' : ""}</a></li>`;
         })
         .join("");
-      document.getElementById("auth-links").innerHTML = user
-        ? '<button type="button" class="nav-sign-out" data-sign-out data-i18n="nav.sign_out">Sign out</button>'
-        : isUnifiedPublicPage()
-          ? '<a class="home-sign-in" href="login.html" data-i18n="nav.login">Sign in</a><a class="home-sign-up" href="register.html">Create free account</a>'
+      document.getElementById("auth-links").innerHTML = isUnifiedPublicPage()
+        ? '<a class="home-sign-up home-download-cta" href="app-download.html">Download Android app</a>'
+        : user
+          ? '<button type="button" class="nav-sign-out" data-sign-out data-i18n="nav.sign_out">Sign out</button>'
           : '<a href="login.html" data-i18n="nav.access">Login / Sign up</a>';
       renderingRole = role;
       F.Cart?.refreshBadge();
