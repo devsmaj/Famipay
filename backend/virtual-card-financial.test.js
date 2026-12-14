@@ -5,7 +5,7 @@ const {readFile}=require('node:fs/promises');
 const path=require('node:path');
 const {PGlite}=require('@electric-sql/pglite');
 const {createApp}=require('./platform/app');
-const {mountVirtualCardRoutes}=require('./platform/virtual-card-routes');
+const {mountVirtualCardRoutes,withdrawalFitsMinimum,cardOperationFailureCode}=require('./platform/virtual-card-routes');
 const {ApiError}=require('./platform/supabase');
 const crypto=require('node:crypto');
 const USER='00000000-0000-4000-8000-000000000001';
@@ -127,4 +127,35 @@ test('virtual-card mask migration accepts the issuer mask while rejecting unmask
   await database.query('insert into public.famipay_cards(masked_number) values ($1)', ['**** **** **** 1234']);
   await assert.rejects(database.query('insert into public.famipay_cards(masked_number) values ($1)', ['4242424242424242']));
  }finally{await database.close();}
+});
+
+test('withdrawal minimum guard enforces a $1 remaining card balance and preserves known provider failure codes',()=>{
+ assert.equal(withdrawalFitsMinimum(1100,1000),true);
+ assert.equal(withdrawalFitsMinimum(1099,1000),false);
+ assert.equal(withdrawalFitsMinimum(99,1),false);
+ assert.equal(withdrawalFitsMinimum(1000,0),false);
+ assert.equal(cardOperationFailureCode({code:'issuer_card_minimum_balance'}),'card_minimum_balance');
+ assert.equal(cardOperationFailureCode({code:'issuer_test_limit_reached'}),'test_limit_reached');
+ assert.equal(cardOperationFailureCode({code:'issuer_unrecognized_code'}),'provider_rejected');
+});
+
+test('withdrawal quote is rejected against live issuer balance before any withdrawal request',async()=>{
+ const CARD='00000000-0000-4000-8000-000000000051';
+ const PROVIDER='00000000-0000-4000-8000-000000000052';
+ const PROVIDER_HOLDER='00000000-0000-4000-8000-000000000053';
+ const QUOTE='00000000-0000-4000-8000-000000000054';
+ const env={MONERAILS_MODE:'test',FAMIPAY_SANDBOX_CARDS:'true',MONERAILS_API_KEY:'mr_test_12345678',SUPABASE_SERVICE_ROLE_KEY:'server-only',FAMIPAY_CARD_FX_FEE_BPS:'100',FAMIPAY_CARD_PROVIDER_FUND_FEE_CENTS:'50',FAMIPAY_CARD_PROVIDER_WITHDRAW_FEE_CENTS:'50',FAMIPAY_CARD_RATE_XAF_NUMERATOR:'655957000',FAMIPAY_CARD_RATE_USD_DENOMINATOR:'1000000',FAMIPAY_CARD_RATE_SOURCE:'test-verified-rate',FAMIPAY_CARD_RATE_VERIFIED_AT:new Date(Date.now()-60000).toISOString()};
+ const calls=[],providerPaths=[];
+ const card={id:CARD,customer_id:USER,cardholder_id:PROVIDER_HOLDER,provider_card_id:PROVIDER,status:'active',network:'visa',masked_number:'•••• •••• •••• 1234',balance_minor:10000,currency:'USD'};
+ const db={configured:true,authenticate:async()=>({id:USER,role:'customer'}),rows:async table=>table==='famipay_cards'?[card]:[],rpc:async name=>{calls.push(name);if(name==='famipay_identity_status')return'verified';if(name==='famipay_card_create_fx_quote')return{id:QUOTE,usd_cents:9901,wallet_credit_xaf:64000,xaf_amount:65000};return null;}};
+ const providerCard={object:'card',livemode:false,id:PROVIDER,cardholder:PROVIDER_HOLDER,type:'customer',currency:'USD',status:'active',network:'visa',balance:10000,last4:'1234'};
+ const app=createApp({env,db});
+ mountVirtualCardRoutes(app,{env,db,fetch:async url=>{providerPaths.push(new URL(url).pathname);return{ok:true,status:200,json:async()=>providerCard};}});
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+ try{
+  const response=await fetch(`http://127.0.0.1:${server.address().port}/api/cards/quote`,{method:'POST',headers:{Authorization:'Bearer customer','Content-Type':'application/json','Idempotency-Key':'withdraw-quote-0001'},body:JSON.stringify({card_id:CARD,direction:'withdraw',xaf_amount:65000})});
+  assert.equal(response.status,400);const error=await response.json();assert.equal(error.code,'card_minimum_balance');assert.match(error.message,/At least \$1 must remain/);
+  assert.deepEqual(providerPaths,[`/v1/cards/${PROVIDER}`]);
+  assert.equal(calls.includes('famipay_card_create_fx_quote'),true);
+ }finally{await new Promise(r=>server.close(r));}
 });
