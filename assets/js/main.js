@@ -4,6 +4,15 @@ if (window.FaminaMainInitialized) return;
 window.FaminaMainInitialized = true;
 
 document.addEventListener('DOMContentLoaded', function() {
+    // Load the shared cookie notice on public marketing pages only.
+    const cookieCss = document.createElement('link');
+    cookieCss.rel = 'stylesheet';
+    cookieCss.href = 'assets/css/cookie-consent.css';
+    document.head.appendChild(cookieCss);
+    const cookieScript = document.createElement('script');
+    cookieScript.src = 'assets/js/cookie-consent.js';
+    cookieScript.defer = true;
+    document.body.appendChild(cookieScript);
     if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
     // Header/auth/cart initialize through their single shared event handlers.
     const header = document.getElementById('header');
