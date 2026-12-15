@@ -1,0 +1,14 @@
+.famipay-cookie-banner{position:fixed;z-index:12000;left:0;right:0;bottom:0;background:#19c99f;color:#fff;padding:16px 24px 14px;font:600 14px/1.45 Arial,sans-serif;box-shadow:0 -3px 18px rgba(0,0,0,.12);text-align:left}
+.famipay-cookie-banner p{margin:0 0 20px;max-width:1400px}
+.famipay-cookie-banner a{color:#fff;text-decoration:underline;font-weight:700}
+.famipay-cookie-actions{display:flex;justify-content:flex-start;align-items:center;gap:13px;flex-wrap:wrap}
+.famipay-cookie-banner button{border:0;border-radius:999px;padding:10px 21px;min-height:38px;font:600 14px Arial,sans-serif;cursor:pointer}
+.famipay-cookie-secondary{background:#fff;color:#009b77}
+.famipay-cookie-primary{background:#171047;color:#fff}
+.famipay-cookie-banner button:focus-visible,.famipay-cookie-banner a:focus-visible{outline:3px solid #171047;outline-offset:3px}
+.famipay-cookie-preferences{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.45)}
+.famipay-cookie-preferences h2{font-size:17px;margin:0 0 10px}
+.famipay-cookie-preferences label{display:block;margin:8px 0}
+.famipay-cookie-preferences input{accent-color:#171047;margin-right:8px}
+.famipay-cookie-preferences .famipay-cookie-actions{margin-top:12px}
+@media(max-width:600px){.famipay-cookie-banner{padding:14px 16px}.famipay-cookie-banner p{margin-bottom:14px}.famipay-cookie-actions{gap:8px}.famipay-cookie-banner button{padding:10px 15px;font-size:13px}}
