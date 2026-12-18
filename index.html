@@ -99,8 +99,8 @@
                 const profile = window.Famina.user;
                 if (profile && (profile.email_verified || profile.phone_verified)) {
                     const destination = profile.onboarding_complete
-                        ? 'https://github.com/devsmaj/Famipay/releases/download/famipay-preview/FAMIPAY.apk'
-                        : 'https://github.com/devsmaj/Famipay/releases/download/famipay-preview/FAMIPAY.apk';
+                        ? 'index.html'
+                        : 'index.html';
                     location.replace(new URL(destination, location.href).href);
                     return;
                 }
@@ -149,8 +149,8 @@
                 if (rawUser.app_metadata?.provider === 'google') {
                     const profile = window.Famina.user;
                     location.replace(profile && !profile.onboarding_complete
-                        ? new URL('https://github.com/devsmaj/Famipay/releases/download/famipay-preview/FAMIPAY.apk', location.href).href
-                        : new URL('https://github.com/devsmaj/Famipay/releases/download/famipay-preview/FAMIPAY.apk', location.href).href);
+                        ? new URL('index.html', location.href).href
+                        : new URL('index.html', location.href).href);
                 } else {
                     location.replace(new URL('verify-email.html?verified=1', location.href).href);
                 }
@@ -161,12 +161,12 @@
             const errorCode = url.searchParams.get('error_code') || hash.get('error_code');
             const errorDescription = url.searchParams.get('error_description') || hash.get('error_description');
             if (errorCode || errorDescription) {
-                const destination = new URL('https://github.com/devsmaj/Famipay/releases/download/famipay-preview/FAMIPAY.apk', location.href);
+                const destination = new URL('login.html', location.href);
                 if (errorCode) destination.searchParams.set('error_code', errorCode);
                 if (errorDescription) destination.searchParams.set('error_description', errorDescription);
                 location.replace(destination.href);
             } else {
-                location.replace(email ? 'https://github.com/devsmaj/Famipay/releases/download/famipay-preview/FAMIPAY.apk' : 'https://github.com/devsmaj/Famipay/releases/download/famipay-preview/FAMIPAY.apk');
+                location.replace(email ? 'verify-email.html' : 'login.html');
             }
         })();
     </script>
