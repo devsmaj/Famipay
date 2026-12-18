@@ -76,7 +76,7 @@
     routeIdentity = null;
   const page = () => location.pathname.split("/").pop() || "index.html";
   const productPages = ["send-money.html","receive-money.html","mobile-money.html","airtime-data.html","bill-payments.html","merchant-payments.html","famipay-account.html","all-products.html","app-experience.html","virtual-cards.html","security.html","all-services.html","business-merchants.html","help-support.html"];
-  const unifiedPublicPages = new Set(["index.html","public-preview.html","app-download.html","login.html","register.html","about.html","services.html","contact.html","faq.html","privacy.html","terms.html","photo-credits.html","restaurant.html","menu.html","cart.html","404.html",...productPages]);
+  const unifiedPublicPages = new Set(["index.html","public-preview.html","login.html","register.html","about.html","services.html","contact.html","faq.html","privacy.html","terms.html","photo-credits.html","restaurant.html","menu.html","cart.html","404.html",...productPages]);
   const isUnifiedPublicPage = () => unifiedPublicPages.has(page());
   const homeMenus = {
     products: ["Products", [
@@ -221,7 +221,7 @@
         })
         .join("");
       document.getElementById("auth-links").innerHTML = isUnifiedPublicPage()
-        ? '<a class="home-sign-up home-download-cta" href="app-download.html">Download Android app</a>'
+        ? '<a class="home-sign-up home-download-cta" href="https://github.com/devsmaj/Famipay/releases/download/famipay-preview/FAMIPAY.apk" download="FAMIPAY.apk">Download Android app</a>'
         : user
           ? '<button type="button" class="nav-sign-out" data-sign-out data-i18n="nav.sign_out">Sign out</button>'
           : '<a href="login.html" data-i18n="nav.access">Login / Sign up</a>';
