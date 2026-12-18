@@ -1,17 +1,15 @@
 # FAMIPAY
 
-FAMIPAY is a digital payments and everyday services platform for Chad, evolving from the former FA-MINNA Express food delivery application. It brings wallet and transfer interfaces, mobile money, airtime, bill payments, QR payments, shopping and delivery services into a unified mobile-first experience.
+FAMIPAY is a digital finance and payments platform developed by SMAJ ECOSYSTEM for users in Chad. Its product focus includes digital wallet services, money transfers, virtual cards, airtime, data and everyday payments. Features are released in phases and depend on connected providers, account eligibility and applicable regulatory requirements.
 
 The platform uses a static HTML/CSS/JavaScript frontend, Node.js API, Supabase Auth/PostgreSQL/RLS and Supabase Realtime, with English, French and Arabic interfaces.
 
 - [FAMIPAY web application](https://devsmaj.github.io/Famipay/)
-- [Existing Render backend](https://faminaexpress.onrender.com)
-
-The legacy backend service name is retained for compatibility. Payment interfaces do not imply that external providers or security endpoints are production-ready.
+The backend currently uses an older internal hosting-service identifier retained for technical compatibility; it is not the FAMIPAY product name or customer-facing website. Payment interfaces do not imply that external providers or security endpoints are production-ready.
 
 ## Development status
 
-FAMIPAY frontend development continues on `main`. The historical `production/abeche-platform` plan documents the earlier delivery platform. Use a separate development Supabase project and test accounts for validation. Payment PIN changes, recovery, biometric authorization and external payment integrations require verified backend support and end-to-end testing before real-money use. Airtel Money and Moov Money must remain disabled until approved integrations pass security tests.
+FAMIPAY frontend development continues on `main`. Use a separate development Supabase project and test accounts for validation. Payment PIN changes, recovery, biometric authorization and external payment integrations require verified backend support and end-to-end testing before real-money use. Airtel Money and Moov Money must remain disabled until approved integrations pass security tests.
 
 - [Repository audit and phased plan](docs/PRODUCTION_PLAN.md)
 - [Create and configure the development Supabase project](docs/SUPABASE_SETUP.md)
