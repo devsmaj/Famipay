@@ -4350,10 +4350,10 @@
         const internetGrid=element('div',null,'bill-grid');
         const stepScreen=element('section',null,'bill-step');stepScreen.hidden=true;
         const providers=[
-            {name:'Starlink',desc:t('Satellite internet','Internet par satellite','إنترنت عبر الأقمار الصناعية'),short:'STARLINK',type:'internet',status:'coming',ref:t('Starlink service or account ID','Identifiant de service ou de compte Starlink','معرّف خدمة أو حساب ستارلينك')},
-            {name:'ILNET Telecom',desc:t('4G, fibre & Starlink services','Services 4G, fibre et Starlink','خدمات 4G والألياف وStarlink'),short:'ILNET',type:'internet',status:'coming',ref:t('ILNET customer or subscription ID','Identifiant client ou abonnement ILNET','رقم عميل أو اشتراك ILNET')},
-            {name:'Albidey Net',desc:t('Internet services','Services Internet','خدمات الإنترنت'),short:'ALBIDEY',type:'internet',status:'coming',ref:t('Albidey customer or subscription ID','Identifiant client ou abonnement Albidey','رقم عميل أو اشتراك Albidey')},
-            {name:'Fifty Connect',desc:t('Wi-Fi & internet services','Services Wi-Fi et Internet','خدمات Wi-Fi والإنترنت'),short:'FIFTY',type:'internet',status:'coming',ref:t('Fifty Connect customer ID','Identifiant client Fifty Connect','رقم عميل Fifty Connect')}
+            {name:'Starlink',desc:t('Satellite internet','Internet par satellite','إنترنت عبر الأقمار الصناعية'),short:'STARLINK',logo:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Starlink_logo_-_white_background.svg/512px-Starlink_logo_-_white_background.svg.png',type:'internet',status:'coming',ref:t('Starlink service or account ID','Identifiant de service ou de compte Starlink','معرّف خدمة أو حساب ستارلينك')},
+            {name:'ILNET Telecom',desc:t('4G, fibre & Starlink services','Services 4G, fibre et Starlink','خدمات 4G والألياف وStarlink'),short:'ILNET',logo:'https://www.ilnet-telecoms.td/assets/LOGO-ILNET-D3Hmn1EZ.png',type:'internet',status:'coming',ref:t('ILNET customer or subscription ID','Identifiant client ou abonnement ILNET','رقم عميل أو اشتراك ILNET')},
+            {name:'Albidey Net',desc:t('Internet services','Services Internet','خدمات الإنترنت'),short:'ALBIDEY',logo:'https://albideynet.net/favicon.ico',type:'internet',status:'coming',ref:t('Albidey customer or subscription ID','Identifiant client ou abonnement Albidey','رقم عميل أو اشتراك Albidey')},
+            {name:'Fifty Connect',desc:t('Wi-Fi & internet services','Services Wi-Fi et Internet','خدمات Wi-Fi والإنترنت'),short:'FIFTY',logo:'https://connect.fiftybusiness.com/favicon.ico',type:'internet',status:'coming',ref:t('Fifty Connect customer ID','Identifiant client Fifty Connect','رقم عميل Fifty Connect')}
         ];
         const utilities=[
             {name:'SNE',desc:t('Electricity','Électricité','الكهرباء'),short:'SNE',ref:t('Meter or customer number','Numéro de compteur ou de client','رقم العداد أو العميل')},
@@ -4361,7 +4361,8 @@
         ];
         const makeCard=(provider,grid)=>{
             const b=element('button',null,'bill-provider');b.type='button';
-            const logo=element('span',provider.short,'bill-logo');logo.setAttribute('aria-hidden','true');
+            const logo=element('span',null,'bill-logo');logo.setAttribute('aria-hidden','true');
+            if(provider.logo){const image=document.createElement('img');image.src=provider.logo;image.alt='';image.loading='lazy';image.onerror=()=>{logo.replaceChildren(document.createTextNode(provider.short));};logo.append(image);}else logo.textContent=provider.short;
             if(provider.name==='Starlink'){logo.style.color='#111827';logo.style.letterSpacing='1.5px';}
             if(provider.name==='ILNET Telecom'){logo.style.color='#087b39';}
             if(provider.name==='Albidey Net'){logo.style.color='#2366a5';}
