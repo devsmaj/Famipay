@@ -4289,99 +4289,162 @@
         style.textContent = `
         .fp-chad-bills{display:grid;gap:14px;padding:12px;color:#173b2d;width:100%;max-width:none;margin:0;box-sizing:border-box}
         .fp-chad-bills *{box-sizing:border-box}
-        .fp-chad-bills .bill-review-screen{display:flex;flex-direction:column;gap:16px;min-height:calc(100dvh - 100px)}
-        .fp-chad-bills .bill-review-screen .bill-review{padding:16px;gap:16px}
-        .fp-chad-bills .bill-review-screen .bill-edit{margin-top:auto;min-height:44px;border:1px solid #008a2e;border-radius:11px;background:white;color:#008a2e;font-weight:700}
-        .fp-chad-bills .bill-review-screen .bill-total{font-size:30px;text-align:center;padding:20px 0;color:#008a2e}
         .fp-chad-bills [hidden]{display:none!important}
-        .fp-chad-bills .bill-hero{background:#008a2e;color:white;border-radius:16px;padding:16px;display:grid;gap:6px}
-        .fp-chad-bills .bill-hero h2,.fp-chad-bills .bill-hero p{color:white;margin:0}
-        .fp-chad-bills .bill-hero small{color:#e2f5e9}
-        .fp-chad-bills h3{font-size:14px;margin:0 0 8px}
-        .fp-chad-bills .bill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-        .fp-chad-bills button.bill-provider{display:grid;gap:5px;text-align:start;background:white;border:1px solid #dfe7e2;border-radius:12px;padding:10px;color:#173b2d;font:inherit;cursor:pointer}
-        .fp-chad-bills button[aria-pressed=true]{border-color:#008a2e;background:#effaf3}
-        .fp-chad-bills .bill-provider small{font-size:11px;color:#52665c}
-        .fp-chad-bills .bill-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;font-size:19px}
-        .fp-chad-bills .bill-top,.fp-chad-bills .bill-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-        .fp-chad-bills form{display:grid;gap:12px;margin:0}
-        .fp-chad-bills label{display:grid;gap:6px;font-size:12px;font-weight:600}
-        .fp-chad-bills input{width:100%;min-width:0;height:42px;border:1px solid #dce5df;border-radius:10px;padding:8px 10px;background:white;color:#173b2d;font:inherit;font-size:14px}
-        .fp-chad-bills .bill-amount{display:flex;align-items:center;gap:8px;border:1px solid #dce5df;border-radius:10px;padding-inline-end:10px;background:white}
-        .fp-chad-bills .bill-amount input{border:0;font-size:20px}
-        .fp-chad-bills .bill-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-        .fp-chad-bills .bill-presets button{min-width:0;padding:9px 2px;border:1px solid #dce5df;border-radius:8px;background:white;color:#173b2d;font-size:11px}
-        .fp-chad-bills .bill-wallet,.fp-chad-bills .bill-review{background:#f4f8f5;border-radius:12px;padding:12px;display:grid;gap:8px;font-size:13px}
-        .fp-chad-bills .bill-note{font-size:12px;color:#52665c;margin:0;line-height:1.5}
-        .fp-chad-bills .bill-submit{background:#008a2e;color:white;border:0;border-radius:11px;min-height:44px;font-weight:700}
+        .fp-chad-bills .bill-hero{background:linear-gradient(135deg,#078b3c,#006d32);color:#fff;border-radius:18px;padding:18px;display:grid;gap:6px;box-shadow:0 8px 24px #087d351c}
+        .fp-chad-bills .bill-hero h2,.fp-chad-bills .bill-hero p{color:#fff;margin:0}
+        .fp-chad-bills .bill-hero h2{font-size:25px;line-height:1.15}
+        .fp-chad-bills .bill-hero small{color:#e2f5e9;font-size:12px}
+        .fp-chad-bills h3{font-size:15px;margin:2px 0 0}
+        .fp-chad-bills .bill-section{display:grid;gap:9px}
+        .fp-chad-bills .bill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+        .fp-chad-bills button.bill-provider{min-width:0;min-height:98px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;text-align:start;background:#fff;border:1px solid #e0e9e3;border-radius:15px;padding:11px;color:#173b2d;font:inherit;cursor:pointer;box-shadow:0 2px 8px #173b2d08;transition:border-color .16s,transform .16s,box-shadow .16s}
+        .fp-chad-bills button.bill-provider:active{transform:scale(.985)}
+        .fp-chad-bills button.bill-provider:hover{border-color:#91c6a6;box-shadow:0 7px 18px #173b2d10}
+        .fp-chad-bills .bill-logo{height:34px;min-width:74px;max-width:100%;display:flex;align-items:center;justify-content:flex-start;font-weight:850;font-size:16px;letter-spacing:-.5px}
+        .fp-chad-bills .bill-logo img{display:block;max-width:100px;max-height:32px;object-fit:contain}
+        .fp-chad-bills .bill-provider strong{font-size:13px;line-height:1.2}
+        .fp-chad-bills .bill-provider small{font-size:11px;color:#65756c;line-height:1.2}
+        .fp-chad-bills .bill-provider .bill-soon{font-size:10px;font-weight:700;color:#8a6415;background:#fff6df;border-radius:20px;padding:3px 7px}
+        .fp-chad-bills .bill-provider .bill-ready{font-size:10px;font-weight:700;color:#087b39;background:#e9f7ee;border-radius:20px;padding:3px 7px}
+        .fp-chad-bills .bill-step{display:grid;gap:14px}
+        .fp-chad-bills .bill-step-top{display:flex;align-items:center;gap:10px}
+        .fp-chad-bills .bill-back{width:38px;height:38px;border:1px solid #dce8e0;border-radius:12px;background:#fff;color:#173b2d;font-size:20px}
+        .fp-chad-bills .bill-progress{display:flex;gap:5px;margin:2px 0}
+        .fp-chad-bills .bill-progress span{height:4px;flex:1;border-radius:8px;background:#e4ebe6}
+        .fp-chad-bills .bill-progress span.active{background:#078b3c}
+        .fp-chad-bills .bill-provider-panel,.fp-chad-bills .bill-info-panel{border:1px solid #e1eae4;border-radius:16px;background:#fff;padding:16px;display:grid;gap:10px}
+        .fp-chad-bills .bill-provider-heading{display:flex;align-items:center;gap:12px}
+        .fp-chad-bills .bill-provider-emblem{width:52px;height:52px;flex:0 0 52px;border-radius:14px;background:#f0f7f2;display:grid;place-items:center;font-size:19px;font-weight:850;color:#087b39}
+        .fp-chad-bills .bill-provider-heading h2{margin:0;font-size:19px}
+        .fp-chad-bills .bill-provider-heading p{margin:2px 0 0;color:#65756c;font-size:12px}
+        .fp-chad-bills label{display:grid;gap:6px;font-size:12px;font-weight:700}
+        .fp-chad-bills input{width:100%;min-width:0;height:46px;border:1px solid #dce5df;border-radius:11px;padding:10px 12px;background:#fff;color:#173b2d;font:inherit;font-size:15px}
+        .fp-chad-bills .bill-note{font-size:12px;color:#64766c;margin:0;line-height:1.55}
+        .fp-chad-bills .bill-alert{background:#fff8e8;border:1px solid #f1dfb5;color:#75551a;border-radius:12px;padding:12px;font-size:12px;line-height:1.5}
+        .fp-chad-bills .bill-submit{background:#078b3c;color:#fff;border:0;border-radius:12px;min-height:48px;padding:12px 16px;font-weight:750;font-size:14px}
         .fp-chad-bills .bill-submit:disabled{opacity:.45}
-        .fp-chad-bills button:focus-visible,.fp-chad-bills input:focus-visible{outline:2px solid #008a2e;outline-offset:2px}
+        .fp-chad-bills .bill-secondary{background:#fff;color:#078b3c;border:1px solid #b9d9c4;border-radius:12px;min-height:46px;padding:10px 14px;font-weight:700}
+        .fp-chad-bills button:focus-visible,.fp-chad-bills input:focus-visible{outline:2px solid #078b3c;outline-offset:2px}
+        @media(min-width:560px){.fp-chad-bills{max-width:720px;margin:0 auto}.fp-chad-bills .bill-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
         `;
         root.append(style);
         const language = String(window.i18n?.getCurrentLanguage?.() || document.documentElement.lang || 'en').toLowerCase().split('-')[0];
         const t = (en,fr,ar) => language === 'fr' ? fr : language === 'ar' ? ar : en;
         if(language==='ar') root.dir='rtl';
-        const hero=element('div',null,'bill-hero');
-        hero.append(element('small','🇹🇩 '+t('Chad · XAF','Tchad · XAF','تشاد · XAF')),element('h2',t('Pay your bills','Payez vos factures','ادفع فواتيرك')),element('p',t('Manage your essential bills with FAMIPAY.','Gérez vos factures essentielles avec FAMIPAY.','أدر فواتير خدماتك الأساسية مع FAMIPAY.')));
-        const providerHeading=element('h3',t('Select a bill provider','Choisissez un fournisseur','اختر مزود الخدمة'));root.append(hero,providerHeading);
-        const providers=[
-            {name:'SNE',desc:t('Electricity','Électricité','الكهرباء'),mark:'⚡',bg:'#fff5dd',ref:t('Meter or customer number','Numéro de compteur ou de client','رقم العداد أو العميل')},
-            {name:'STE',desc:t('Water supply','Eau','المياه'),mark:'💧',bg:'#eaf5ff',ref:t('Customer reference number','Référence client','الرقم المرجعي للعميل')},
-            {name:'Airtel Chad',desc:t('Internet','Internet','الإنترنت'),mark:'◉',bg:'#fff0f0',ref:t('Phone or account number','Numéro de téléphone ou de compte','رقم الهاتف أو الحساب')},
-            {name:'Moov Africa',desc:t('Internet','Internet','الإنترنت'),mark:'◎',bg:'#eaf3ff',ref:t('Phone or account number','Numéro de téléphone ou de compte','رقم الهاتف أو الحساب')}
-        ];
-        let selected=providers[0];
-        const grid=element('div',null,'bill-grid');
-        const form=element('form');
-        const refLabel=element('label');
-        const refTitle=element('span',selected.ref);
-        const reference=element('input');reference.type='text';reference.required=true;reference.maxLength=80;reference.autocomplete='off';reference.placeholder=selected.ref;
-        refLabel.append(refTitle,reference);
-        const amountLabel=element('label',t('Payment amount','Montant du paiement','مبلغ الدفع'));
-        const amountWrap=element('div',null,'bill-amount');
-        const amount=element('input');amount.type='number';amount.inputMode='numeric';amount.min='1';amount.max='100000000';amount.step='1';amount.required=true;amount.placeholder='0';
-        amountWrap.append(amount,element('strong','FCFA'));amountLabel.append(amountWrap);
-        const presets=element('div',null,'bill-presets');
-        const format=n=>Number(n).toLocaleString(language==='ar'?'ar-TD':language==='fr'?'fr-TD':'en-US')+' FCFA';
-        const wallet=element('div',null,'bill-wallet');
-        wallet.append(element('small',t('Payment method','Mode de paiement','طريقة الدفع')),element('strong','FAMIPAY Wallet'));
-        const summary=element('div',null,'bill-wallet');
-        const row=(label,value)=>{const x=element('div',null,'bill-row');x.append(element('span',label),value);return x;};
-        const total=element('strong',format(0));
-        summary.append(row(t('Bill amount','Montant de la facture','مبلغ الفاتورة'),total),row(t('Service fee','Frais de service','رسوم الخدمة'),element('span',t('Not available yet','Pas encore disponible','غير متاحة بعد'))));
-        const submit=element('button',t('Continue to payment','Continuer vers le paiement','متابعة الدفع'),'bill-submit');submit.type='submit';submit.disabled=true;
-        const review=element('div',null,'bill-review');review.hidden=true;review.style.display='none';review.setAttribute('role','status');
-        const notice=element('p',t('Bill payments are not connected yet. No money will be sent.','Le paiement des factures n’est pas encore connecté. Aucun argent ne sera envoyé.','خدمة دفع الفواتير غير متصلة بعد. لن يتم إرسال أي أموال.'),'bill-note');
-        function refresh(){const n=Number(amount.value);const valid=Number.isSafeInteger(n)&&n>=1&&n<=100000000;total.textContent=format(valid?n:0);submit.disabled=!(reference.value.trim()&&valid);presets.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(valid&&Number(b.dataset.amount)===n)));review.hidden=true;review.style.display='none';}
-        providers.forEach(p=>{const b=element('button',null,'bill-provider');b.type='button';b.setAttribute('aria-pressed',String(p===selected));const top=element('div',null,'bill-top');const mark=element('span',p.mark,'bill-mark');mark.style.background=p.bg;mark.setAttribute('aria-hidden','true');top.append(mark);b.append(top,element('strong',p.name),element('small',p.desc));b.onclick=()=>{if(selected!==p){selected=p;reference.value='';}grid.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refTitle.textContent=p.ref;reference.placeholder=p.ref;refresh();};grid.append(b);});
-        [1000,2500,5000,10000].forEach(n=>{const b=element('button',format(n).replace(' FCFA',''));b.type='button';b.dataset.amount=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{amount.value=String(n);refresh();};presets.append(b);});
-        reference.oninput=refresh;amount.oninput=refresh;
-        const reviewScreen=element('section',null,'bill-review-screen');reviewScreen.hidden=true;
         const headerBack=serviceHeader?.querySelector('.fp-service-back');
         const headerTitle=serviceHeader?.querySelector('.fp-service-header-title');
         const headerHistory=serviceHeader?.querySelector('.fp-service-history');
         const originalBack=headerBack?.onclick;
         const originalTitle=headerTitle?.textContent;
-        const entryNodes=[hero,grid,form];
-        const edit=element('button',t('Edit bill details','Modifier les informations','تعديل بيانات الفاتورة'),'bill-edit');edit.type='button';
-        function scrollTop(){container.scrollTop=0;root.scrollIntoView({block:'start'});}
-        function showEntry(){entryNodes.forEach(n=>n.hidden=false);providerHeading.hidden=false;reviewScreen.hidden=true;if(headerBack)headerBack.onclick=originalBack;if(headerTitle)headerTitle.textContent=originalTitle;if(headerHistory)headerHistory.hidden=false;scrollTop();submit.focus({preventScroll:true});}
-        edit.onclick=showEntry;
-        form.onsubmit=e=>{
-            e.preventDefault();if(submit.disabled||!form.checkValidity())return;
-            const heading=element('h2',t('Review payment','Vérifier le paiement','مراجعة الدفع'));heading.tabIndex=-1;
-            const details=element('div',null,'bill-review');
-            details.append(row(t('Provider','Fournisseur','المزود'),element('strong',selected.name)),row(t('Reference','Référence','المرجع'),element('span',reference.value.trim())),row(t('Payment method','Mode de paiement','طريقة الدفع'),element('strong','FAMIPAY Wallet')),row(t('Service fee','Frais de service','رسوم الخدمة'),element('span',t('Not available yet','Pas encore disponible','غير متاحة بعد'))));
-            const unavailable=element('button',t('Payment unavailable','Paiement indisponible','الدفع غير متاح'),'bill-submit');unavailable.type='button';unavailable.disabled=true;
-            reviewScreen.replaceChildren(heading,element('strong',format(amount.value),'bill-total'),details,element('p',notice.textContent,'bill-note'),edit,unavailable);
-            entryNodes.forEach(n=>n.hidden=true);providerHeading.hidden=true;reviewScreen.hidden=false;
-            if(headerBack)headerBack.onclick=showEntry;if(headerTitle)headerTitle.textContent=t('Review payment','Vérifier le paiement','مراجعة الدفع');if(headerHistory)headerHistory.hidden=true;
-            scrollTop();heading.focus({preventScroll:true});
+        const hero=element('div',null,'bill-hero');
+        hero.append(element('small','🇹🇩 '+t('Chad · XAF','Tchad · XAF','تشاد · XAF')),
+            element('h2',t('Pay your bills','Payez vos factures','ادفع فواتيرك')),
+            element('p',t('Manage your essential bills with FAMIPAY.','Gérez vos factures essentielles avec FAMIPAY.','أدر فواتير خدماتك الأساسية مع FAMIPAY.')));
+        const utilitySection=element('section',null,'bill-section');
+        utilitySection.append(element('h3',t('Electricity & water','Électricité et eau','الكهرباء والمياه')));
+        const utilityGrid=element('div',null,'bill-grid');
+        const internetSection=element('section',null,'bill-section');
+        internetSection.append(element('div',null,'bill-section-heading'));
+        internetSection.firstChild.append(element('h3',t('Internet providers','Fournisseurs Internet','مزودو الإنترنت')),
+            element('p',t('Choose your home or business connection provider.','Choisissez votre fournisseur Internet résidentiel ou professionnel.','اختر مزود الإنترنت المنزلي أو التجاري.')));
+        const internetGrid=element('div',null,'bill-grid');
+        const stepScreen=element('section',null,'bill-step');stepScreen.hidden=true;
+        const providers=[
+            {name:'Starlink',desc:t('Satellite internet','Internet par satellite','إنترنت عبر الأقمار الصناعية'),short:'STARLINK',type:'internet',status:'coming',ref:t('Starlink service or account ID','Identifiant de service ou de compte Starlink','معرّف خدمة أو حساب ستارلينك')},
+            {name:'ILNET Telecom',desc:t('4G, fibre & Starlink services','Services 4G, fibre et Starlink','خدمات 4G والألياف وStarlink'),short:'ILNET',type:'internet',status:'coming',ref:t('ILNET customer or subscription ID','Identifiant client ou abonnement ILNET','رقم عميل أو اشتراك ILNET')},
+            {name:'Albidey Net',desc:t('Internet services','Services Internet','خدمات الإنترنت'),short:'ALBIDEY',type:'internet',status:'coming',ref:t('Albidey customer or subscription ID','Identifiant client ou abonnement Albidey','رقم عميل أو اشتراك Albidey')},
+            {name:'Fifty Connect',desc:t('Wi-Fi & internet services','Services Wi-Fi et Internet','خدمات Wi-Fi والإنترنت'),short:'FIFTY',type:'internet',status:'coming',ref:t('Fifty Connect customer ID','Identifiant client Fifty Connect','رقم عميل Fifty Connect')}
+        ];
+        const utilities=[
+            {name:'SNE',desc:t('Electricity','Électricité','الكهرباء'),short:'SNE',ref:t('Meter or customer number','Numéro de compteur ou de client','رقم العداد أو العميل')},
+            {name:'STE',desc:t('Water supply','Eau','المياه'),short:'STE',ref:t('Customer reference number','Référence client','الرقم المرجعي للعميل')}
+        ];
+        const makeCard=(provider,grid)=>{
+            const b=element('button',null,'bill-provider');b.type='button';
+            const logo=element('span',provider.short,'bill-logo');logo.setAttribute('aria-hidden','true');
+            if(provider.name==='Starlink'){logo.style.color='#111827';logo.style.letterSpacing='1.5px';}
+            if(provider.name==='ILNET Telecom'){logo.style.color='#087b39';}
+            if(provider.name==='Albidey Net'){logo.style.color='#2366a5';}
+            if(provider.name==='Fifty Connect'){logo.style.color='#6b4ca5';}
+            if(provider.name==='SNE'){logo.style.color='#d69a00';}
+            if(provider.name==='STE'){logo.style.color='#258ac4';}
+            b.append(logo,element('strong',provider.name),element('small',provider.desc));
+            if(provider.status==='coming')b.append(element('span',t('Coming soon','Bientôt disponible','قريبًا'),'bill-soon'));
+            else if(provider.type!=='internet')b.append(element('span',t('Bill service','Service de facture','خدمة الفواتير'),'bill-ready'));
+            b.onclick=()=>openProvider(provider);grid.append(b);
         };
-        form.append(element('h3',t('Bill information','Informations de la facture','معلومات الفاتورة')),refLabel,amountLabel,presets,wallet,summary,submit,review,notice);
-        root.append(grid,form,reviewScreen);container.append(root);
+        utilities.forEach(p=>makeCard(p,utilityGrid));
+        providers.forEach(p=>makeCard(p,internetGrid));
+        utilitySection.append(utilityGrid);
+        const accountStep=element('section',null,'bill-info-panel');
+        const stepHead=element('div',null,'bill-provider-heading');
+        const emblem=element('div',null,'bill-provider-emblem');
+        const providerTitle=element('h2','');
+        const providerDescription=element('p','');
+        const titleStack=element('div');titleStack.append(providerTitle,providerDescription);stepHead.append(emblem,titleStack);
+        const progress=element('div',null,'bill-progress');
+        for(let i=0;i<3;i++){const p=element('span');if(i===0)p.classList.add('active');progress.append(p);}
+        const refLabel=element('label',t('Subscription or customer reference','Référence d’abonnement ou client','مرجع الاشتراك أو العميل'));
+        const reference=element('input');reference.type='text';reference.autocomplete='off';reference.maxLength=100;reference.placeholder=t('Enter your provider reference','Saisissez votre référence fournisseur','أدخل مرجع المزود');
+        refLabel.append(reference);
+        const accountNotice=element('p',t('Your account details and exact renewal price will be requested from the provider.','Les informations du compte et le prix exact du renouvellement seront demandés au fournisseur.','سيتم طلب تفاصيل حسابك وسعر التجديد الدقيق من المزود.'),'bill-note');
+        const verifyButton=element('button',t('Continue','Continuer','متابعة'),'bill-submit');verifyButton.type='button';verifyButton.disabled=true;
+        const providerUnavailable=element('div',t('This provider is not connected to FAMIPAY yet. Account verification and payments are unavailable. No amount will be estimated and no money can be debited.','Ce fournisseur n’est pas encore connecté à FAMIPAY. La vérification du compte et les paiements sont indisponibles. Aucun montant ne sera estimé et aucun argent ne sera débité.','هذا المزود غير متصل بـ FAMIPAY بعد. التحقق من الحساب والدفع غير متاحين. لن يتم تقدير أي مبلغ ولن يتم خصم أي أموال.'),'bill-alert');
+        const backButton=element('button',t('Back to providers','Retour aux fournisseurs','العودة إلى المزودين'),'bill-secondary');backButton.type='button';
+        accountStep.append(stepHead,progress,refLabel,accountNotice,providerUnavailable,verifyButton,backButton);
+        const stepMessage=element('div',null,'bill-provider-panel');
+        const stepMessageTitle=element('h2',t('Subscription verification','Vérification de l’abonnement','التحقق من الاشتراك'));
+        const stepMessageBody=element('p',t('A live provider connection is required to confirm the customer account and exact subscription price.','Une connexion active au fournisseur est nécessaire pour confirmer le compte client et le prix exact de l’abonnement.','يلزم اتصال مباشر بالمزود لتأكيد حساب العميل والسعر الدقيق للاشتراك.'),'bill-note');
+        const stepMessageAlert=element('div',t('Coming soon — this provider cannot accept payments through FAMIPAY yet.','Bientôt disponible — ce fournisseur ne peut pas encore accepter les paiements via FAMIPAY.','قريبًا — لا يمكن لهذا المزود قبول المدفوعات عبر FAMIPAY بعد.'),'bill-alert');
+        const messageBack=element('button',t('Choose another provider','Choisir un autre fournisseur','اختر مزودًا آخر'),'bill-secondary');messageBack.type='button';
+        stepMessage.append(stepMessageTitle,stepMessageBody,stepMessageAlert,messageBack);
+        stepScreen.append(accountStep,stepMessage);
+        const backToList=()=>{stepScreen.hidden=true;hero.hidden=false;utilitySection.hidden=false;internetSection.hidden=false;if(headerBack)headerBack.onclick=originalBack;if(headerTitle)headerTitle.textContent=originalTitle;if(headerHistory)headerHistory.hidden=false;};
+        let selectedProvider=null;
+        function openProvider(provider){
+            selectedProvider=provider;
+            if(provider.type==='internet'){
+                hero.hidden=true;utilitySection.hidden=true;internetSection.hidden=true;stepScreen.hidden=false;
+                accountStep.hidden=false;stepMessage.hidden=true;
+                providerTitle.textContent=provider.name;providerDescription.textContent=provider.desc;emblem.textContent=provider.short.slice(0,2);
+                refLabel.firstChild.textContent=provider.ref;reference.value='';reference.placeholder=provider.ref;verifyButton.disabled=true;
+                providerUnavailable.hidden=false;accountNotice.hidden=false;
+                if(headerBack)headerBack.onclick=backToList;if(headerTitle)headerTitle.textContent=provider.name;if(headerHistory)headerHistory.hidden=true;
+                scrollTop();
+            }else{
+                selectedProvider=provider;
+                hero.hidden=true;utilitySection.hidden=true;internetSection.hidden=true;stepScreen.hidden=false;
+                accountStep.hidden=false;stepMessage.hidden=true;
+                providerTitle.textContent=provider.name;providerDescription.textContent=provider.desc;emblem.textContent=provider.short;
+                refLabel.firstChild.textContent=provider.ref;reference.value='';reference.placeholder=provider.ref;verifyButton.disabled=true;
+                providerUnavailable.textContent=t('Bill payment integration is not active. This screen is for the provider selection design only.','L’intégration du paiement de facture n’est pas active. Cet écran présente uniquement le choix du fournisseur.','تكامل دفع الفواتير غير نشط. هذه الشاشة لعرض اختيار المزود فقط.');
+                accountNotice.textContent=t('A verified provider connection is required before FAMIPAY can display a bill or accept payment.','Une connexion fournisseur vérifiée est nécessaire avant que FAMIPAY puisse afficher une facture ou accepter un paiement.','يلزم اتصال موثق بالمزود قبل أن تعرض FAMIPAY فاتورة أو تقبل الدفع.');
+                providerUnavailable.hidden=false;accountNotice.hidden=false;
+                if(headerBack)headerBack.onclick=backToList;if(headerTitle)headerTitle.textContent=provider.name;if(headerHistory)headerHistory.hidden=true;
+                scrollTop();
+            }
+        }
+        reference.oninput=()=>{verifyButton.disabled=!reference.value.trim();};
+        verifyButton.onclick=()=>{
+            if(!selectedProvider||!reference.value.trim())return;
+            accountStep.hidden=true;stepMessage.hidden=false;
+            stepMessageTitle.textContent=t('Provider connection required','Connexion fournisseur requise','يلزم الاتصال بالمزود');
+            stepMessageBody.textContent=t('FAMIPAY must verify this reference with '+selectedProvider.name+' and retrieve the subscription from its authorised system before showing a renewal amount.','FAMIPAY doit vérifier cette référence auprès de '+selectedProvider.name+' et récupérer l’abonnement depuis son système autorisé avant d’afficher un montant de renouvellement.','يجب على FAMIPAY التحقق من هذا المرجع لدى '+selectedProvider.name+' واسترداد الاشتراك من نظامه المعتمد قبل عرض مبلغ التجديد.');
+            stepMessageAlert.textContent=t('No provider API is connected yet. No subscription price, payment PIN, wallet debit or success receipt will be fabricated.','Aucune API fournisseur n’est encore connectée. Aucun prix d’abonnement, code PIN, débit de portefeuille ou reçu de réussite ne sera simulé.','لا توجد واجهة API للمزود متصلة بعد. لن يتم اختلاق سعر اشتراك أو رمز PIN أو خصم المحفظة أو إيصال نجاح.');
+            progress.querySelectorAll('span').forEach((p,i)=>p.classList.toggle('active',i<2));
+            if(headerTitle)headerTitle.textContent=t('Verify subscription','Vérifier l’abonnement','التحقق من الاشتراك');
+            scrollTop();
+        };
+        backButton.onclick=backToList;messageBack.onclick=backToList;
+        function scrollTop(){container.scrollTop=0;root.scrollIntoView({block:'start'});}
+        const homeNodes=[hero,utilitySection,internetSection];
+        const restore=()=>{homeNodes.forEach(n=>n.hidden=false);backToList();};
+        if(headerBack)headerBack.onclick=restore;
+        if(headerTitle)headerTitle.textContent=t('Pay Bills','Payer des factures','دفع الفواتير');
+        if(headerHistory)headerHistory.hidden=false;
+        root.append(hero,utilitySection,internetSection,stepScreen);
+        container.append(root);
     }
-
     function renderServiceContent(screen, container, serviceHeader = null) {
         const id = screen.id;
         if(id==='pay-bills'){renderChadBills(container,serviceHeader);return;}
