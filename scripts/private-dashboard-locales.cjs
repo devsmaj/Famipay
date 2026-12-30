@@ -501,7 +501,19 @@ Support submission is not connected yet. No request has been sent.|L’envoi à 
 Male|Homme|ذكر
 Female|Femme|أنثى
 Other|Autre|آخر
-Photography & credits|Photographies et crédits|الصور ونسب الحقوق`;
+Photography & credits|Photographies et crédits|الصور ونسب الحقوق
+Electricity & water|Électricité et eau|الكهرباء والمياه
+Bill service|Service de facture|خدمة الفواتير
+Internet providers|Fournisseurs Internet|مزودو الإنترنت
+Choose your home or business connection provider.|Choisissez votre fournisseur Internet résidentiel ou professionnel.|اختر مزود الإنترنت المنزلي أو التجاري.
+Subscription or customer reference|Référence d’abonnement ou client|مرجع الاشتراك أو العميل
+Your account details and exact renewal price will be requested from the provider.|Les informations du compte et le prix exact du renouvellement seront demandés au fournisseur.|سيتم طلب تفاصيل حسابك وسعر التجديد الدقيق من المزود.
+This provider is not connected to FAMIPAY yet. Account verification and payments are unavailable. No amount will be estimated and no money can be debited.|Ce fournisseur n’est pas encore connecté à FAMIPAY. La vérification du compte et les paiements sont indisponibles. Aucun montant ne sera estimé et aucun argent ne sera débité.|هذا المزود غير متصل بـ FAMIPAY بعد. التحقق من الحساب والدفع غير متاحين. لن يتم تقدير أي مبلغ ولن يتم خصم أي أموال.
+Back to providers|Retour aux fournisseurs|العودة إلى المزودين
+Subscription verification|Vérification de l’abonnement|التحقق من الاشتراك
+A live provider connection is required to confirm the customer account and exact subscription price.|Une connexion active au fournisseur est nécessaire pour confirmer le compte client et le prix exact de l’abonnement.|يلزم اتصال مباشر بالمزود لتأكيد حساب العميل والسعر الدقيق للاشتراك.
+Coming soon — this provider cannot accept payments through FAMIPAY yet.|Bientôt disponible — ce fournisseur ne peut pas encore accepter les paiements via FAMIPAY.|قريبًا — لا يمكن لهذا المزود قبول المدفوعات عبر FAMIPAY بعد.
+Choose another provider|Choisir un autre fournisseur|اختر مزودًا آخر`;
 const root=path.resolve(__dirname,'..');
 const preserved=['FAMIPAY','— FCFA','Airtel Money','Moov Money','Airtel','Moov','Français','English','العربية',
  'Batha','Borkou','Chari-Baguirmi','Ennedi-Est','Ennedi-Ouest','Hadjer-Lamis','Kanem','Lac','Logone Occidental','Logone Oriental','Mandoul','Mayo-Kebbi Est','Mayo-Kebbi Ouest','Moyen-Chari',"N'Djamena",'Ouaddaï','Salamat','Sila','Tandjilé','Tibesti','Wadi Fira','Barh El Gazel'];

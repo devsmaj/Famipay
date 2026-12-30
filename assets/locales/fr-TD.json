@@ -2375,7 +2375,19 @@
     "FAMIPAY application fee": "Frais de demande FAMIPAY",
     "Provider issuance fee (estimated)": "Frais d’émission du fournisseur (estimés)",
     "Estimated total": "Total estimé",
-    "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.": "Cette estimation présente les coûts. Le flux sandbox actuel ne prélève pas ces frais et ne débite pas votre portefeuille XAF. Les frais du fournisseur doivent être confirmés avant toute facturation réelle."
+    "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.": "Cette estimation présente les coûts. Le flux sandbox actuel ne prélève pas ces frais et ne débite pas votre portefeuille XAF. Les frais du fournisseur doivent être confirmés avant toute facturation réelle.",
+    "Electricity & water": "Électricité et eau",
+    "Bill service": "Service de facture",
+    "Internet providers": "Fournisseurs Internet",
+    "Choose your home or business connection provider.": "Choisissez votre fournisseur Internet résidentiel ou professionnel.",
+    "Subscription or customer reference": "Référence d’abonnement ou client",
+    "Your account details and exact renewal price will be requested from the provider.": "Les informations du compte et le prix exact du renouvellement seront demandés au fournisseur.",
+    "This provider is not connected to FAMIPAY yet. Account verification and payments are unavailable. No amount will be estimated and no money can be debited.": "Ce fournisseur n’est pas encore connecté à FAMIPAY. La vérification du compte et les paiements sont indisponibles. Aucun montant ne sera estimé et aucun argent ne sera débité.",
+    "Back to providers": "Retour aux fournisseurs",
+    "Subscription verification": "Vérification de l’abonnement",
+    "A live provider connection is required to confirm the customer account and exact subscription price.": "Une connexion active au fournisseur est nécessaire pour confirmer le compte client et le prix exact de l’abonnement.",
+    "Coming soon — this provider cannot accept payments through FAMIPAY yet.": "Bientôt disponible — ce fournisseur ne peut pas encore accepter les paiements via FAMIPAY.",
+    "Choose another provider": "Choisir un autre fournisseur"
   },
   "preserved": [
     "FA-MINNA Express",
