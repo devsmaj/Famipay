@@ -2399,7 +2399,22 @@
     "Internet services": "خدمات الإنترنت",
     "FIFTY": "اتصال فيفتي",
     "Fifty Connect": "اتصال فيفتي",
-    "Wi-Fi & internet services": "خدمات Wi-Fi والإنترنت"
+    "Wi-Fi & internet services": "خدمات Wi-Fi والإنترنت",
+    "Choose transfer type": "اختر نوع التحويل",
+    "Select a local transfer or an international transfer.": "اختر تحويلًا محليًا أو دوليًا.",
+    "Local bank transfer": "تحويل مصرفي محلي",
+    "Transfer to a bank account in Chad.": "التحويل إلى حساب مصرفي في تشاد.",
+    "International transfer": "تحويل دولي",
+    "Send between supported countries and currencies.": "أرسل الأموال بين البلدان والعملات المدعومة.",
+    "Cross-border service setup required": "يلزم إعداد خدمة التحويل عبر الحدود",
+    "Choose the direction of your transfer.": "اختر اتجاه التحويل.",
+    "International payments are not available yet.": "المدفوعات الدولية غير متاحة بعد.",
+    "FAMIPAY must first connect and verify an authorised collection, foreign-exchange and payout partner for this corridor. No exchange rate, recipient details, wallet debit or payment confirmation will be simulated.": "يجب على FAMIPAY أولاً ربط والتحقق من شريك معتمد للتحصيل وصرف العملات والدفع في هذا المسار. لن تتم محاكاة أي سعر صرف أو تفاصيل مستفيد أو خصم من المحفظة أو تأكيد للدفع.",
+    "Chad to Nigeria": "من تشاد إلى نيجيريا",
+    "Send XAF and pay out in NGN.": "أرسل XAF واستلم بالـ NGN.",
+    "Nigeria to Chad": "من نيجيريا إلى تشاد",
+    "Send NGN and pay out in XAF.": "أرسل NGN واستلم بالـ XAF.",
+    "Back to transfer types": "العودة إلى أنواع التحويل"
   },
   "preserved": [
     "FA-MINNA Express",

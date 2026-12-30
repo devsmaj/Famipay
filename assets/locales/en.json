@@ -2399,7 +2399,22 @@
     "Internet services": "Internet services",
     "FIFTY": "FIFTY",
     "Fifty Connect": "Fifty Connect",
-    "Wi-Fi & internet services": "Wi-Fi & internet services"
+    "Wi-Fi & internet services": "Wi-Fi & internet services",
+    "Choose transfer type": "Choose transfer type",
+    "Select a local transfer or an international transfer.": "Select a local transfer or an international transfer.",
+    "Local bank transfer": "Local bank transfer",
+    "Transfer to a bank account in Chad.": "Transfer to a bank account in Chad.",
+    "International transfer": "International transfer",
+    "Send between supported countries and currencies.": "Send between supported countries and currencies.",
+    "Cross-border service setup required": "Cross-border service setup required",
+    "Choose the direction of your transfer.": "Choose the direction of your transfer.",
+    "International payments are not available yet.": "International payments are not available yet.",
+    "FAMIPAY must first connect and verify an authorised collection, foreign-exchange and payout partner for this corridor. No exchange rate, recipient details, wallet debit or payment confirmation will be simulated.": "FAMIPAY must first connect and verify an authorised collection, foreign-exchange and payout partner for this corridor. No exchange rate, recipient details, wallet debit or payment confirmation will be simulated.",
+    "Chad to Nigeria": "Chad to Nigeria",
+    "Send XAF and pay out in NGN.": "Send XAF and pay out in NGN.",
+    "Nigeria to Chad": "Nigeria to Chad",
+    "Send NGN and pay out in XAF.": "Send NGN and pay out in XAF.",
+    "Back to transfer types": "Back to transfer types"
   },
   "preserved": [
     "FA-MINNA Express",

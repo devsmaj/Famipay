@@ -2399,7 +2399,22 @@
     "Internet services": "Services Internet",
     "FIFTY": "Connexion Fifty",
     "Fifty Connect": "Connexion Fifty",
-    "Wi-Fi & internet services": "Services Wi-Fi et Internet"
+    "Wi-Fi & internet services": "Services Wi-Fi et Internet",
+    "Choose transfer type": "Choisir le type de transfert",
+    "Select a local transfer or an international transfer.": "Choisissez un transfert local ou international.",
+    "Local bank transfer": "Virement bancaire local",
+    "Transfer to a bank account in Chad.": "Transférer vers un compte bancaire au Tchad.",
+    "International transfer": "Transfert international",
+    "Send between supported countries and currencies.": "Envoyer de l’argent entre les pays et les devises pris en charge.",
+    "Cross-border service setup required": "Configuration du service transfrontalier requise",
+    "Choose the direction of your transfer.": "Choisissez le sens de votre transfert.",
+    "International payments are not available yet.": "Les paiements internationaux ne sont pas encore disponibles.",
+    "FAMIPAY must first connect and verify an authorised collection, foreign-exchange and payout partner for this corridor. No exchange rate, recipient details, wallet debit or payment confirmation will be simulated.": "FAMIPAY doit d’abord connecter et vérifier un partenaire agréé pour l’encaissement, le change et le versement sur ce corridor. Aucun taux de change, détail de bénéficiaire, débit du portefeuille ou confirmation de paiement ne sera simulé.",
+    "Chad to Nigeria": "Du Tchad vers le Nigeria",
+    "Send XAF and pay out in NGN.": "Envoyer des XAF avec versement en NGN.",
+    "Nigeria to Chad": "Du Nigeria vers le Tchad",
+    "Send NGN and pay out in XAF.": "Envoyer des NGN avec versement en XAF.",
+    "Back to transfer types": "Retour aux types de transfert"
   },
   "preserved": [
     "FA-MINNA Express",

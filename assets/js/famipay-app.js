@@ -741,7 +741,7 @@
         const isBank = screen.id === 'bank-transfer';
         const root = element('section', null, 'fp-transfer-page');
         root.style.cssText='width:100%;max-width:none;min-height:100dvh;background:#fff;box-sizing:border-box;margin:0;padding:0';
-        const state = { step: 0, account: '', bank: isBank ? '' : 'FAMIPAY', recipient: '', amount: '', narration: '', recurring: false, previewNotice: false };
+        const state = { step: 0, account: '', bank: isBank ? '' : 'FAMIPAY', recipient: '', amount: '', narration: '', recurring: false, previewNotice: false, transferType: isBank ? '' : 'local' };
         const currency = value => {
             const amount = Number(value || 0);
             try { return window.i18n?.formatCurrency(amount, 'XAF') || amount.toLocaleString() + ' FCFA'; }
@@ -1116,11 +1116,48 @@
             }catch(e){if(!pay.isConnected)return;quote=null;bal.textContent=translateText('Unavailable');busy(pay,false,payLabel);pay.disabled=true;popup('Payment unavailable',e?.message||'Unable to load payment details.',()=>{if(sheet.open)sheet.close();});}};
             load();
         };
+
+        const renderBankTransferChoice = () => {
+            root.append(shell('Choose transfer type', 'Select a local transfer or an international transfer.'));
+            const options = element('div', null, 'fp-transfer-methods');
+            const option = (title, description, icon, onClick, status = '') => {
+                const button = makeButton('', 'fp-transfer-method-card', onClick);
+                button.append(svgIcon(icon), element('strong', translateText(title)), element('span', translateText(description)));
+                if (status) button.append(element('small', translateText(status)));
+                options.append(button);
+            };
+            option('Local bank transfer', 'Transfer to a bank account in Chad.', 'landmark', () => { state.transferType = 'local'; renderEntry(); });
+            option('International transfer', 'Send between supported countries and currencies.', 'globe', () => { state.step = 10; render(); }, 'Cross-border service setup required');
+            root.append(options);
+        };
+        const renderInternationalTransfer = () => {
+            root.append(shell('International transfer', 'Choose the direction of your transfer.'));
+            const routes = element('div', null, 'fp-transfer-methods');
+            const route = (title, subtitle, flagFrom, flagTo, currencyFrom, currencyTo) => {
+                const button = makeButton('', 'fp-transfer-method-card fp-transfer-method-card--route', () => {
+                    const note = element('div', null, 'fp-transfer-unavailable');
+                    note.append(element('strong', translateText('International payments are not available yet.')),
+                        element('span', translateText('FAMIPAY must first connect and verify an authorised collection, foreign-exchange and payout partner for this corridor. No exchange rate, recipient details, wallet debit or payment confirmation will be simulated.')));
+                    routes.querySelectorAll('.fp-transfer-unavailable').forEach(item => item.remove());
+                    button.after(note);
+                });
+                const pair = element('div', null, 'fp-transfer-route-pair');
+                pair.append(element('strong', flagFrom + ' ' + title), element('span', '→'), element('strong', flagTo));
+                button.append(pair, element('span', translateText(subtitle)), element('small', currencyFrom + ' → ' + currencyTo));
+                routes.append(button);
+            };
+            route('Chad to Nigeria', 'Send XAF and pay out in NGN.', '🇹🇩', '🇳🇬', 'XAF', 'NGN');
+            route('Nigeria to Chad', 'Send NGN and pay out in XAF.', '🇳🇬', '🇹🇩', 'NGN', 'XAF');
+            root.append(routes);
+            root.append(makeButton('Back to transfer types', 'fp-transfer-secondary', () => { state.step = 0; render(); }));
+        };
         function render() {
             clear();
             root.style.cssText='width:100%;max-width:none;min-height:100dvh;background:#fff;box-sizing:border-box;margin:0;padding:0';
             root.classList.toggle('fp-transfer-review-mode', state.step === 3);
-            if (state.step === 0) renderEntry();
+            if (isBank && !state.transferType && state.step === 0) renderBankTransferChoice();
+            else if (state.step === 10) renderInternationalTransfer();
+            else if (state.step === 0) renderEntry();
             else if (state.step === 1) renderRecipient();
             else if (state.step === 2) renderAmount();
             else {renderAmount();renderReview();}
