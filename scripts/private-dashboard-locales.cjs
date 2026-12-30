@@ -513,7 +513,22 @@ Back to providers|Retour aux fournisseurs|العودة إلى المزودين
 Subscription verification|Vérification de l’abonnement|التحقق من الاشتراك
 A live provider connection is required to confirm the customer account and exact subscription price.|Une connexion active au fournisseur est nécessaire pour confirmer le compte client et le prix exact de l’abonnement.|يلزم اتصال مباشر بالمزود لتأكيد حساب العميل والسعر الدقيق للاشتراك.
 Coming soon — this provider cannot accept payments through FAMIPAY yet.|Bientôt disponible — ce fournisseur ne peut pas encore accepter les paiements via FAMIPAY.|قريبًا — لا يمكن لهذا المزود قبول المدفوعات عبر FAMIPAY بعد.
-Choose another provider|Choisir un autre fournisseur|اختر مزودًا آخر`;
+Choose another provider|Choisir un autre fournisseur|اختر مزودًا آخر
+Choose transfer type|Choisir le type de transfert|اختر نوع التحويل
+Select a local transfer or an international transfer.|Choisissez un transfert local ou international.|اختر تحويلًا محليًا أو دوليًا.
+Local bank transfer|Virement bancaire local|تحويل مصرفي محلي
+Transfer to a bank account in Chad.|Transférer vers un compte bancaire au Tchad.|التحويل إلى حساب مصرفي في تشاد.
+International transfer|Transfert international|تحويل دولي
+Send between supported countries and currencies.|Envoyer de l’argent entre les pays et les devises pris en charge.|أرسل الأموال بين البلدان والعملات المدعومة.
+Cross-border service setup required|Configuration du service transfrontalier requise|يلزم إعداد خدمة التحويل عبر الحدود
+Choose the direction of your transfer.|Choisissez le sens de votre transfert.|اختر اتجاه التحويل.
+International payments are not available yet.|Les paiements internationaux ne sont pas encore disponibles.|المدفوعات الدولية غير متاحة بعد.
+FAMIPAY must first connect and verify an authorised collection, foreign-exchange and payout partner for this corridor. No exchange rate, recipient details, wallet debit or payment confirmation will be simulated.|FAMIPAY doit d’abord connecter et vérifier un partenaire agréé pour l’encaissement, le change et le versement sur ce corridor. Aucun taux de change, détail de bénéficiaire, débit du portefeuille ou confirmation de paiement ne sera simulé.|يجب على FAMIPAY أولاً ربط والتحقق من شريك معتمد للتحصيل وصرف العملات والدفع في هذا المسار. لن تتم محاكاة أي سعر صرف أو تفاصيل مستفيد أو خصم من المحفظة أو تأكيد للدفع.
+Chad to Nigeria|Du Tchad vers le Nigeria|من تشاد إلى نيجيريا
+Send XAF and pay out in NGN.|Envoyer des XAF avec versement en NGN.|أرسل XAF واستلم بالـ NGN.
+Nigeria to Chad|Du Nigeria vers le Tchad|من نيجيريا إلى تشاد
+Send NGN and pay out in XAF.|Envoyer des NGN avec versement en XAF.|أرسل NGN واستلم بالـ XAF.
+Back to transfer types|Retour aux types de transfert|العودة إلى أنواع التحويل`;
 const root=path.resolve(__dirname,'..');
 const preserved=['FAMIPAY','— FCFA','Airtel Money','Moov Money','Airtel','Moov','Français','English','العربية',
  'Batha','Borkou','Chari-Baguirmi','Ennedi-Est','Ennedi-Ouest','Hadjer-Lamis','Kanem','Lac','Logone Occidental','Logone Oriental','Mandoul','Mayo-Kebbi Est','Mayo-Kebbi Ouest','Moyen-Chari',"N'Djamena",'Ouaddaï','Salamat','Sila','Tandjilé','Tibesti','Wadi Fira','Barh El Gazel'];
