@@ -2375,7 +2375,19 @@
     "FAMIPAY application fee": "رسوم طلب FAMIPAY",
     "Provider issuance fee (estimated)": "رسوم إصدار المزوّد (تقديرية)",
     "Estimated total": "الإجمالي التقديري",
-    "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.": "هذا تفصيل تقديري للتكلفة. لا يقوم تدفق الاختبار الحالي بتحصيل هذه الرسوم أو خصمها من محفظة XAF. يجب تأكيد رسوم المزوّد قبل أي تحصيل فعلي."
+    "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.": "هذا تفصيل تقديري للتكلفة. لا يقوم تدفق الاختبار الحالي بتحصيل هذه الرسوم أو خصمها من محفظة XAF. يجب تأكيد رسوم المزوّد قبل أي تحصيل فعلي.",
+    "Electricity & water": "الكهرباء والمياه",
+    "Bill service": "خدمة الفواتير",
+    "Internet providers": "مزودو الإنترنت",
+    "Choose your home or business connection provider.": "اختر مزود الإنترنت المنزلي أو التجاري.",
+    "Subscription or customer reference": "مرجع الاشتراك أو العميل",
+    "Your account details and exact renewal price will be requested from the provider.": "سيتم طلب تفاصيل حسابك وسعر التجديد الدقيق من المزود.",
+    "This provider is not connected to FAMIPAY yet. Account verification and payments are unavailable. No amount will be estimated and no money can be debited.": "هذا المزود غير متصل بـ FAMIPAY بعد. التحقق من الحساب والدفع غير متاحين. لن يتم تقدير أي مبلغ ولن يتم خصم أي أموال.",
+    "Back to providers": "العودة إلى المزودين",
+    "Subscription verification": "التحقق من الاشتراك",
+    "A live provider connection is required to confirm the customer account and exact subscription price.": "يلزم اتصال مباشر بالمزود لتأكيد حساب العميل والسعر الدقيق للاشتراك.",
+    "Coming soon — this provider cannot accept payments through FAMIPAY yet.": "قريبًا — لا يمكن لهذا المزود قبول المدفوعات عبر FAMIPAY بعد.",
+    "Choose another provider": "اختر مزودًا آخر"
   },
   "preserved": [
     "FA-MINNA Express",
