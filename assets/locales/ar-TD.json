@@ -2387,7 +2387,19 @@
     "Subscription verification": "التحقق من الاشتراك",
     "A live provider connection is required to confirm the customer account and exact subscription price.": "يلزم اتصال مباشر بالمزود لتأكيد حساب العميل والسعر الدقيق للاشتراك.",
     "Coming soon — this provider cannot accept payments through FAMIPAY yet.": "قريبًا — لا يمكن لهذا المزود قبول المدفوعات عبر FAMIPAY بعد.",
-    "Choose another provider": "اختر مزودًا آخر"
+    "Choose another provider": "اختر مزودًا آخر",
+    "STARLINK": "ستارلينك",
+    "Starlink": "ستارلينك",
+    "Satellite internet": "إنترنت عبر الأقمار الصناعية",
+    "ILNET": "ILNET",
+    "ILNET Telecom": "ILNET Telecom",
+    "4G, fibre & Starlink services": "خدمات 4G والألياف وStarlink",
+    "ALBIDEY": "ألبيدي",
+    "Albidey Net": "Albidey Net",
+    "Internet services": "خدمات الإنترنت",
+    "FIFTY": "فيفتي",
+    "Fifty Connect": "Fifty Connect",
+    "Wi-Fi & internet services": "خدمات Wi-Fi والإنترنت"
   },
   "preserved": [
     "FA-MINNA Express",
