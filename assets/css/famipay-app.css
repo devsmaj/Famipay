@@ -3077,3 +3077,78 @@ body.fp-app .app:not(.fp-dashboard-home) .fp-classic-masthead{display:none!impor
 /* Card customizer: retain the actual card preview and scroll the full editor. */
 body.fp-app .app.fp-card-subscreen:has(.fp-card-customizer)>.main{height:100dvh;max-height:100dvh;overflow-y:auto!important;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
 .fp-card-customizer .fp-card-style-rail>.fp-card-swatch-color{min-width:0;overflow:hidden}
+
+
+/* International transfer entry — scoped to the existing Bank Transfer flow. */
+.fp-transfer-page .fp-transfer-methods {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    margin: 12px 0;
+}
+.fp-transfer-page .fp-transfer-method-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 66px;
+    padding: 12px 14px;
+    border: 1px solid #e1e9e5;
+    border-radius: 13px;
+    background: #fff;
+    color: #193346;
+    text-align: start;
+    font: inherit;
+}
+.fp-transfer-page .fp-transfer-method-card > svg {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    color: #008a2e;
+}
+.fp-transfer-page .fp-transfer-method-card > strong,
+.fp-transfer-page .fp-transfer-method-card > span,
+.fp-transfer-page .fp-transfer-method-card > small {
+    display: block;
+}
+.fp-transfer-page .fp-transfer-method-card > strong { font-weight: 700; }
+.fp-transfer-page .fp-transfer-method-card > span {
+    color: #637789;
+    font-size: 12px;
+    margin-inline-start: auto;
+}
+.fp-transfer-page .fp-transfer-method-card > small {
+    color: #008a2e;
+    font-size: 11px;
+    white-space: nowrap;
+}
+.fp-transfer-page .fp-transfer-method-card--route {
+    display: block;
+    text-align: start;
+}
+.fp-transfer-page .fp-transfer-route-pair {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+}
+.fp-transfer-page .fp-transfer-route-pair > span {
+    margin-inline: auto;
+    color: #008a2e;
+    font-size: 18px;
+}
+.fp-transfer-page .fp-transfer-method-card--route > span,
+.fp-transfer-page .fp-transfer-method-card--route > small {
+    margin: 0;
+}
+.fp-transfer-page .fp-transfer-unavailable {
+    display: grid;
+    gap: 5px;
+    padding: 12px;
+    border-radius: 10px;
+    background: #f3f8f5;
+    color: #193346;
+    font-size: 12px;
+}
+.fp-transfer-page .fp-transfer-unavailable span { color: #637789; }
