@@ -2375,7 +2375,19 @@
     "FAMIPAY application fee": "FAMIPAY application fee",
     "Provider issuance fee (estimated)": "Provider issuance fee (estimated)",
     "Estimated total": "Estimated total",
-    "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.": "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging."
+    "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.": "This is an estimated cost breakdown: the current sandbox card-issuance flow does not collect these fees or debit your XAF wallet. The provider fee must be confirmed by the issuer before live charging.",
+    "Electricity & water": "Electricity & water",
+    "Bill service": "Bill service",
+    "Internet providers": "Internet providers",
+    "Choose your home or business connection provider.": "Choose your home or business connection provider.",
+    "Subscription or customer reference": "Subscription or customer reference",
+    "Your account details and exact renewal price will be requested from the provider.": "Your account details and exact renewal price will be requested from the provider.",
+    "This provider is not connected to FAMIPAY yet. Account verification and payments are unavailable. No amount will be estimated and no money can be debited.": "This provider is not connected to FAMIPAY yet. Account verification and payments are unavailable. No amount will be estimated and no money can be debited.",
+    "Back to providers": "Back to providers",
+    "Subscription verification": "Subscription verification",
+    "A live provider connection is required to confirm the customer account and exact subscription price.": "A live provider connection is required to confirm the customer account and exact subscription price.",
+    "Coming soon — this provider cannot accept payments through FAMIPAY yet.": "Coming soon — this provider cannot accept payments through FAMIPAY yet.",
+    "Choose another provider": "Choose another provider"
   },
   "preserved": [
     "FA-MINNA Express",
