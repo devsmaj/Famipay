@@ -4377,6 +4377,7 @@
         utilities.forEach(p=>makeCard(p,utilityGrid));
         providers.forEach(p=>makeCard(p,internetGrid));
         utilitySection.append(utilityGrid);
+        internetSection.append(internetGrid);
         const accountStep=element('section',null,'bill-info-panel');
         const stepHead=element('div',null,'bill-provider-heading');
         const emblem=element('div',null,'bill-provider-emblem');

@@ -2387,7 +2387,19 @@
     "Subscription verification": "Vérification de l’abonnement",
     "A live provider connection is required to confirm the customer account and exact subscription price.": "Une connexion active au fournisseur est nécessaire pour confirmer le compte client et le prix exact de l’abonnement.",
     "Coming soon — this provider cannot accept payments through FAMIPAY yet.": "Bientôt disponible — ce fournisseur ne peut pas encore accepter les paiements via FAMIPAY.",
-    "Choose another provider": "Choisir un autre fournisseur"
+    "Choose another provider": "Choisir un autre fournisseur",
+    "STARLINK": "Réseau satellite",
+    "Starlink": "Service satellite Starlink",
+    "Satellite internet": "Internet par satellite",
+    "ILNET": "Réseau ILNET",
+    "ILNET Telecom": "Télécom ILNET",
+    "4G, fibre & Starlink services": "Services 4G, fibre et Starlink",
+    "ALBIDEY": "Réseau Albidey",
+    "Albidey Net": "Réseau Albidey",
+    "Internet services": "Services Internet",
+    "FIFTY": "Connexion Fifty",
+    "Fifty Connect": "Connexion Fifty",
+    "Wi-Fi & internet services": "Services Wi-Fi et Internet"
   },
   "preserved": [
     "FA-MINNA Express",
