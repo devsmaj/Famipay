@@ -4334,15 +4334,14 @@
         .fp-chad-bills h3{font-size:15px;margin:2px 0 0}
         .fp-chad-bills .bill-section{display:grid;gap:9px}
         .fp-chad-bills .bill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-        .fp-chad-bills button.bill-provider{min-width:0;min-height:98px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;text-align:start;background:#fff;border:1px solid #e0e9e3;border-radius:15px;padding:11px;color:#173b2d;font:inherit;cursor:pointer;box-shadow:0 2px 8px #173b2d08;transition:border-color .16s,transform .16s,box-shadow .16s}
+        .fp-chad-bills button.bill-provider{min-width:0;min-height:68px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:11px;text-align:start;background:#fff;border:1px solid #e7eee9;border-radius:14px;padding:12px;color:#173b2d;font:inherit;cursor:pointer;box-shadow:0 2px 8px #173b2d08;transition:border-color .16s,transform .16s,box-shadow .16s}
         .fp-chad-bills button.bill-provider:active{transform:scale(.985)}
-        .fp-chad-bills button.bill-provider:hover{border-color:#91c6a6;box-shadow:0 7px 18px #173b2d10}
-        .fp-chad-bills .bill-logo{height:34px;min-width:74px;max-width:100%;display:flex;align-items:center;justify-content:flex-start;font-weight:850;font-size:16px;letter-spacing:-.5px}
-        .fp-chad-bills .bill-logo img{display:block;max-width:100px;max-height:32px;object-fit:contain}
-        .fp-chad-bills .bill-provider strong{font-size:13px;line-height:1.2}
-        .fp-chad-bills .bill-provider small{font-size:11px;color:#65756c;line-height:1.2}
-        .fp-chad-bills .bill-provider .bill-soon{font-size:10px;font-weight:700;color:#8a6415;background:#fff6df;border-radius:20px;padding:3px 7px}
-        .fp-chad-bills .bill-provider .bill-ready{font-size:10px;font-weight:700;color:#087b39;background:#e9f7ee;border-radius:20px;padding:3px 7px}
+        .fp-chad-bills button.bill-provider:hover{border-color:#91c6a6;box-shadow:0 5px 14px #173b2d10}
+        .fp-chad-bills .bill-provider-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;background:#eaf6ee;color:#078b3c;font-size:18px;font-weight:800}
+        .fp-chad-bills .bill-provider strong{flex:1;min-width:0;font-size:13px;line-height:1.25;font-weight:700}
+        .fp-chad-bills .bill-provider .bill-soon,.fp-chad-bills .bill-provider .bill-ready{flex:none;font-size:9px;font-weight:700;border-radius:20px;padding:4px 7px}
+        .fp-chad-bills .bill-provider .bill-soon{color:#8a6415;background:#fff6df}
+        .fp-chad-bills .bill-provider .bill-ready{color:#087b39;background:#e9f7ee}
         .fp-chad-bills .bill-step{display:grid;gap:14px}
         .fp-chad-bills .bill-step-top{display:flex;align-items:center;gap:10px}
         .fp-chad-bills .bill-back{width:38px;height:38px;border:1px solid #dce8e0;border-radius:12px;background:#fff;color:#173b2d;font-size:20px}
@@ -4398,15 +4397,9 @@
         ];
         const makeCard=(provider,grid)=>{
             const b=element('button',null,'bill-provider');b.type='button';
-            const logo=element('span',null,'bill-logo');logo.setAttribute('aria-hidden','true');
-            if(provider.logo){const image=document.createElement('img');image.src=provider.logo;image.alt='';image.loading='lazy';image.onerror=()=>{logo.replaceChildren(document.createTextNode(provider.short));};logo.append(image);}else logo.textContent=provider.short;
-            if(provider.name==='Starlink'){logo.style.color='#111827';logo.style.letterSpacing='1.5px';}
-            if(provider.name==='ILNET Telecom'){logo.style.color='#087b39';}
-            if(provider.name==='Albidey Net'){logo.style.color='#2366a5';}
-            if(provider.name==='Fifty Connect'){logo.style.color='#6b4ca5';}
-            if(provider.name==='SNE'){logo.style.color='#d69a00';}
-            if(provider.name==='STE'){logo.style.color='#258ac4';}
-            b.append(logo,element('strong',provider.name),element('small',provider.desc));
+            const icon=element('span',provider.type==='internet'?'⌁':provider.name==='SNE'?'ϟ':'◉','bill-provider-icon');
+            icon.setAttribute('aria-hidden','true');
+            b.append(icon,element('strong',provider.name));
             if(provider.status==='coming')b.append(element('span',t('Coming soon','Bientôt disponible','قريبًا'),'bill-soon'));
             else if(provider.type!=='internet')b.append(element('span',t('Bill service','Service de facture','خدمة الفواتير'),'bill-ready'));
             b.onclick=()=>openProvider(provider);grid.append(b);
